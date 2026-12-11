@@ -136,7 +136,8 @@
             "group": "Domain concepts",
             "icon": "git-branch",
             "pages": [
-              "concepts/overview"
+              "concepts/overview",
+              "concepts/stage"
             ]
           },
           {
