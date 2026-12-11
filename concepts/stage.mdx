@@ -1,0 +1,256 @@
+---
+title: "Stage"
+description: "What a stage is, how a department's Stage Master becomes a stage on an order, and the rules every stage and stage step write follows."
+---
+
+A stage is one station of a department, such as Welding or Paint, with the steps
+done there. Each department keeps its stations as **Stage Masters**: the
+`stage` resource, shown as **Stages** in the Rules Engine. Routes and orders hold
+copies of them as stage nodes: `deliverable` records with `type` `stage`.
+
+So "stage" means two records. Use the `stage` resource to manage a department's
+stations, and stage nodes to put a station into a route or an order.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `stage` resource | **Stages** in the Rules Engine | A Stage Master: a department's station with its name, capacity, cost code and steps. |
+| `stage-step` resource | **Step** in a stage | One unit of work in a Stage Master, with a crew and a time. |
+| `deliverable` with `type` `stage` | **Stage** in a route or an order | A copy of a Stage Master inside one tree. Its `data.stageId` names the master. |
+| `shopId` | **Department** | The department a Stage Master belongs to. |
+| `maxOrderCapacity` | **Capacity** | How many orders the station takes at once. |
+| `cycleTimeSec` | **Time** | A step's time in whole seconds. The app shows minutes. |
+| `workerCount` | **People** | How many people a step needs. |
+| `nextStepId` | The order of the steps | The step after this one. The last step has `null`. |
+
+## How it fits
+
+```mermaid
+flowchart LR
+  subgraph Department["Department: Fabrication"]
+    M["Stage Master: Welding<br/>stage resource"] --> S1["Fit up"] --> S2["Weld out"]
+  end
+  subgraph Order["Order ORD-00012"]
+    P["Phase: Frames"] --> N["Stage: Welding<br/>deliverable, type stage"]
+    N --> T1["Step: Fit up"]
+    N --> T2["Step: Weld out"]
+  end
+  M -. "data.stageId, steps copied once" .-> N
+```
+
+A stage node sits under an order, request, estimate or route, directly or inside a
+phase or component. It holds only steps and QC steps. When it is linked to a Stage
+Master, the master's live steps are copied under it once. After that, the order's
+steps are its own.
+
+## Rules
+
+### A Stage Master needs a name, a department and a capacity
+
+`name`, `shopId` and `maxOrderCapacity` are required. `description` and `costCode`
+are optional. `maxOrderCapacity` is a whole number, zero or more. A name or
+description is trimmed and each run of spaces becomes one space before it is
+stored. A name that is empty after that is refused with
+`400 "Please enter a Stage Name."`, and an empty cost code with
+`400 "Cost code cannot be empty."`.
+
+### A name is unique in its department
+
+No two Stage Masters in one department share a name, ignoring capital letters. A
+clash on create, rename or restore is refused with
+`409 "Stage with that name already exists."`. Two departments can each have a
+Welding.
+
+### A Stage Master never moves to another department
+
+`shopId` is set on create. An update that names another department is refused
+with `400 "A stage can't be moved to another department."`. Sending the
+department it already has is fine.
+
+### Lists include archived Stage Masters
+
+A list, a count and a read by id return archived Stage Masters too. To get the
+live catalog, filter on `isArchived eq false`.
+
+### Archiving takes the place of deleting
+
+`DELETE /stage/{id}` archives the Stage Master. There is no way to delete one for
+good. Archiving:
+
+- adds a suffix to the name, `" - (archived <time>)"`, so the name is free again;
+- removes the station from every team that had it;
+- leaves its steps, and the routes and orders built on it, as they are.
+
+An archived Stage Master can't be edited: an update is refused with
+`400 "Can't update an archived stage."` unless it restores it. `DELETE /stage/bulk`
+is refused with `403 "Not allowed to delete many records."`.
+
+To restore, send `PATCH /stage/{id}` with `{ "isArchived": false }`. It gets its
+name back, or `"Welding (1)"`, `"Welding (2)"` and so on when a live Stage Master in
+the department already has the name. A restore never fails on a name clash.
+Teams it was removed from don't get it back.
+
+<Note>
+  Most ERP systems let you delete a work center. BuildingSwell has no way to delete
+  a Stage Master, through the app or the API: archive it instead.
+</Note>
+
+### Renaming a Stage Master renames it in every route
+
+A new name on a Stage Master renames the stage nodes of every route built on it,
+archived routes included. Orders already created keep the name they were built
+with.
+
+### A Stage Master's steps form one chain
+
+The live steps of a Stage Master run in one order, and BuildingSwell keeps it:
+
+- A new step goes last.
+- Archiving a step closes the gap. Restoring it puts it last.
+- A step moves only through `POST /stage-step/{id}/move`. A `PATCH` that sends
+  `nextStepId` is refused with `400 "Step order must be updated separately."`.
+- Steps are written one at a time. `PUT /stage-step/{id}` and the `/stage-step/bulk`
+  routes are refused with `405 "Steps are written one at a time."`.
+- When two writes to the same chain collide, the second is refused with
+  `409 "The stage's steps changed while saving. Reload and try again."`. Read the
+  steps again and retry.
+
+A step stays in the Stage Master it was created in, and its name is unique there,
+archived steps included: `409 "A step with that name already exists."`.
+
+### A stage node links one Stage Master, once
+
+A stage node names its Stage Master in `data.stageId`. Through
+`/concepts/deliverables`, the master has to be in the node's department:
+`400 "Stage Master belongs to a different department (<id>) than the stage (<id>)."`.
+
+- Setting `data.stageId` on a stage node that has no steps copies the master's
+  live steps under it, in order, and names the node after the master.
+- Setting it on a stage node that already has steps is refused with
+  `400 "This stage already has steps, so a Stage Master can't be linked to it."`.
+- Once set, it can't change: `400 "Changing stageId on deliverable update is not supported"`.
+
+<Warning>
+  The plain `deliverable` endpoints don't check where a node sits. A `stage` under
+  a `step`, or a stage with no Stage Master, is accepted there and leaves a tree the
+  app can't show. Create stage nodes with `POST /concepts/deliverables`, which
+  checks both.
+</Warning>
+
+## Common tasks
+
+Every example uses `app.buildingswell.com` and an API key in `X-API-Key`. Responses
+are shortened to the fields that matter.
+
+### Add a station to a department
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/stage" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "name": "Welding", "shopId": "<departmentId>", "maxOrderCapacity": 4 }'
+```
+
+```json
+{
+  "value": {
+    "id": "<stageId>",
+    "name": "Welding",
+    "shopId": "<departmentId>",
+    "maxOrderCapacity": 4,
+    "numberOfSteps": 0,
+    "isArchived": false
+  }
+}
+```
+
+### Add its steps
+
+Each step goes last, so add them in the order they are done.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/stage-step" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "stageId": "<stageId>", "name": "Fit up", "cycleTimeSec": 1800, "workerCount": 2 }'
+```
+
+To change the order later, move a step in front of another one, or to the end
+with `null`:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/stage-step/<stepId>/move" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "nextStepId": "<otherStepId>" }'
+```
+
+The answer lists the Stage Master's live steps in their new order.
+
+### Find stations by name
+
+Integrations that carry station names, such as an ERP routing, can look them up
+in one call. `match` only reads. `resolve` also creates the missing ones, with
+capacity 1.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/stage/match" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "stages": [ { "name": "Welding", "shopId": "<departmentId>" },
+                    { "name": "Paint",   "shopId": "<departmentId>" } ] }'
+```
+
+```json
+{
+  "values": [
+    { "name": "Welding", "shopId": "<departmentId>", "stage": { "id": "<stageId>", "name": "Welding", "shopId": "<departmentId>" } },
+    { "name": "Paint",   "shopId": "<departmentId>", "stage": null }
+  ]
+}
+```
+
+A list holds 1 to 500 names.
+
+### Put a station on an order
+
+Create a stage node under the order or one of its phases. Leave out `data.stageId`
+and BuildingSwell uses the department's Stage Master of the same name, or creates
+one.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "type": "stage", "name": "Welding", "parentId": "<phaseId>",
+        "data": { "stageId": "<stageId>" } }'
+```
+
+It answers `201` with the new node. A stage with no `data.stageId` and no
+department on it or above it is refused, because there is no department to find
+a Stage Master in.
+
+## In the API
+
+Branch on `error.code`, not on the message. The messages below are what people
+see; see [response format](/guides/response-format).
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| List, count or read Stage Masters | `GET /stage`, `POST /stage/query`, `GET /stage/count`, `GET /stage/{id}` | `stage.read` | `404` for an unknown id |
+| Match names to Stage Masters | `POST /stage/match` | `stage.read` | `400` for an empty list or more than 500 names |
+| Match, creating the missing ones | `POST /stage/resolve` | any of `stage.create`, `stage.update`, `stage.delete`; `stage.create` to create | the create refusals |
+| Create Stage Masters | `POST /stage`, one object or an array | `stage.create` | `409` name taken; `400` empty name |
+| Edit, rename or restore | `PATCH /stage/{id}` | `stage.update` | `400` archived; `400` other department; `409` name taken |
+| Archive | `DELETE /stage/{id}` | `stage.delete` | `400` already archived |
+| List or read steps | `GET /stage-step`, `POST /stage-step/query`, `GET /stage-step/{id}` | `stage_step.read` | `404` for an unknown id |
+| Add a step | `POST /stage-step` | `stage_step.create` and write access to the Stage Master | `403` no write access; `409` name taken; `400` empty name |
+| Edit or restore a step | `PATCH /stage-step/{id}` | `stage_step.update` and write access to the Stage Master | `400` sends `nextStepId`; `409` name taken |
+| Archive a step | `DELETE /stage-step/{id}` | `stage_step.update` and `stage_step.delete` | `403` no write access |
+| Move a step | `POST /stage-step/{id}/move` | `stage_step.update` | `400` itself, archived, or another master's step; `409` chain changed |
+| Put a stage on an order or route | `POST /concepts/deliverables` with `type` `stage` | `deliverable.create`; `stage.create` when it creates a Stage Master | `400` wrong department; `400` no department |
+
+Step reads return live steps unless you filter otherwise. Stage Master reads
+return archived ones too.
+
+## Related
+
+- [How work is modeled](/concepts/overview): the tree a stage node sits in.
+- [Deliverable](/resources/deliverable): every field on a stage node.
+- [Standard endpoints](/guides/standard-endpoints) and [querying](/guides/querying).
