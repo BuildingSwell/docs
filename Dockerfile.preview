@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1
+# Preview image for the "BSWL Docs" BTS project: a static export of this
+# Mintlify site, one per pull request. Production still deploys through
+# Mintlify on merge to main; this image is only for review.
+FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
+RUN apk add --no-cache unzip
+WORKDIR /docs
+COPY . .
+# Pinned so a preview builds the same way every time; bump on purpose.
+RUN --mount=type=cache,target=/root/.npm,sharing=shared \
+    npx -y mint@4.3.164 export --output /tmp/site.zip --telemetry false \
+    && mkdir /site && unzip -q /tmp/site.zip -d /site
+
+FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+WORKDIR /site
+COPY --from=build /site ./
+ENV PORT=3000
+EXPOSE 3000
+USER node
+CMD ["node", "serve.js"]
