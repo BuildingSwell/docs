@@ -21,18 +21,23 @@ QA deploys every head it tests itself.
 1. Look first: `bts_list_environments` on the project, the environment whose `branchName` is the
    PR's head branch. Its `previewUrl` is the preview, and `repoRefs[0].commitSha` is the commit it
    serves. It must serve HEAD_SHA.
-2. None, or one serving another commit with nothing building: `bts_trigger_deploy` with
-   `projectId` above, `branch` the PR's head branch, `commitSha` HEAD_SHA and `name`
-   `docs-pr-<N>`. A new environment is then `https://docs-pr-<N>.test.buildingswell.com`; one that
-   already existed keeps its own `previewUrl` (an environment made by hand has a generated slug).
-3. A build takes a few minutes (`mint export`, then the image). Wait for it, checking every minute
+2. One that serves another commit, with nothing building: `bts_trigger_deploy` with `projectId`
+   above, `branch` the PR's head branch and `commitSha` HEAD_SHA, and **no `name`**: `name` is a
+   subdomain that must be unique, so passing it again can make a second environment or fail. The
+   preview stays that environment's `previewUrl`.
+3. None for the branch: the same call with `name` `docs-pr-<N>` as well. Then list the
+   environments again and take the new one's `previewUrl`
+   (`docs-pr-<N>.test.buildingswell.com`).
+4. A build takes a few minutes (`mint export`, then the image). Wait for it, checking every minute
    for up to 15. Right after a deploy the preview answers 503 for a minute or two: retry before
    calling it down. A `paused` environment wakes on a new deploy.
-4. A build that fails in `mint export` on the PR's own content (an MDX error, a bad `docs.json`) is
+5. A build that fails in `mint export` on the PR's own content (an MDX error, a bad `docs.json`) is
    the PR's bug: report it with the build log's last lines (`bts_get_deployment_logs`). A build
    that fails outside the content (a node, the registry, a timeout) is a redeploy, at most twice.
 
-Never deploy another branch to this project, and never reset anything: there is no database.
+BTS gives `previewUrl` without a scheme: the preview is `https://<previewUrl>`, and that is the link
+the brief and the PR comment carry. Never deploy another branch to this project, and never reset
+anything: there is no database.
 
 ## Roles and sign-in
 
@@ -78,8 +83,10 @@ branch**; the BUFI page says which pages and which spec files.
    label; no em dashes; nothing a reader needs in a collapsed accordion or a second tab. Each break
    is a P2; a lone typo is a P3.
 5. **Links.** Every link on a changed page opens: inside the site on the preview, outside it with
-   a 200. Run `npx mint@4.3.164 validate` and `npx mint@4.3.164 broken-links` in the PR's checkout
-   once: an error from either is a P2 (Code Review ran them too; say if they disagree).
+   a 200. Code Review ran `npx mint@4.3.164 validate` and `broken-links` on this head; read its
+   result in its review. To run them again yourself, run them in the PR's checkout with no token in
+   their environment, since they read the PR's content: `env -u GH_TOKEN -u GITHUB_TOKEN npx -y
+   mint@4.3.164 broken-links`. An error from either is a P2.
 6. **Examples.** Each request matches its `openapi.yaml` operation (method, path, parameters, body
    fields), and each response shows only fields the operation returns. QA holds no API key for
    main's BTS environment and must not write there, so the examples aren't run: say so under
