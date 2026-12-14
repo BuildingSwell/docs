@@ -1,6 +1,6 @@
 ---
 name: docs-qa
-description: How to QA a BuildingSwell/docs pull request on its BTS preview (docs-pr-N on the "BSWL Docs" project) - deploy the PR's head yourself (the project has no GitHub webhook), the one role (a reader, no sign-in), what to check on each changed page (it renders, the page format AGENTS.md sets, rules and refusals against the spec files the BUFI names, fields against openapi.yaml and the server, links, the writing rules), the bug bar, what to capture, and the brief. The BTS "QA PR Preview" template's agents follow it; use it too when checking a docs preview by hand.
+description: How to QA a BuildingSwell/docs pull request on its BTS preview (docs-pr-N on the "BSWL Docs" project) - deploy the PR's head yourself (the project has no GitHub webhook), the one role (a reader, no sign-in), what to check on each changed page (it renders, the page format AGENTS.md sets, rules and refusals against the spec files the BUFI names, fields against openapi.yaml and the server, links, the writing rules), running every GET example against main's BTS environment with a read-only key (get-example.mjs, the docs-qa-api-read connection), the bug bar, what to capture, and the brief. The BTS "QA PR Preview" template's agents follow it; use it too when checking a docs preview by hand.
 ---
 
 # QA on a docs preview
@@ -88,11 +88,46 @@ branch**; the BUFI page says which pages and which spec files.
    their environment, since they read the PR's content: `env -u GH_TOKEN -u GITHUB_TOKEN npx -y
    mint@4.3.164 broken-links`. An error from either is a P2.
 6. **Examples.** Each request matches its `openapi.yaml` operation (method, path, parameters, body
-   fields), and each response shows only fields the operation returns. QA holds no API key for
-   main's BTS environment and must not write there, so the examples aren't run: say so under
-   notTested, as `needs_tooling` ("an API key for main's environment to run the examples").
+   fields), and each response shows only fields the operation returns. Then **run every GET
+   example** on the changed pages against main's BTS environment (**Running the examples**,
+   below), and compare the status and the response's shape with what the page shows. A GET
+   example that fails (another status, a field the page shows that the answer lacks or types
+   differently, a field it calls required that is missing) is a P1, so the verdict is Fail. A
+   write example (POST, PATCH, PUT, DELETE) is never run: it is checked against `openapi.yaml`
+   only.
 7. **Widths.** A new page at desk 1440×900 and phone 375×812: a table or code block that pushes
    the page sideways is a P2.
+
+## Running the examples
+
+**Where.** Main's BTS environment: the BSWL project's manual environment on `main`, today
+`https://bswl-qa-seed-20261105.test.buildingswell.com` (buildingswell's `bswl-qa` skill names it
+under "Main, to compare with"). The public API is at `/api/v2` on that host, as `docs.json`'s
+server says. Its data is the seed's and is shared: it is **read only**.
+
+**The key.** A read-only API key on that environment, in the BTS connection `docs-qa-api-read`
+(the QA testers and reporter hold it; the lead doesn't). It reaches only the script, for one
+command, so the model never sees it:
+
+```bash
+node "$BTS_CONNECTION_HELPER" exec docs-qa-api-read -- \
+  node "$QA/scripts/get-example.mjs" /api/v2/<path>?<query> [--status 200] [--out "$W/ex-<n>.json"]
+```
+
+The connection sets `DOCS_QA_API_KEY` (and `DOCS_QA_API_BASE` when main's environment moves;
+`--base <URL>` overrides both). The script sends only GET, only to a `*.test.buildingswell.com`
+host, with the key as `X-API-Key`. It prints one JSON line,
+`{"ok","status","expected","shape","bytes"}`: `shape` is the answer's fields and their types
+(an array by its first element), so you compare it with the page's response example without the
+data. `--out` keeps the whole answer in a file for the brief. `{"ok":false,"code":…}` with
+`no_key` means the connection is missing: the examples are then `needs_tooling` ("the
+docs-qa-api-read connection"), not a bug of the PR.
+
+**Placeholders.** An example with `<stageId>` and the like needs a real id: GET the list it
+comes from first (`/api/v2/stage?pageSize=1`) and put that id in. Say which ids you used.
+
+**Never** send anything but GET there, never print the key or a header holding it, and never run a
+write example, not even "to see the refusal".
 
 A docs page is never New UI (`New UI: no`): it changes no screen of the app.
 
