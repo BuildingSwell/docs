@@ -1,0 +1,285 @@
+---
+title: "Request"
+description: "What a request is, how a reviewer approves, sends back or declines it, and the rules and calls that move it."
+---
+
+A request is work someone asked for through a share link, waiting for a reviewer.
+In the API it is a `deliverable` record with `type` `field_request`, shown as
+**Request** with an identifier like `REQ-00012`. It is the root of a tree, held out
+of production until a reviewer approves it, and then the same root becomes an
+`order`.
+
+Requests arrive through a share link for one form and one project, and one
+submission makes one request. The API does not take submissions. You read requests
+with `GET /deliverable` filtered by `type`, and you review them with the calls
+under `/field-request`.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` `field_request` | **Request**, `REQ-00012` | Work someone asked for through a share link, waiting for review. |
+| Request status `pending_approval` | **Pending approval** | The request is with its reviewers. |
+| Request status `changes_requested` | **Changes requested** | A reviewer sent it back to the requester. |
+| Request status `approved` | **Approved** | A reviewer approved it, and the root is now an `order`. |
+| Request status `cancelled` | **Canceled** | The requester canceled it. |
+| Request status `declined` | **Declined** | A reviewer declined it, with a reason the requester reads. |
+| `revision` | not shown | The request's content version. It moves up when the request's name, needed-by day, properties or route change. |
+| Roster | **reviewers** | The people who review one request, fixed when it came in. |
+| Override | **(override)** | A decision by someone off the roster who holds **Review requests**. |
+| Reviewer defaults | **Reviewer roles**, **Reviewer people** in Company settings, Requests | The roles and people an organization chose to review requests. |
+| Share link | **Share form**, **Get link** | One reusable link to a field request form for one project. |
+| Needed by | **Needed by** | The day the requester needs the work: the request's own due date, which the order keeps. |
+
+## How it fits
+
+```text
+share link (one form, one project)
+  request REQ-00012   Pending approval
+    phase
+      stage
+        step
+```
+
+A request is a root, like an order or an estimate. It holds the same tree as an
+order. See [how work is modeled](/concepts/overview) for the nesting and
+[order](/concepts/order) for what the root becomes.
+
+## Rules
+
+### A request is held out of production
+
+Until a reviewer approves it, nothing under a request can advance, and production
+leaves it out. Canceled and declined requests stay out too, since they never change
+type.
+
+- Progress on any node under a request is refused with
+  `400 "Approve this request or mark this estimate won before work can start."`.
+- Time can't be logged on it: `"<name>" is part of a request or estimate. Time can be logged once it is approved or won.`
+- Material lines can be planned on it, but they count toward no demand, and nothing
+  is reserved, allocated, picked or used against them: `Materials can't be used until this request is approved or this estimate is won.`
+- Nothing under it goes on a delivery: `"<name>" is part of a request or estimate. Only released orders can go on a delivery.`
+- Planning, production dashboards, the health and labor views, and the MCP work
+  tools leave it out. The **Requests** hub and the request's drawer still show it.
+
+<Note>
+  Most ERP systems keep a request as a separate record and copy it into a job when
+  it is accepted. In BuildingSwell the request already is the job's tree, held back
+  until a reviewer approves it.
+</Note>
+
+### A request moves only through actions
+
+A request's status changes only through its actions. There is no status picker, and
+a plain `deliverable` write that changes the status is refused with
+`400 "Requests and estimates change status through their own actions, not by editing the record."`.
+
+| Action | Who | From | To |
+| ------ | --- | ---- | -- |
+| Submit, through the share link | anyone with the link | | **Pending approval** |
+| **Approve** | a reviewer | **Pending approval** | **Approved**, an order |
+| **Request changes**, with an optional note | a reviewer | **Pending approval** | **Changes requested** |
+| **Decline**, with a reason the requester reads | a reviewer | **Pending approval**, **Changes requested** | **Declined** |
+| **Save changes** | a reviewer | **Pending approval** | no change |
+| **Submit changes** | the requester | **Changes requested**, **Pending approval** | **Pending approval** |
+| **Cancel request** | the requester | **Pending approval**, **Changes requested** | **Canceled** |
+
+Approved, canceled and declined requests are read-only. A canceled or declined
+request's root refuses every update and new child with
+`400 "This request was canceled and can't be changed."` or
+`400 "This request was declined and can't be changed."`.
+
+Only the share link makes a request. A plain `POST /deliverable` of `type`
+`field_request` is refused with `400 "Requests are created from their form."`.
+
+### One submission makes one request
+
+A share link opens one form for one project. Each submission writes one request at
+**Pending approval**, revision 1. The same fill sent again, such as a retry or a
+double tap, returns the same request.
+
+### Any one reviewer on the roster decides
+
+When a request comes in, the organization's reviewer defaults resolve into its
+roster: the people named, then each role's members, each person once. Any one of
+them can approve, request changes, decline or save changes.
+
+- Only active people who hold **View requests** count. Admins hold it. A chosen
+  role without it reaches nobody.
+- When nobody resolves, the organization's admins become the roster.
+- Someone off the roster who holds **Review requests** can do the same as an
+  override. Approve and decline record the override on the decision.
+- The roster never changes after submission. Changing the defaults reassigns no
+  live request.
+- Each call reads the request as the reviewer may: a request outside their
+  `deliverable` read is not found to them.
+
+<Note>
+  Most approval tools assign approvers per step or need a quorum. Here any one
+  person on a list fixed at submission decides.
+</Note>
+
+### A decision names the revision the reviewer read
+
+The `revision` moves up by one whenever the request's name, needed-by day,
+properties or route change, by anyone. Approve, request changes, decline and save
+changes send the `revision` they read, and are refused when it has moved since. A
+reviewer never approves something other than what they read. A request is approved
+only from **Pending approval** and at the revision the reviewer read.
+
+### Approving makes an order in place, and it is one-way
+
+Approve runs as one command in one transaction: it records the decision on the
+root, changes its `type` to `order`, and starts its route. A refusal leaves the
+request as it was.
+
+- Nothing is copied. The root keeps its id, its tree, its `REQ-` identifier, its
+  comments, documents and history.
+- Every node starts at To Do, times roll up, and the order is scheduled.
+- Approving an approved request is refused as already done.
+- Nothing turns an order back into a request.
+- History records it as one entry, "Request approved", under the person who
+  decided.
+
+### The origin survives release
+
+Every node reads its tree's origin: `field_request` when its root carries a request
+block, `null` otherwise. Approving keeps the block on the order, so the origin
+outlives the approval. A node moved, extracted or duplicated into another tree
+reads that tree's origin. A duplicate never carries the block, so a copy of an
+approved request is an ordinary order. Production surfaces read the root's `type`,
+not the origin, so an approved request is production work.
+
+### Requests are behind an organization setting
+
+Every route under `/field-request` is refused for everyone with
+`403 "Field requests is not enabled for this organization."` while the
+organization has **Planning: Requests** off. A caller without the permission a
+call needs gets `403 "Forbidden"` with `missingPermissions`. A body of the wrong
+shape is a `400` carrying the failed checks' messages.
+
+The permissions are the intake modules. Admins hold all of them. Every other role
+holds one only when an admin grants it.
+
+| Module | Statement | Lets someone |
+| ------ | --------- | ------------ |
+| **View requests** | `view_requests` read | Read unreleased requests, the review and the reviewer defaults. It is the first gate of every reviewer call. |
+| **Review requests** | `review_requests` update | Decide a request off its roster as an override. It brings **View requests** with it. |
+| **Intake settings** | `intake_settings` update | Manage share links and change the reviewer defaults. |
+
+Once a request is approved it is an order, and seeing it takes `deliverable` read
+as for any order.
+
+## Common tasks
+
+Every example uses `app.buildingswell.com` and an API key in `X-API-Key`. Responses
+are shortened to the fields that matter.
+
+### List the requests waiting for review
+
+```bash
+curl -G "https://app.buildingswell.com/api/v2/deliverable" \
+  --data-urlencode "filter=type eq 'field_request' and isArchived eq false" \
+  -H "X-API-Key: <key>"
+```
+
+The status of each request is in its `data.fieldRequest` block. See
+[querying](/guides/querying) for the filter syntax.
+
+### Read where a request stands
+
+```bash
+curl "https://app.buildingswell.com/api/v2/field-request/<requestId>/review" \
+  -H "X-API-Key: <key>"
+```
+
+The answer is `{ "value": { ... } }`, the review. Read its `revision` and send it
+back with the decision.
+
+### Approve a request
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/approve" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "revision": <revision> }'
+```
+
+```json
+{
+  "value": {
+    "id": "<requestId>",
+    "type": "order",
+    "identifier": "REQ-00012"
+  }
+}
+```
+
+The root comes back as an `order` with its `REQ-` identifier. When the request's
+form asks for approval and needs more signatures, the root comes back still as the
+request, and the approval waits for the rest.
+
+### Send a request back with a note
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/request-changes" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "revision": <revision>, "message": "Add the drawing for the east wall." }'
+```
+
+The note is optional, and a blank `message` is no note. It is posted in the
+requester's conversation.
+
+### Decline a request
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/decline" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "revision": <revision>, "reason": "Out of scope for this project." }'
+```
+
+The requester reads the `reason`. To decline up to 100 requests with one reason,
+send `POST /field-request/decline` with
+`{ "requests": [{ "id": "<requestId>", "revision": <revision> }], "reason": "..." }`.
+Each is decided on its own: a refused one comes back with `declined: false` and the
+refusal's message, and the rest still go. No requester is told.
+
+### Change a request before deciding
+
+```bash
+curl -X PATCH "https://app.buildingswell.com/api/v2/field-request/<requestId>/request" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "revision": <revision>, "fields": { "name": "East wall repair" }, "timeZone": "America/Chicago" }'
+```
+
+`fields` names at least one of `name`, `neededBy`, `properties` and
+`routeTemplateId`. A save that changes nothing writes nothing.
+
+## In the API
+
+Every call needs an authenticated caller and `403 "Field requests is not enabled for this organization."` applies to all of them. A call without its permission is refused with `403 "Forbidden"`.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| List or read requests | `GET /deliverable`, `GET /deliverable/{id}` filtered by `type` `field_request` | `deliverable` read | `404 "No deliverable with that id."` for an unknown id |
+| Read where a request stands | `GET /field-request/{id}/review` | `view_requests` read and a read of the request root | `403 "Field requests is not enabled for this organization."`; `403 "Forbidden"`; `404 "Request not found."`, also for an order that never was a request and for a request outside the caller's read |
+| Approve | `POST /field-request/{id}/approve` `{ revision }` | `view_requests` read; a place on the roster, or `review_requests` update as an override | `403 "Only the reviewers on this request can decide it."`; `404 "Request not found."`; `409 "Changes were requested on this request. It can be approved once the requester sends them in."`; `409 "This request is already approved."`; `409 "This request was canceled, so it can't be approved."`; `409 "This request was declined, so it can't be approved."`; `409 "This request changed since you opened it. Review it again before approving."`; on a request whose form asks for approval, the form approval's own refusals |
+| Send back for changes | `POST /field-request/{id}/request-changes` `{ revision, message }` | as approve | `403` and `404` as approve; `409 "Changes were already requested. The requester hasn't sent them in yet."`; `409 "This request was approved, so changes can't be requested."`; `409 "This request was canceled, so it can't be sent back."`; `409 "This request was declined, so it can't be sent back."`; `409 "This request changed since you opened it. Review it again before asking for changes."`; `400` for a note past 5,000 characters |
+| Decline one request | `POST /field-request/{id}/decline` `{ revision, reason }` | as approve | `400 "Say why you're declining it. The requester reads this."`; `400` for a reason past 2,000 characters; `403` and `404` as approve; `409 "This request was approved, so it can't be declined."`; `409 "The requester canceled this request, so it can't be declined."`; `409 "This request was already declined."`; `409 "This request changed since you opened it. Review it again before declining."` |
+| Decline many | `POST /field-request/decline` `{ requests: [{ id, revision }], reason }`, 1 to 100 | `view_requests` read; for each request, the roster or `review_requests` update | `400 "Say why you're declining it. The requester reads this."` before any is touched; a request refused on its own comes back `declined: false` with the refusal's message |
+| Save changes as a reviewer | `PATCH /field-request/{id}/request` `{ revision, fields, timeZone }` | as approve | `400 "Send a name, a needed-by day, details or a route to change."`; `400 "Choose a route from this company. It can't be archived."`; `403` and `404` as approve; `409 "The requester has this request to change. You can edit it again once they send it back."`; `409 "This request was approved, so it can't be changed here."`; `409 "This request was canceled and can't be changed."`; `409 "This request was declined and can't be changed."`; `409 "This request changed since you opened it. Reload it to see the latest, then try again."` |
+| Read the reviewer defaults | `GET /field-request/settings` | `view_requests` read or `intake_settings` update | `403 "Forbidden"` naming both |
+| Replace the reviewer defaults | `PUT /field-request/settings` `{ reviewerRoleIds, reviewerUserIds }` | `intake_settings` update | `400 "One of the roles you chose isn't in this company. Reload the page and choose again."`; `400 "One of the people you chose isn't a member of this company. Reload the page and choose again."`; `400` for more than 100 in a list or an unknown key |
+| List share links | `GET /field-request/links?templateId=&projectId=` | `intake_settings` update | `403 "Forbidden"` |
+| Get or make a share link | `POST /field-request/links` `{ templateId, projectId, routeTemplateId, expiresAt }` | `intake_settings` update | `404 "Form not found."`; `400 "This form is archived. Restore it before sharing."`; `400 "Publish this form before sharing it."`; `400 "This form isn't a field request form. Turn on Field request form in its settings and publish it before sharing."`; `400 "Add a question that fills in the request name before sharing this form."`; `400 "Choose who reviews requests in Company settings before sharing a form."`; `404 "Project not found."`; `400 "This project is archived. Restore it before sharing a form for it."`; `400 "Choose a route from this company. It can't be archived."`; `400 "Choose an expiry date in the future."` |
+| Change a link's expiry or route | `PATCH /field-request/links/{id}` `{ expiresAt, routeTemplateId }` | `intake_settings` update | `400 "Send an expiry date or a default route to change."`; `404 "Share link not found."`; `400 "This link is turned off. Create a new link instead."`; `400 "Choose a route from this company. It can't be archived."` |
+| Rotate a link | `POST /field-request/links/{id}/rotate` | `intake_settings` update | `404 "Share link not found."`; `400 "This link is turned off, so there is no address to replace. Create a new link instead."`; `400 "This link has expired. Set a new expiry date first, or turn it off and create a new link."` |
+| Revoke a link | `POST /field-request/links/{id}/revoke` | `intake_settings` update | `404 "Share link not found."` |
+| Create a request directly | `POST /deliverable` with `type` `field_request` | not allowed | `400 "Requests are created from their form."` |
+
+## Related
+
+- [How work is modeled](/concepts/overview): the tree and the 12 types.
+- [Order](/concepts/order): what an approved request becomes.
+- [Estimate](/concepts/estimate): the other kind of intake root.
+- [Deliverable resource](/resources/deliverable): the fields of every `deliverable` record.
+- [Querying](/guides/querying): filter requests by `type`.

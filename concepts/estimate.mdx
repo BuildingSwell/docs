@@ -1,0 +1,252 @@
+---
+title: "Estimate"
+description: "What an estimate is, how its estimator moves it through the pipeline, and how marking it won turns it into an order."
+---
+
+An estimate is work being priced, waiting to be won. In the API it is a
+`deliverable` record with `type` `estimate`, shown as **Estimate** with an
+identifier like `EST-00012`. It is the root of a tree, held out of production
+until someone marks it won, and then the same root becomes an `order`.
+
+An estimate has an estimator who owns its pipeline. Won is its own action, never a
+status someone picks.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` `estimate` | **Estimate**, `EST-00012` | Work being priced, waiting to be won. |
+| Pipeline status `lead` | **Lead** | Where every estimate starts. |
+| Pipeline status `qualified` | **Qualified** | The bid is qualified. |
+| Pipeline status `estimating` | **Estimating** | The estimate is being built and priced. |
+| Pipeline status `proposal_submitted` | **Proposal submitted** | The proposal went out. |
+| Pipeline status `negotiation` | **Negotiation** | The bid is being negotiated. |
+| Pipeline status `won` | **Won** | The estimate was released as an order. It is set only by Mark won. |
+| Pipeline status `closed` | **Closed** | The bid ended without a release. |
+| Estimator | **Estimator** | The member who owns the estimate's pipeline. |
+| Release | **Mark won** | The command that turns the estimate into an order. |
+| Manage estimates | **Manage estimates** | The permission to create estimates, work on any estimate, move any estimate, change its estimator and mark it won. |
+
+## How it fits
+
+```text
+project PROJ-00012
+  estimate EST-00012   Lead
+    phase or component
+      stage
+        step
+```
+
+An estimate is built like an order: the same tree, quantities, routes and material
+lines at any level. It needs a name, a project and an estimator, and nothing under
+it. See [how work is modeled](/concepts/overview) for the nesting and
+[order](/concepts/order) for what the root becomes.
+
+## Rules
+
+### An estimate starts at Lead with a project and an estimator
+
+An estimate needs a name, a project and an estimator. It starts at **Lead**.
+
+- The project must exist and not be archived.
+- The estimator must be an active member of the organization: not a crew member, an
+  API key or a deactivated member.
+- It may start with one first deliverable under the root, a phase or a component,
+  or with none.
+
+Only `POST /estimate` makes one. A plain `POST /deliverable` of `type` `estimate`
+is refused with `400 "Create estimates from the Estimates hub."`.
+
+### The estimator owns the pipeline
+
+An estimate moves through **Lead**, **Qualified**, **Estimating**,
+**Proposal submitted**, **Negotiation** and **Closed** by one command, run by its
+estimator or by anyone with **Manage estimates**. There is no approval step.
+
+- Any open status moves to any other, in any order, or to **Closed**. A closed
+  estimate reopens to any open status.
+- **Won** is not among them.
+- Only someone with **Manage estimates** changes the estimator, and only to an
+  active member. A won estimate keeps the estimator it was won under.
+- The pipeline status lives on the root's `estimate` block, which only these
+  commands write. A plain `deliverable` write that changes it is refused with
+  `400 "Requests and estimates change status through their own actions, not by editing the record."`.
+
+<Note>
+  An API key can never be an estimator, since an estimator is an active member. A
+  key acts on an estimate through **Manage estimates**: its role has to hold it.
+</Note>
+
+### Won is a separate action, and Closed keeps the record
+
+Mark won is never a status. The status call refuses `won` with
+`400 "Won isn't a status you can pick. Use Mark won on the estimate."`. Mark won
+releases the estimate as an order.
+
+- Mark won needs an open estimate with at least one live deliverable directly under
+  its root. A closed estimate is refused until it is reopened.
+- **Closed** ends the bid without a release. The estimate stays an estimate, with
+  its tree and its budget, and records when it was closed.
+- Reopening is a status change back to an open status, not a rebuild.
+
+### Won is one step and one-way
+
+Mark won runs as one command in one transaction: it records the decision on the
+root, changes its `type` to `order`, and starts its route. A refusal leaves the
+estimate as it was.
+
+- Nothing is copied. The root keeps its id, its tree, its `EST-` identifier, its
+  comments, documents and history.
+- Winning a won estimate is refused as already done.
+- The decision names who marked it won and when. The estimator stays as it was.
+- Nothing turns an order back into an estimate.
+
+### The history is kept
+
+Every move of an estimate is a History entry on its root, with who and when:
+"Estimate status changed", "Estimate closed", "Estimate reopened", "Estimator
+changed" and "Estimate won". A status entry names the status it left and the one it
+reached.
+
+### An estimate is held out of production, time included
+
+Until it is won, nothing under an estimate can advance, and production leaves it
+out. Closed estimates stay out too, since they never change type.
+
+- Progress on any node under it is refused with
+  `400 "Approve this request or mark this estimate won before work can start."`.
+- Time can't be logged on an estimate at all until it is won. There are no
+  estimate-only hours: `"<name>" is part of a request or estimate. Time can be logged once it is approved or won.`
+- Material lines can be planned on it, but they count toward no demand:
+  `Materials can't be used until this request is approved or this estimate is won.`
+- Nothing under it goes on a delivery:
+  `"<name>" is part of a request or estimate. Only released orders can go on a delivery.`
+- The **Estimates** hub and the estimate's drawer still show it.
+
+<Note>
+  Most ERP systems keep a quote as a separate record that is copied into a job when
+  it is accepted. In BuildingSwell the estimate already is the job's tree, held back
+  until it is won.
+</Note>
+
+### The origin survives winning
+
+Every node reads its tree's origin: `estimate` when its root carries an estimate
+block, `null` otherwise. Marking won keeps the block on the order, so the origin
+outlives the release. A duplicate never carries the block, so a copy of a won
+estimate is an ordinary order.
+
+### Estimates are behind an organization setting
+
+Every route under `/estimate` is refused for everyone with
+`403 "Estimates is not enabled for this organization."` while the organization has
+**Planning: Estimates** off. A caller without the permission a call needs gets
+`403 "Forbidden"` with `missingPermissions`. A body of the wrong shape is a `400`
+carrying the failed checks' messages.
+
+## Common tasks
+
+Every example uses `app.buildingswell.com` and an API key in `X-API-Key`. Responses
+are shortened to the fields that matter.
+
+### Create an estimate
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/estimate" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "name": "Warehouse A, bid", "projectId": "<projectId>", "estimatorId": "<memberId>", "firstDeliverable": { "name": "Frames", "type": "phase" } }'
+```
+
+```json
+{
+  "value": {
+    "id": "<estimateId>",
+    "type": "estimate",
+    "name": "Warehouse A, bid",
+    "identifier": "EST-00012"
+  }
+}
+```
+
+`firstDeliverable` is optional, and its `type` is `phase` or `component`.
+
+### Read where an estimate stands
+
+```bash
+curl "https://app.buildingswell.com/api/v2/estimate/<estimateId>/summary" \
+  -H "X-API-Key: <key>"
+```
+
+```json
+{
+  "status": "lead",
+  "estimator": "<memberId>",
+  "decision": null,
+  "closedAt": null,
+  "canMove": true,
+  "canMarkWon": true,
+  "canAssign": true
+}
+```
+
+The answer has no `value` envelope. `canMove`, `canMarkWon` and `canAssign` say what
+the caller can do now. A won estimate reads the same with every action off.
+
+### Move an estimate through the pipeline
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/estimate/<estimateId>/status" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "status": "proposal_submitted" }'
+```
+
+The answer is `{ "value": { ... } }`, the root. Sending the status it already has
+writes nothing.
+
+### Change the estimator
+
+```bash
+curl -X PUT "https://app.buildingswell.com/api/v2/estimate/<estimateId>/estimator" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "estimatorId": "<memberId>" }'
+```
+
+### Mark an estimate won
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/estimate/<estimateId>/won" \
+  -H "X-API-Key: <key>"
+```
+
+```json
+{
+  "value": {
+    "id": "<estimateId>",
+    "type": "order",
+    "identifier": "EST-00012"
+  }
+}
+```
+
+The root comes back as an `order` with its `EST-` identifier.
+
+## In the API
+
+Every call needs an authenticated caller, and `403 "Estimates is not enabled for this organization."` applies to all of them. A call without its permission is refused with `403 "Forbidden"`.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| List or read estimates | `GET /deliverable`, `GET /deliverable/{id}` filtered by `type` `estimate` | `deliverable` read | `404 "No deliverable with that id."` for an unknown id |
+| Create an estimate | `POST /estimate` `{ name, projectId, estimatorId, firstDeliverable }` | `manage_estimates` create | `404 "Project not found."`; `400 "This project is archived. Pick an active project for the estimate."`; `400 "The estimator has to be an active member of your organization."`; `400` for an empty `name` |
+| Read an estimate's pipeline | `GET /estimate/{id}/summary` | a read of the estimate root | `404 "Estimate not found."` |
+| Move to a pipeline status | `POST /estimate/{id}/status` `{ status }` | the estimate's estimator, or `manage_estimates` update; and a read of the estimate root | `400 "Won isn't a status you can pick. Use Mark won on the estimate."`; `403 "Only this estimate's estimator or someone who manages estimates can do that."`; `404 "Estimate not found."`; `409 "This estimate is already won, so it can't change."` |
+| Change the estimator | `PUT /estimate/{id}/estimator` `{ estimatorId }` | `manage_estimates` update; a read of the estimate root | `400 "The estimator has to be an active member of your organization."`; `404 "Estimate not found."`; `409 "This estimate is already won, so it can't change."` |
+| Mark won | `POST /estimate/{id}/won` | as a status move | `403 "Only this estimate's estimator or someone who manages estimates can do that."`; `404 "Estimate not found."`; `409 "This estimate is already won."`; `409 "This estimate is closed. Reopen it before marking it won."`; `400 "Add at least one deliverable to this estimate before marking it won."` |
+| Create an estimate directly | `POST /deliverable` with `type` `estimate` | not allowed | `400 "Create estimates from the Estimates hub."` |
+
+## Related
+
+- [How work is modeled](/concepts/overview): the tree and the 12 types.
+- [Order](/concepts/order): what a won estimate becomes.
+- [Request](/concepts/request): the other kind of intake root.
+- [Deliverable resource](/resources/deliverable): the fields of every `deliverable` record.

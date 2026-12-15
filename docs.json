@@ -137,7 +137,9 @@
             "icon": "git-branch",
             "pages": [
               "concepts/overview",
-              "concepts/order"
+              "concepts/order",
+              "concepts/request",
+              "concepts/estimate"
             ]
           },
           {
