@@ -273,6 +273,15 @@ Branch on `error.code`, not on the message. See
 Progress on a node of an order is `POST /deliverable/root/{rootId}/progress/{id}`.
 See [order](/concepts/order).
 
+{/* api-check: skip 400 "Cannot change the type of a deliverable" -- an archive PATCH sends only isArchived */}
+{/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- an archive PATCH sends no quantity */}
+{/* api-check: skip 400 "Changing stageId on deliverable update is not supported" -- an archive PATCH sends no stageId */}
+{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- an archive PATCH links no Stage Master */}
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- an archive PATCH sends no name */}
+{/* api-check: skip 400 "Cannot apply a Route to a deliverable of type \"<type>\"" -- an archive PATCH applies no route */}
+{/* api-check: skip 400 "This route link would create a circular dependency" -- an archive PATCH links no route */}
+{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record." -- an archive PATCH sends no status */}
+
 ## Related
 
 - [Order](/concepts/order): the instance root that carries a schedule and progress.

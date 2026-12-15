@@ -9,3 +9,6 @@
 # Draft content
 drafts/
 *.draft.mdx
+
+# Instructions for writers and agents, not site content (its examples contain braces and angle brackets MDX cannot parse).
+AGENTS.md
