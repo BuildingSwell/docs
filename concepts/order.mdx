@@ -1,0 +1,357 @@
+---
+title: "Order"
+description: "What an order is, how it belongs to a project, and the rules for its schedule, progress, risk, project moves, archiving and deleting."
+---
+
+An order is production work for a project. It is the root of a tree of phases,
+components, stages and steps, and it is the only root whose tree carries a schedule
+and progress. In the API it is a `deliverable` record with `type` `order`.
+
+An order is also what a request or an estimate becomes: approving the request or
+marking the estimate won turns that root into an `order` in place, with the same id
+and identifier.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` `order` | **Order**, `ORD-00012` | Production work for a project. |
+| `identifier` | **ID** | The order's number. The server mints `ORD-` followed by five digits, or you set one. |
+| `data.projectId` | **Project**, `PROJ-00012` | The job the order is for. One project holds many orders. |
+| `data.dueDate` | **Due date** | The order's own due date. Phases and stages without their own read it. |
+| `schedule` | **Planned start**, **Planned end** | `{ startDate, endDate }`: the planned dates. |
+| `progress` | **Progress** | The node's status, percentage, units and actual dates. |
+| `progress.status` | **To Do**, **Started**, **Rework**, **Waiting**, **Done**, **On Hold**, **Closed** | Where a node stands. The values are `todo`, `wip`, `rework`, `waiting`, `done`, `on-hold`, `closed`. |
+| `progress.percentage` | **Progress** | A whole number from 0 to 100. A node reads it as `progressPercent`. |
+| `risk` | **Risk**: **On Hold**, **Late**, **At Risk**, **No Risk** | Read only. The values are `on-hold`, `late`, `at-risk`, `no-risk`. |
+| `data.workOrder` | work order number | A field on the order, copied onto its new children. |
+
+## How it fits
+
+```text
+project PROJ-00012
+  order ORD-00012
+    phase
+      stage
+        step
+```
+
+A project holds many orders. An order holds phases, components and stages, and
+every one of them reads the order's project. See
+[how work is modeled](/concepts/overview) for the full nesting.
+
+## Rules
+
+### An order belongs to one project
+
+`data.projectId` names the order's project, and every node under the order reads
+that project. A create through `POST /concepts/deliverables` without it is refused
+with `400 "projectId: Required"`. Routes, overheads and phase templates belong to no
+project.
+
+An archived project can't receive an order.
+
+### Identifiers are unique for the whole company
+
+Every node has an `identifier`, unique across the company and across every type,
+archived nodes included. You can set one on any type. When you don't, the server
+takes the next number in that type's own sequence: `ORD-00012`. Numbers can skip.
+None is handed out twice. A taken identifier is refused with
+`409 "A resource with these values already exists."`.
+
+An order that was a request keeps its `REQ-` identifier, and an order extracted from
+a component keeps its `SUB-` one. A duplicate gets a new identifier.
+
+### Only an order has a schedule and progress
+
+A request, an estimate, a route and every other root take no schedule and no
+progress. An action on a node under a request or an estimate is refused with
+`400 "Approve this request or mark this estimate won before work can start."`.
+
+### Progress is one action on one node
+
+A node of an order carries a status and a percentage, and one action changes them.
+You send `POST /deliverable/root/<orderId>/progress/<nodeId>` with a body of
+`{ "type": "<action>" }`. `<orderId>` is the order the node is in and `<nodeId>` is
+the target, which can be the order itself.
+
+The eleven actions are `complete`, `uncomplete`, `send-ahead`, `rework`,
+`put-on-hold`, `resume-work`, `start-work`, `close`, `reopen`, `set-percentage` and
+`set-actual-dates`.
+
+- `send-ahead` and `uncomplete` take `quantity`, a whole number of 0 or more.
+- `set-percentage` takes `percentage` from 0 to 100, on a leaf with a quantity of 1.
+- `set-actual-dates` takes `startedAt`, `completedAt` or both.
+- After every action BuildingSwell works out the whole order again.
+  A parent never takes its own progress: it rolls up from its live children.
+
+A body that isn't one of the eleven actions, or an id that isn't a uuid, is refused
+with `400`.
+
+### Parents roll up from their live children
+
+A node with children reads its status from its live children, and the first match
+wins:
+
+1. **Closed**, when it is closed itself or every child is closed.
+2. **On Hold**, when it is on hold itself or any live child is.
+3. **Done**, when every live child is Done and its own completed units equal its quantity.
+4. **Rework**, when it was already in Rework.
+5. **Started**, when any live child is Started or Done, or its own completed units are above 0.
+6. **To Do**, when it is ready and has nothing completed.
+7. **Waiting** otherwise.
+
+A parent's percentage is the weighted average of its live children's percentages,
+rounded down. A child's weight is its quantity times its work, and its work is its
+cycle time times its crew size, at least 1. A parent's completed units are as
+complete as its least complete live child.
+
+### To Do means ready and Waiting means not ready
+
+A node with nothing recorded is **To Do** when some of its units can be worked now
+and **Waiting** when they can't. A new tree is To Do along its starting nodes, the
+children with no predecessor, and Waiting everywhere else. A node turns from Waiting
+to To Do as the work before it completes.
+
+<Note>
+  Most scheduling systems have one "not started" state. BuildingSwell has two, so a
+  screen can say which work can be picked up now and which cannot.
+</Note>
+
+### Closed work drops out of every count
+
+`close` sets the target and everything beneath it that is not Done to Closed. Done
+work stays Done. A Closed node is left out of its parent's percentage, units, status
+and readiness, so an order with one closed phase and three finished ones reads Done.
+
+A Closed node accepts `reopen`, `close` and `set-actual-dates` and nothing else. Any
+other action is refused with `400 "Reopen the work before changing it."`.
+`reopen` sets the target and every Closed node beneath it live again.
+
+### Hold pauses a branch and resume lifts it
+
+`put-on-hold` sets the target and every node beneath it that is not Done, in Rework
+or Closed to **On Hold**. Siblings are never touched. `resume-work` lifts the hold
+from the target, from every held node beneath it and from every held ancestor above
+it.
+
+`start-work` is refused on Done work with
+`400 "This work is already complete, so it can't be started."`, on work On Hold with
+`400 "Resume work before starting it."`, and on Closed work with
+`400 "Reopen the work before starting it."`.
+
+### A stage needs its required QC step started before it is Done
+
+A stage that would become Done is refused when a required QC step under it has no
+current QC form entry:
+`400 "This stage can't be completed yet. The required QC form \"<name>\" hasn't been started."`.
+For several forms the message reads
+`The required QC forms "<a>", "<b>" haven't been started.`. An integration key is
+not refused, and the steps it skipped come back as `bypassedRequiredQcSteps`.
+
+### A form can stop Rework and On Hold
+
+When a form is set for Rework or On Hold, the action answers
+`409 { error: { code: "FORM_TRIGGER_PROMPT", message: "A form is required for this change." }, context: { formTrigger } }`
+first. An integration key can't start a form: it skips the form and the answer lists
+`bypassedFormTriggers`.
+
+### A child's quantity must stay a whole multiple of its parent's
+
+An action on a tree where a child's quantity isn't a whole multiple of its parent's
+is refused with
+`400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)."`.
+
+### Finishing an order settles its materials
+
+`complete`, `send-ahead` and a typed 100 percent record what the work still owes.
+When the order itself turns Done or Closed, its remaining reservations are returned.
+Add `?returnLeftovers=false` to keep them.
+
+### Risk reads the due date and the planned end
+
+`risk` is the first of these that applies:
+
+| Risk | When |
+| ---- | ---- |
+| `on-hold` | Its status is On Hold. |
+| none | Its status is Closed. |
+| `late` | It isn't Done, and now is past its due date, else its planned end. |
+| `at-risk` | An order, phase, component or stage that isn't Done, whose planned end is after its own due date, or that has a Late child. |
+| `no-risk` | Anything else. |
+
+Days are whole days between now and the date. Finished and closed work is never late
+and never at risk. `risk`, `computed.isLate` and `computed.isAtRisk` are read only.
+
+### An edit to planned dates moves linked work
+
+A write to `schedule` on `PATCH /deliverable/<id>`, and the schedule routes, move the
+nodes linked to the edited one. The edited node keeps the dates and length you give
+it. Each link acts by its strength: a **Weak** link never moves anything, a
+**Medium** link pushes or pulls only where work would overlap, and a **Strong**
+link keeps linked work back to back. A batch of edits lands whole or not at all.
+
+### Moving an order to another project asks about its reservations
+
+An order moves to another project, or out of one, with
+`POST /deliverable/<orderId>/project`. `reservations` is `keep` when left out, or
+`return` to give the order's reservations back. Send `projectId` as `null` to take
+the order out of its project. Only an order moves this way, and it needs a role that
+can write `projectId`.
+
+### Archiving cascades and frees the identifier
+
+Archiving an order archives every live node under it and releases its reservations.
+Its identifier gets a suffix so a new order can take the plain one. Restoring brings
+back its archived ancestors and the nodes archived with it, keeps their progress and
+takes back the reservations the archive released, as far as stock allows.
+
+### Deleting is permanent
+
+`DELETE /deliverable/<id>` removes the node and its subtree for good. Crew time and
+QC inspections on the removed nodes move to the nearest surviving parent, so a root
+that has either can't be deleted. Documents are detached, never deleted. Archive
+instead when you may want the work back.
+
+## Common tasks
+
+Every example uses `app.buildingswell.com` and an API key in `X-API-Key`. Responses
+are shortened to the fields that matter.
+
+### Start an order from a route
+
+A route is copied onto the new order with its phases, components, stages, steps and
+links. `dueDate` can be a day such as `2026-04-15`, which is midnight that day in the
+route's department.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/orders/from-route" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "routeId": "<routeId>", "projectId": "<projectId>",
+        "name": "Warehouse A, run 3", "dueDate": "2026-04-15" }'
+```
+
+```json
+{
+  "orderId": "<orderId>",
+  "order": { "id": "<orderId>", "type": "order", "name": "Warehouse A, run 3", "identifier": "ORD-00012", "projectId": "<projectId>" },
+  "rollup": { "nodeCount": 14, "byType": { "phase": 3, "stage": 6, "step": 4 } },
+  "blocked": []
+}
+```
+
+### Create an empty order
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "type": "order", "name": "Warehouse A, run 4", "data": { "projectId": "<projectId>" } }'
+```
+
+```json
+{
+  "id": "<orderId>",
+  "type": "order",
+  "name": "Warehouse A, run 4",
+  "identifier": "ORD-00013",
+  "quantity": 1,
+  "projectId": "<projectId>"
+}
+```
+
+### Read an order's standing
+
+```bash
+curl "https://app.buildingswell.com/api/v2/concepts/orders/<orderId>/context?blockedLimit=10" \
+  -H "X-API-Key: <key>"
+```
+
+`rollup` holds the node count by type and status, the late, at risk and on hold
+counts, and the current phases. `blocked` lists up to `blockedLimit` blocked nodes,
+1 to 200, 25 when left out.
+
+### List the orders of a project
+
+```bash
+curl -G "https://app.buildingswell.com/api/v2/deliverable" \
+  --data-urlencode "filter=type eq 'order' and data.projectId eq '<projectId>' and isArchived eq false" \
+  -H "X-API-Key: <key>"
+```
+
+See [querying](/guides/querying) for the filter syntax and the joins.
+
+### Complete a stage
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/root/<orderId>/progress/<stageId>" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "type": "complete" }'
+```
+
+```json
+{
+  "kickedWorkers": [],
+  "bypassedRequiredQcSteps": [],
+  "recorded": null
+}
+```
+
+The answer lists the work sessions stopped and the worker plans removed when nodes
+became Done. The new status and percentage are on the nodes: read them with
+`GET /deliverable/<stageId>`.
+
+### Move an order to another project
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/<orderId>/project" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "projectId": "<newProjectId>", "reservations": "keep" }'
+```
+
+```json
+{ "value": { "fromProjectId": "<projectId>", "returned": [] } }
+```
+
+### Archive an order
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/archive/batch" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "ids": ["<orderId>"] }'
+```
+
+It answers `204`. To bring the order back, `POST /deliverable/restore/batch` with the
+same body.
+
+## In the API
+
+Branch on `error.code`, not on the message. See
+[response format](/guides/response-format). Besides the refusals in its row, every
+call answers `403` with `missingPermissions` when the caller lacks the permission, `404` for an id
+that is missing or outside the caller's scope, and `400` with `details` for a body
+or query of the wrong shape.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| List, count or read orders | `GET /deliverable`, `POST /deliverable/query`, `GET /deliverable/count`, `GET /deliverable/{id}` | `deliverable` read | `404 "No deliverable with that id."` |
+| Read an order's tree | `GET /deliverable/{id}/hierarchy` | `deliverable` read | `404 "Deliverable not found"` |
+| Read an order's standing | `GET /concepts/orders/{id}/context` | `deliverable` read | `404 "Deliverable not found"` |
+| Start an order from a route | `POST /concepts/orders/from-route` | `deliverable` create | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."` |
+| Create an order | `POST /concepts/deliverables` with `type` `order` | `deliverable` create | `400 "projectId: Required"`; `409 "A resource with these values already exists."` for a taken `identifier`; `400 "Quantity must be a multiple of the parent's quantity"` |
+| Change an order's name, cost code or `data` | `PATCH /concepts/deliverables/{id}` | `deliverable` update | `400 "Deliverable \"<id>\" not found."`; `400 "Cannot change the type of a deliverable"` |
+| Apply an action | `POST /deliverable/root/{rootId}/progress/{id}`, with `?returnLeftovers=false` to keep reservations | `deliverable` update on `{id}` | `400` for a body that isn't one of the eleven actions or an id that isn't a uuid; `404 "Deliverable hierarchy could not be resolved"`; `404 "Target deliverable not found in hierarchy"`; `400 "Approve this request or mark this estimate won before work can start."`; `400 "Reopen the work before changing it."`; `400 "Reopen the work before starting it."`; `400 "Resume work before starting it."`; `400 "This work is already complete, so it can't be started."`; `400 "set-percentage is only allowed on leaf steps"`; `400 "set-percentage is only allowed when quantity is 1"`; `400 "set-percentage is not allowed on QC steps"`; `400 "This stage can't be completed yet. The required QC form \"<name>\" hasn't been started."`; `400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)."`; `409 FORM_TRIGGER_PROMPT "A form is required for this change."` |
+| Correct actual dates | `POST /deliverable/root/{rootId}/progress/{id}` with `{ "type": "set-actual-dates" }` | `deliverable` update on `{id}`; the Edit actual dates company setting on | `403 "Editing actual dates is not enabled for this organization."`; `400 "No actual dates were provided"`; `400 "The actual start date can only be edited once work has started"`; `400 "The actual completion date can only be edited on a completed deliverable"`; `400 "The actual start date can't be after the actual completion date"`; `400 "Invalid date"` |
+| Edit one node's planned dates or length | `POST /deliverable/root/{rootId}/schedule/{id}` | `deliverable` update on the node, and update on its `schedule.startDate` and `schedule.endDate` | `403 "Access denied: 'update' not permitted on schedule.startDate, schedule.endDate of this deliverable"`; `400 "The end can't be before the start."`; `400 "The end is too far from the start."`; `404 "Target deliverable not found in hierarchy"` |
+| Edit several nodes in one save | `POST /deliverable/schedule/batch`, an array of `{ rootParentId, targetId, action }` | the same, on every target | as one edit; any refusal refuses the whole batch |
+| Move an order to another project | `POST /deliverable/{id}/project` | `deliverable` update, with `projectId` writable for the role | `404 "Order not found."`; `404 "Project not found."`; `400 "Only an order can move to another project."`; `400 "That project is archived. Restore it or pick another project."`; `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`; `403 "Your role can't change this order's project, so nothing changed."` |
+| Archive | `POST /deliverable/archive/batch`, or `PATCH /deliverable/{id}` with `{ "isArchived": true }` | `deliverable` update | none of its own |
+| Restore | `POST /deliverable/restore/batch`, or `PATCH /deliverable/{id}` with `{ "isArchived": false }` | `deliverable` update | none of its own |
+| Delete for good | `DELETE /deliverable/{id}` | `deliverable` delete | `400 "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to."`; `400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to."` |
+| Delete many | `DELETE /deliverable/bulk` | none | always `403 "Not allowed to delete many records."` |
+
+## Related
+
+- [How work is modeled](/concepts/overview): the tree an order is the root of.
+- [Deliverable](/resources/deliverable): every field on an order and its nodes.
+- [Project](/resources/project): the job an order is for.
+- [Archiving and deleting](/guides/archiving-and-deleting) and [querying](/guides/querying).

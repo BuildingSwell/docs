@@ -1,134 +1,281 @@
 ---
-title: "Domain concepts"
-description: "Deliverable writes with the nesting rules and per-concept fields enforced."
+title: "How work is modeled"
+description: "How BuildingSwell nests orders, routes, phases, stages and steps in one tree, what each of the 12 types is for, and which endpoints check the nesting."
 ---
 
-The [deliverable](/resources/deliverable) resource is deliberately generic: one model
-carries nine domain concepts, and its `type` field decides which one a node is. That
-keeps the model simple, and it means the raw endpoints will accept a tree that makes
-no sense.
+All work in BuildingSwell is a tree of nodes. Every node is a `deliverable` record,
+and its `type` says what it is: an order, a phase, a stage, a step and so on. One
+generic resource carries all 12 types, so the plain `deliverable` endpoints will
+accept a tree that makes no sense, and the `/concepts` endpoints refuse it.
 
-The `/concepts` endpoints sit on top of the same data and enforce the rules. They
-speak the domain language, and they check what the raw endpoints do not: valid
-nesting, the fields each concept requires, station linkage, and department scoping.
+## Words we use
 
-**Prefer these for writes.** Reads are the same either way, so use `GET /deliverable`
-with its filters and joins when you are reading.
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` resource | not shown; screens name the type | Any node in a tree, whatever its type. |
+| `parentId` | not shown | The node's one parent. |
+| `rootParentId` | not shown | The root of the node's tree. |
+| `order` | **Order**, `ORD-00012` | Production work for a project. |
+| `field_request` | **Request**, `REQ-00012` | Work asked for through a share link, waiting for approval. |
+| `estimate` | **Estimate**, `EST-00012` | Work being priced, waiting to be won. |
+| `route` | **Route**: **Department Routes**, **Process Routes** | A reusable blueprint of phases, components, stages and steps. |
+| `template-phase` | **Phase Template** | A reusable phase that route phases are made from. |
+| `phase` | **Phase** | A part of the process an order moves through, such as Design, Prefab or Delivery. |
+| `component` | **Component**, `SUB-00012` | A physical, quantity-bearing sub-assembly. |
+| `stage` | **Stage** | One department station in a tree, an instance of a Stage Master. |
+| `step` | **Step** | A unit of work in a stage, with a cycle time and a crew. |
+| `qcstep` | **QC Step** | A quality check in a stage, backed by a QC form. |
+| `overhead` | **Overhead** | A bucket for indirect time, such as training or maintenance. |
+| `group` | a delivery's cargo, `DEL-00006` | A list of items from any number of orders, outside every tree. |
+| `shopId` | **Department** | Where a node's work belongs. The concepts API calls it `departmentId`. |
+| `identifier` | **ID**, `ORD-00012` | A node's human-readable number. |
 
-<Info>
-  A **department** is a shop, carried as `data.shopId`. `null` means the node applies
-  across departments.
-</Info>
-
-## The nesting grammar
+## How it fits
 
 ```text
-order          (root)  → phase | component | stage
-route          (root)  → phase | component | stage          # reusable template
-overhead       (root)  → (leaf)
-template-phase (root)  → (leaf)
-phase          → phase | component | stage                  # containers nest freely
-component      → phase | component | stage                  #   any depth, either way
-stage          → step | qcstep                              # steps and QC steps only
-step           → (leaf)                                     # must be under a stage
-qcstep         → (leaf)                                     # must be under a stage
+order, request, estimate, route   (root of its own tree)
+  phase or component              (containers, nest to any depth)
+    stage                         (one department station)
+      step or qcstep              (leaves)
 ```
 
-`POST /concepts/deliverables` rejects anything outside this grammar with a `400`, so
-a `step` under an `order` fails here rather than becoming a node the app cannot
-display.
+An order, request or estimate is an instance root: the root of real work. A route
+is the root of a blueprint that is copied onto work. Overheads, phase templates
+and groups stand alone.
 
-You do not have to hard-code this. `GET /concepts` returns the same grammar as data,
-which lets you validate a payload before you send it.
+## The 12 types
 
-## Concept reference
+| Type | What it is | Sits under | Holds | Identifier |
+| ---- | ---------- | ---------- | ----- | ---------- |
+| `order` | Instance root: production work for a project. The only root whose tree carries a schedule and progress. | nothing | phase, component, stage | `ORD-` |
+| `field_request` | Instance root: a request. No schedule or progress until it becomes an order. | nothing | phase, component, stage | `REQ-` |
+| `estimate` | Instance root: an estimate. No schedule or progress until it becomes an order. | nothing | phase, component, stage | `EST-` |
+| `route` | Template root: a reusable blueprint applied onto work. No schedule or progress. | nothing | phase, component, stage | `RUT-` |
+| `overhead` | Standalone: a bucket for indirect time, with a `category` and an optional department. Time is logged to it. No progress. | nothing | nothing | `OVH-` |
+| `template-phase` | Standalone: a reusable phase that route phases are made from. | nothing | nothing | `PTM-` |
+| `phase` | Container: a part of the process. | an instance root, a route, a phase, a component | phase, component, stage | `PHA-` |
+| `component` | Container: a physical, quantity-bearing sub-assembly. | an instance root, a route, a phase, a component | phase, component, stage | `SUB-` |
+| `stage` | Work node: one department station, linked to a Stage Master. | an instance root, a route, a phase, a component | step, qcstep | `STA-` |
+| `step` | Leaf: a unit of work with its cycle time and crew. | stage | nothing | `STP-` |
+| `qcstep` | Leaf: a quality check backed by a QC form (`qcTemplateId`). | stage | nothing | `QCS-` |
+| `group` | Outside every tree: a list of items. | nothing | nothing | `GRP-`, or its delivery's `DEL-` |
 
-`*` marks a field that is required in `data`. Every node also carries the base
-deliverable columns: `identifier`, `quantity`, `schedule`, `progress`, `computed`,
-and the rest.
+`GET /concepts` returns the grammar as data for the types it covers, so you can
+check a payload before you send it. It does not list `group`.
 
-| Concept | Identifier | Required `data` | Other `data` | Notes |
-| ------- | ---------- | --------------- | ------------ | ----- |
-| `order` | `ORD-` (auto) | `projectId*` | `dueDate`, `notes`, `tags`, `workerIds`, `workOrder`, `shopId` | The only type carrying `schedule` and `progress`. |
-| `route` | `RUT-` (auto) | none | `description`, `shopId`, `tags`, `workerIds` | A `null` `shopId` makes it a cross-department process route. |
-| `overhead` | auto | `category*` | `shopId` | A leaf. Time is tracked through work sessions. |
-| `template-phase` | auto | none | `shopId`, `workerIds`, `isProduction` | Reusable phase header. |
-| `phase` | yours or auto | none | `dueDate`, `shopId`, `isProduction`, `linkedRouteId`, `position`, `tags`, `workerIds` | `linkedRouteId` is a sub-route applied when the parent is applied. |
-| `component` | yours or auto | none | `dueDate`, `linkedRouteId`, `tags`, `workerIds` | Quantity-bearing sub-assembly. |
-| `stage` | yours or auto | `stageId*` | `dueDate`, `position`, `tags`, `workerIds` | Links a [stage](/resources/stage). See below. |
-| `step` | auto | none | none | Uses the top-level `cycleTimeSec`, `peopleNum`, and `quantity`. |
-| `qcstep` | auto | `qcTemplateId*` | none | A QC gate. |
+## Rules
 
-You can set `identifier` yourself on any type. Leave it out and one is generated.
+### Every node belongs to one root's tree
 
-## Stage nodes and their station
+Every node sits in exactly one tree. `parentId` names its parent and
+`rootParentId` its root.
 
-A stage node always carries `data.stageId` pointing at a
-[stage](/resources/stage), which is a reusable station scoped to one department. On
-create, three things can happen:
+- An instance root (`order`, `field_request`, `estimate`) names itself as its root.
+- A `route`, `overhead`, `template-phase` or `group` has no root id.
+- Every other node carries its root's id.
+- A node has one parent. Work that belongs in two places is listed in a `group`,
+  never given a second parent.
 
-- **You send `data.stageId`.** It is validated: the station has to exist, and its
-  department has to match the node's resolved department.
-- **You leave it out.** The layer finds or creates a station named after the node, in
-  the node's department, and links it. You get sensible stations without having to
-  pre-create them.
-- **You leave it out and no department can be resolved.** The request is rejected. A
-  station belongs to a department, so without one there is nothing to search or
-  create in.
+A create under a request or an estimate whose stated root isn't its parent's root
+is refused with
+`400 "Work under a request or estimate has to keep that request or estimate as its root."`.
 
-A node's effective department is its own `data.shopId`, or the nearest ancestor's if
-it has none. Either way it is exposed as `computed.shopId`.
+### Containers nest freely
 
-## Applying routes
-
-Setting `originTemplateId` on create, or `data.linkedRouteId` on a container, applies
-that route's structure underneath the node. Routes compose recursively and are
-cycle-protected, so a route that references itself through another route is rejected
-rather than expanding forever.
-
-Applying a department-scoped route **overrides** the target's department.
-
-## Endpoints
-
-| Method and path | What it does |
-| --------------- | ------------ |
-| `GET /concepts` | The concept registry as data: every concept with `kind`, `allowedParents`, `allowedChildren`, `requires`, `dataFields`, `identifier`, `hasSchedule`, `hasProgress`, and `departmentScoped`. Returns `{ "concepts": [...] }`. |
-| `GET /concepts/orders/{id}/context` | One order's standing: `{ orderId, order, rollup, blocked }`. `rollup` holds `nodeCount`, `byType`, `byStatus`, `edges`, `late`, `atRisk`, `onHold`, `currentPhases`, and `currentStageIds`. `blockedLimit` defaults to 25. |
-| `GET /concepts/routes/{id}` | A route with the same tree rollup. |
-| `GET /concepts/stage-masters?departmentId=<shopId>` | Stations, optionally narrowed to one department. |
-| `POST /concepts/deliverables` | Create a node with validation. `201` with the node. |
-| `PATCH /concepts/deliverables/{id}` | Change `name`, `costCode`, or `data` with the same validation. |
-| `POST /concepts/orders/from-route` | Create an order for a project from a route, bringing the route's structure with it. |
-| `POST /concepts/deliverables/{id}/apply-route` | Apply a route under an existing `order`, `phase`, or `component`. |
-| `POST /concepts/root/{rootId}/progress/{id}/plan` | Work out what a progress action would do, without writing. |
-| `POST /concepts/root/{rootId}/progress/{id}/apply` | Apply it, cascading through the tree, stopping work sessions, and clearing daily-plan assignments for nodes that become `done`. |
-
-<Tip>
-  Call `/plan` before `/apply` for anything destructive, such as `rework`. It returns
-  the effect and writes nothing, which gives you something concrete to show someone
-  before they commit.
-</Tip>
+Under an instance root or a route, phases and components hold phases, components
+and stages, to any depth and in either direction: a phase in a component, a
+component in a phase. A stage may sit right under the root with no phase around it.
 
 <Note>
-  Concept writes still respect your key's record permissions. Creating a station
-  needs `stage:create`, and the flow edges a route brings with it need
-  `deliverable_dependency:create`.
+  Most ERP systems stop at the job and its work orders, with a flat list of
+  operations. BuildingSwell nests phases and components below an order to any depth,
+  and every level carries its own quantity, department and due date.
 </Note>
 
-## Starting an order from a route
+### Steps and QC steps sit only under a stage
 
-This is the common path for work that follows a standard process:
+A `step` or `qcstep` always has a `stage` as its parent, and a stage holds nothing
+else: never a phase, a component or another stage.
 
-```bash
-curl -X POST "https://app.buildingswell.com/api/v2/concepts/orders/from-route" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
-  -d '{
-        "routeId": "<routeId>",
-        "projectId": "<projectId>",
-        "name": "Warehouse A, run 3",
-        "dueDate": "2026-04-15T00:00:00.000Z"
-      }'
+### The concepts API and moves check the nesting; plain writes don't
+
+`POST /concepts/deliverables` refuses a node placed outside the table above, and a
+node missing a required field:
+
+- `projectId` on an order, request or estimate;
+- `qcTemplateId` on a QC step;
+- `category` on an overhead;
+- a Stage Master on a stage.
+
+Moving work checks the same nesting. The plain `deliverable` endpoints check
+neither. They do refuse a type change, a quantity that isn't a multiple of its
+parent's, a route on a type that can't take one, a linked route that closes a
+loop, and whatever the request and estimate rules forbid.
+
+<Warning>
+  `POST /deliverable` accepts a `step` under an `order`. The app can't show that
+  tree. Write nodes with `POST /concepts/deliverables` unless you are importing data
+  you have already checked.
+</Warning>
+
+```text
+400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."
 ```
 
-You get back the new order's context, so you can see the tree the route produced
-without a second read.
+### A node's type changes only through a command
+
+An edit that changes `type` is refused with
+`400 "Cannot change the type of a deliverable"`. Three commands change a type, and
+each keeps the node's id, identifier, progress, logged time and documents:
+
+- Approving a request or marking an estimate won turns its root into an `order`.
+  Nothing turns an order back.
+- Extracting a component makes it an `order` of its own.
+- Filing an order under a parent makes it a `component`.
+
+Applying a route never changes a type.
+
+### Data merges by key
+
+A write that sends `data` replaces only the keys it sends. The other keys stay. A
+key can be set to `null` but never removed. `PATCH /deliverable/bulk` merges the
+same way, so custom property values and the keys you don't send stay.
+
+### A node reads project, department and due date from the nearest node that has one
+
+A node's computed `projectId`, computed `shopId` (its department) and
+`effectiveDueDate` are its own value when it has one, else the nearest ancestor's,
+else none. Nothing is copied: changing a parent's value changes what every child
+without its own reads. `effectiveDueDateIsInherited` says when the due date came
+from an ancestor. No department means cross-department.
+
+The work order number, `data.workOrder`, is the exception. It is copied onto a new
+child that has none, and a route apply copies the root's onto every node it adds or
+updates that has none.
+
+### A child's quantity is a whole multiple of its parent's
+
+`quantity` is a whole number, at least 1. A child's is a whole multiple of its
+parent's: under an order of 5, a component reads 5, 10 or 15, never 7.
+
+- A child created without a quantity takes its parent's. A root without one is 1.
+- A create or a quantity edit that breaks the multiple is refused with
+  `400 "Quantity must be a multiple of the parent's quantity"` or
+  `400 "New quantity must be a multiple of the parent's quantity"`.
+- Changing a node's quantity multiplies every descendant's by new ÷ old, level by
+  level, rounded and never below 1. A component going from 1 to 5 takes its stages
+  from 2 to 10.
+- Completed counts don't move. A done 1 of 1 stage set to 10 reads 1 of 10 and is
+  open again.
+
+### Archiving cascades down
+
+Archiving a node archives every live node under it, stamped with the same archive
+time, and every link touching them. Archiving also frees the identifier: it gets a
+suffix such as `"ORD-00012 - (archived 1763600000000)"`, so a new node can take the
+plain one.
+
+Restoring a node restores its archived ancestors up to the root, the nodes archived
+with it in the same cascade, and the archived links between live nodes it touches.
+A node archived on its own stays archived.
+
+<Note>
+  A document number stays with its record for good in most ERP systems.
+  BuildingSwell releases an identifier while the record is archived.
+</Note>
+
+## Common tasks
+
+Every example uses `app.buildingswell.com` and an API key in `X-API-Key`. Responses
+are shortened to the fields that matter.
+
+### Read the nesting rules
+
+```bash
+curl "https://app.buildingswell.com/api/v2/concepts" -H "X-API-Key: <key>"
+```
+
+```json
+{
+  "concepts": [
+    {
+      "type": "phase",
+      "label": "Phase",
+      "allowedParents": ["order", "field_request", "estimate", "route", "phase", "component"],
+      "allowedChildren": ["phase", "component", "stage"]
+    }
+  ]
+}
+```
+
+### Add a phase to an order
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "type": "phase", "name": "Prefab", "parentId": "<orderId>" }'
+```
+
+```json
+{
+  "id": "<phaseId>",
+  "type": "phase",
+  "name": "Prefab",
+  "parentId": "<orderId>",
+  "rootParentId": "<orderId>",
+  "quantity": 1
+}
+```
+
+### Read a whole tree
+
+`GET /deliverable/<id>/hierarchy` returns the root and every node with that root,
+not only the subtree of the node you name. Add `includeArchived=true` to include
+archived nodes.
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable/<orderId>/hierarchy" \
+  -H "X-API-Key: <key>"
+```
+
+### Archive work
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/archive/batch" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "ids": ["<phaseId>"] }'
+```
+
+It answers `204`. To bring the phase back, `POST /deliverable/restore/batch` with
+the same body. See [archiving and deleting](/guides/archiving-and-deleting).
+
+## In the API
+
+Branch on `error.code`, not on the message. See
+[response format](/guides/response-format). A body of the wrong shape is
+`400` with `details`, and a caller without the permission gets `403` with
+`missingPermissions`.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| Read the nesting rules | `GET /concepts` | signed in, or an API key | none |
+| List or read nodes | `GET /deliverable`, `POST /deliverable/query`, `GET /deliverable/{id}` | `deliverable` read | `404 "No deliverable with that id."` |
+| Read a tree | `GET /deliverable/{id}/hierarchy` | `deliverable` read | `404 "Deliverable not found"` |
+| Create a node with the nesting checked | `POST /concepts/deliverables` | `deliverable` create; `stage` create when it makes a Stage Master | `400 "Unknown concept type \"<type>\"."`; `400 "Parent deliverable \"<id>\" not found."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails, such as `"projectId: Required"`; then the plain create refusals |
+| Change a name, cost code or `data` with the checks | `PATCH /concepts/deliverables/{id}` | `deliverable` update | `400 "Deliverable \"<id>\" not found."`; then the plain update refusals |
+| Create nodes without the nesting check | `POST /deliverable`, one object or an array | `deliverable` create | `404 "Parent deliverable not found"`; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `409 "A resource with these values already exists."` for a taken `identifier` |
+| Edit a node | `PATCH /deliverable/{id}` | `deliverable` update | `400 "Cannot change the type of a deliverable"`; `400 "New quantity must be a multiple of the parent's quantity"` |
+| Archive nodes | `POST /deliverable/archive/batch`, or `PATCH /deliverable/{id}` with `{ "isArchived": true }` | `deliverable` update | none of its own |
+| Restore nodes | `POST /deliverable/restore/batch`, or `PATCH /deliverable/{id}` with `{ "isArchived": false }` | `deliverable` update | none of its own |
+| Delete a node and its subtree for good | `DELETE /deliverable/{id}` | `deliverable` delete | `400 "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to."`; `400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to."` |
+| Delete many | `DELETE /deliverable/bulk` | none | always `403 "Not allowed to delete many records."` |
+
+Progress on a node of an order is `POST /deliverable/root/{rootId}/progress/{id}`.
+See [order](/concepts/order).
+
+## Related
+
+- [Order](/concepts/order): the instance root that carries a schedule and progress.
+- [Deliverable](/resources/deliverable): every field on a node.
+- [Stage](/resources/stage): a department's Stage Masters, which stage nodes link to.
+- [Archiving and deleting](/guides/archiving-and-deleting).
