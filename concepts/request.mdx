@@ -183,6 +183,26 @@ curl -G "https://app.buildingswell.com/api/v2/deliverable" \
   -H "X-API-Key: <key>"
 ```
 
+```json
+{
+  "values": [
+    {
+      "id": "<requestId>",
+      "type": "field_request",
+      "name": "Docs QA: extra anchor bolts",
+      "identifier": "REQ-00002",
+      "data": {
+        "dueDate": "2027-01-15",
+        "projectId": "<projectId>",
+        "fieldRequest": { "status": "pending_approval", "revision": 1 }
+      },
+      "requestStatus": "pending_approval"
+    }
+  ],
+  "hasMore": false
+}
+```
+
 The status of each request is in its `data.fieldRequest` block. See
 [querying](/guides/querying) for the filter syntax.
 
@@ -193,8 +213,31 @@ curl "https://app.buildingswell.com/api/v2/field-request/<requestId>/review" \
   -H "X-API-Key: <key>"
 ```
 
-The answer is `{ "value": { ... } }`, the review. Read its `revision` and send it
-back with the decision.
+```json
+{
+  "value": {
+    "status": "pending_approval",
+    "revision": 1,
+    "roster": [{ "userId": "<userId>", "name": "<name>" }],
+    "adminFallback": false,
+    "requester": { "kind": "user", "name": "<name>", "email": "<email>" },
+    "submittedAt": "2026-12-15T15:55:59.161Z",
+    "lastSubmittedAt": "2026-12-15T15:55:59.161Z",
+    "decision": null,
+    "entryId": "<entryId>",
+    "templateVersionId": "<templateVersionId>",
+    "accessRevokedAt": null,
+    "newLinkSentAt": null,
+    "linksExpireAt": null,
+    "canDecide": false,
+    "canDecline": false,
+    "isOverride": false
+  }
+}
+```
+
+Read its `revision` and send it back with the decision. `canDecide` and
+`canDecline` say whether the caller can decide it now.
 
 ### Approve a request
 
@@ -202,16 +245,6 @@ back with the decision.
 curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/approve" \
   -H "X-API-Key: <key>" -H "Content-Type: application/json" \
   -d '{ "revision": <revision> }'
-```
-
-```json
-{
-  "value": {
-    "id": "<requestId>",
-    "type": "order",
-    "identifier": "REQ-00012"
-  }
-}
 ```
 
 The root comes back as an `order` with its `REQ-` identifier. When the request's
