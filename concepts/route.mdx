@@ -411,6 +411,7 @@ also needs read on **Stages** and **Departments**. On an order's tree they come 
 - [Order](/concepts/order): the root a route most often applies to.
 - [Deliverable](/resources/deliverable): every field on a route and its nodes.
 - [Querying](/guides/querying): the filter syntax for `GET /deliverable`.
+- [Start an order from a route](/guides/start-an-order-from-a-route): make an order from a route with one call.
 
 {/* api-check: skip 400 "A route can only be applied to an order, phase, or component." -- the call with a mode and a stateToken refuses a wrong type with the "(got <type>)" message in its own row; this one is the preview's */}
 {/* api-check: skip 400 "This item has no route to apply." -- the call with a mode and a stateToken answers "This item has no route to apply again." instead; this one is the preview's */}
