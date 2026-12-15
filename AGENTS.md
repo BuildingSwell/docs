@@ -23,7 +23,7 @@ Don't mix them: a concept page explains, a guide does one job, a reference lists
 
 ## The concept page
 
-`concepts/stage.mdx` is the example. In order:
+The sections below are the whole format. For a worked page, read `concepts/stage.mdx` on the branch `docs/example-stage-concept-page` (`git show origin/docs/example-stage-concept-page:concepts/stage.mdx`): copy its shape, not its facts, some of which QA found wrong. In order:
 
 1. Frontmatter `title` and `description`. The description is one line saying what the page answers; `llms.txt` uses it.
 2. Two or three sentences: what it is in shop terms, and which API records carry it.
@@ -47,13 +47,32 @@ Don't mix them: a concept page explains, a guide does one job, a reference lists
 9. No em dashes. US spelling.
 10. Every page reads at 375 px and at 1440 px. A diagram's text stays legible on a phone: keep it to a few nodes, split it, or let it scroll in its box. A wide table scrolls with nothing cut off, and no label sits on top of another.
 11. A rule keeps the spec's conditions: when it applies and when it doesn't. A rule the spec marks Open is never written as settled.
-12. Each "In the API" row lists every permission the call needs and every refusal the spec's Contract gives for it.
+12. Each "In the API" row lists every permission the call needs and every refusal the spec's Contract gives for it. A refusal or permission that can't apply to the page's subject (a stage-only refusal of a call the Order page shows) is skipped in the page, with its reason, as `{/* api-check: skip 400 "<message>" -- <why it can't happen here> */}` or `{/* api-check: skip permission `<name>` <verb> -- <why> */}`. `scripts/check-api-tables.mjs` checks both (below).
+13. Every response in an example is a real answer, never one written from reading the code. A GET example's response is what the call answers on main's BTS environment (below): keep only fields it returns (you may leave some out) and put placeholders for ids. A write example is never run on main, so its response is copied from the GET that answers the same shape (a create that answers the record's context takes the context GET's answer). A field that neither a real answer nor `openapi.yaml` has never appears.
 
 ## Checks before a PR
+
+Run all of these before each push; nothing else runs them, and Code Review runs them again.
 
 ```bash
 npx mint@4.3.164 validate
 npx mint@4.3.164 broken-links
+
+# The spec files, fetched outside this repository's code, then the "In the API" check with no token
+mkdir -p ../spec && gh api 'repos/BuildingSwell/buildingswell/contents/spec/domain?ref=main' --jq '.[].name' |
+  while read -r f; do gh api "repos/BuildingSwell/buildingswell/contents/spec/domain/$f?ref=main" \
+    -H 'Accept: application/vnd.github.raw' > "../spec/$f"; done
+env -u GH_TOKEN -u GITHUB_TOKEN node scripts/check-api-tables.mjs --spec-dir ../spec \
+  --spec <the spec files the BUFI page names> --changed origin/<the PR's base>
 ```
+
+**Examples.** Run every GET example on a page you change against main's BTS environment, and build its response example from the answer (rule 13). The read-only key is the BTS connection `docs-qa-api-read`; it reaches only the script, never you:
+
+```bash
+node "$BTS_CONNECTION_HELPER" exec docs-qa-api-read -- \
+  node .claude/skills/docs-qa/scripts/get-example.mjs '/api/v2/<path>?<query>' --out ../ex-<n>.json
+```
+
+It sends only GET, prints the answer's status and shape, and `--out` keeps the whole answer. Take an id for a `<placeholder>` from the list it comes from first (`/api/v2/stage?pageSize=1`). A GET that answers 403 because the key lacks a permission, or a list that is empty on main, is not a reason to guess: say in the PR description which response you couldn't check.
 
 A PR gets a preview on the BTS project "BSWL Docs", built from `Dockerfile.preview` and started by hand.
