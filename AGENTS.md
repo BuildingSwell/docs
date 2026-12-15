@@ -48,7 +48,7 @@ The sections below are the whole format. For a worked page, read `concepts/stage
 10. Every page reads at 375 px and at 1440 px. A diagram's text stays legible on a phone: keep it to a few nodes, split it, or let it scroll in its box. A wide table scrolls with nothing cut off, and no label sits on top of another.
 11. A rule keeps the spec's conditions: when it applies and when it doesn't. A rule the spec marks Open is never written as settled.
 12. Each "In the API" row lists every permission the call needs and every refusal the spec's Contract gives for it. A refusal or permission that can't apply to the page's subject (a stage-only refusal of a call the Order page shows) is skipped in the page, with its reason, as `{/* api-check: skip 400 "<message>" -- <why it can't happen here> */}` or `{/* api-check: skip permission `<name>` <verb> -- <why> */}`. `scripts/check-api-tables.mjs` checks both (below).
-13. Every response in an example is a real answer, never one written from reading the code. A GET example's response is what the call answers on main's BTS environment (below): keep only fields it returns (you may leave some out) and put placeholders for ids. A write example is never run on main, so its response is copied from the GET that answers the same shape (a create that answers the record's context takes the context GET's answer). A field that neither a real answer nor `openapi.yaml` has never appears.
+13. Every response in an example is a real answer, never one written from reading the code. A GET example's response is what the call answers on main's BTS environment (below): keep only fields it returns (you may leave some out) and put placeholders for ids. A write example is never run on main, so its response is copied from the GET that answers the same shape (a create that answers the record's context takes the context GET's answer). A field that neither a real answer nor `openapi.yaml` has never appears. A write with no GET of the same shape shows no response: one line says what it answers, its status and either every field the route returns or a few named as "among them".
 
 ## Checks before a PR
 
@@ -56,7 +56,7 @@ Run all of these before each push; nothing else runs them, and Code Review runs 
 
 ```bash
 npx mint@4.3.164 validate
-npx mint@4.3.164 broken-links
+npx mint@4.3.164 broken-links --check-anchors   # --check-anchors: a #section link must match a heading
 
 # The spec files, fetched outside this repository's code, then the "In the API" check with no token
 mkdir -p ../spec && gh api 'repos/BuildingSwell/buildingswell/contents/spec/domain?ref=main' --jq '.[].name' |
