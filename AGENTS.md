@@ -49,6 +49,13 @@ The sections below are the whole format. For a worked page, read `concepts/stage
 11. A rule keeps the spec's conditions: when it applies and when it doesn't. A rule the spec marks Open is never written as settled.
 12. Each "In the API" row lists every permission the call needs and every refusal the spec's Contract gives for it. A refusal or permission that can't apply to the page's subject (a stage-only refusal of a call the Order page shows) is skipped in the page, with its reason, as `{/* api-check: skip 400 "<message>" -- <why it can't happen here> */}` or `{/* api-check: skip permission `<name>` <verb> -- <why> */}`. `scripts/check-api-tables.mjs` checks both (below).
 13. Every response in an example is a real answer, never one written from reading the code. A GET example's response is what the call answers on main's BTS environment (below): keep only fields it returns (you may leave some out) and put placeholders for ids. A write example is never run on main, so its response is copied from the GET that answers the same shape (a create that answers the record's context takes the context GET's answer). A field that neither a real answer nor `openapi.yaml` has never appears. A write with no GET of the same shape shows no response: one line says what it answers, its status and either every field the route returns or a few named as "among them".
+14. The spec is where a page starts; the server code on BuildingSwell/buildingswell's main is where every claim is checked, and it wins over `openapi.yaml`, which lags it. Where the spec and the code disagree, state neither: name the disagreement in the PR description for a spec fix.
+15. A permission says where the caller gets it. Check it in `packages/shared/src/permissions/composite-permissions.ts`: reading a request or an estimate is `deliverable` read that only **View requests**, or **Manage estimates** and **View budgets**, grant, never Orders read, so the row names the module. A call that reads the row, its parent or a route as the caller needs that read too.
+16. A refusal said to cover every call covers only the calls its guard is mounted on (`packages/server/src/app/routes/v2.routes.ts`): the Estimates and Field requests switches guard `/estimate` and `/field-request`, not `/deliverable`. Say "every `/estimate` call", not "every call".
+17. A rule names the calls that enforce it. Before writing that something can't happen, find every call that could make it happen (the plain create and edit, the concepts create and edit, create from a route, the record's own commands) and say which of them refuse it. A rule only one call enforces says so.
+18. A record whose `type` changes says so where it is listed: a request or an estimate becomes an `order` when approved or won, so a list by `type` drops it, and the page names the field that still finds it (`computed.intakeOrigin`).
+19. Each term in **Words we use** gives the field it lives on in the API (`data.estimate.status`, not only "status"), and which reads return it when not every read does (`risk` comes from the concepts reads; `GET /deliverable` answers `alertType`).
+20. Every write in **Common tasks** ends with its answer: the status and the body, as rule 13 says.
 
 ## Checks before a PR
 
@@ -65,6 +72,8 @@ mkdir -p ../spec && gh api 'repos/BuildingSwell/buildingswell/contents/spec/doma
 env -u GH_TOKEN -u GITHUB_TOKEN node scripts/check-api-tables.mjs --spec-dir ../spec \
   --spec <the spec files the BUFI page names> --changed origin/<the PR's base>
 ```
+
+`check-api-tables.mjs` checks the rows against the spec's Contract only. Rules 14 to 19 are checked by reading the server code on main: what each call checks, where its guard is mounted, which permission module grants its read, and what it answers.
 
 **Examples.** Run every GET example on a page you change against main's BTS environment, and build its response example from the answer (rule 13). The read-only key is the BTS connection `docs-qa-api-read`; it reaches only the script, never you:
 

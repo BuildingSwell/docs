@@ -10,26 +10,27 @@ of production until a reviewer approves it, and then the same root becomes an
 `order`.
 
 Requests arrive through a share link for one form and one project, and one
-submission makes one request. The API does not take submissions. You read requests
-with `GET /deliverable` filtered by `type`, and you review them with the calls
-under `/field-request`.
+submission makes one request. This API doesn't cover submitting; requests come in
+through the share link's form. You read requests with `GET /deliverable`, by `type`
+until they are approved and by `computed.intakeOrigin` once approved, and you
+review them with the calls under `/field-request`.
 
 ## Words we use
 
 | In the API | In the app | Means |
 | ---------- | ---------- | ----- |
-| `deliverable` with `type` `field_request` | **Request**, `REQ-00012` | Work someone asked for through a share link, waiting for review. |
-| Request status `pending_approval` | **Pending approval** | The request is with its reviewers. |
-| Request status `changes_requested` | **Changes requested** | A reviewer sent it back to the requester. |
-| Request status `approved` | **Approved** | A reviewer approved it, and the root is now an `order`. |
-| Request status `cancelled` | **Canceled** | The requester canceled it. |
-| Request status `declined` | **Declined** | A reviewer declined it, with a reason the requester reads. |
-| `revision` | not shown | The request's content version. It moves up when the request's name, needed-by day, properties or route change. |
-| Roster | **reviewers** | The people who review one request, fixed when it came in. |
-| Override | **(override)** | A decision by someone off the roster who holds **Review requests**. |
-| Reviewer defaults | **Reviewer roles**, **Reviewer people** in Company settings, Requests | The roles and people an organization chose to review requests. |
-| Share link | **Share form**, **Get link** | One reusable link to a field request form for one project. |
-| Needed by | **Needed by** | The day the requester needs the work: the request's own due date, which the order keeps. |
+| `deliverable` with `type` `field_request` | **Request**, `REQ-00012` | Work someone asked for through a share link, waiting for review. Its `identifier` keeps the `REQ-` number after approval. |
+| `data.fieldRequest` | not shown | The request block on the root: status, revision, requester, roster, decision and where it came from. It stays on the order after approval. |
+| `data.fieldRequest.status` | **Pending approval**, **Changes requested**, **Approved**, **Canceled**, **Declined** | Where the request stands in review. The values are `pending_approval` (with its reviewers), `changes_requested` (a reviewer sent it back), `approved` (the root is now an `order`), `cancelled` (the requester canceled it) and `declined` (a reviewer declined it, with a reason the requester reads). `GET /deliverable` also answers it at the top level of every node of a request's tree as `requestStatus`, and `GET /field-request/{id}/review` answers it as `status`. |
+| `data.fieldRequest.revision` | not shown | The request's content version, a whole number from 1. It moves up when the request's name, needed-by day, properties or route change. The review answers it as `revision`. |
+| `data.fieldRequest.requester` | the requester's name, with "via share link" after it when they have no account | Who sent it: `{ kind: "user", userId, name, email }` for a signed-in member, or `{ kind: "external", name, email }` for anyone holding the link, with the name and email as typed and unverified. The review answers `{ kind, name, email }`, leaving `email` out when none was given. |
+| `data.fieldRequest.roster` | **reviewers** | The people who review one request, fixed when it came in: `userIds`, and `adminFallback` when nobody resolved and the admins review it. The review answers it as `roster`, a list of `{ userId, name }`, and `adminFallback`. |
+| `data.fieldRequest.decision` | **(override)** beside an override | `null` until decided. Then `{ outcome: "approved", at, byUserId, via, override }`, with `via` `request` or `form_approval`, or `{ outcome: "declined", at, byUserId, override, reason }`. The review adds `byName`. |
+| Override, `decision.override`; the review's `isOverride` | **(override)** | A decision by someone off the roster who holds **Review requests**. `decision.override` records it on a decision made. The review's `isOverride` says whether a decision by the caller reading it would be one. |
+| `reviewerRoleIds`, `reviewerUserIds` on `/field-request/settings` | **Reviewer roles**, **Reviewer people** in Company settings, Requests | The roles and people an organization chose to review requests. The read adds `resolvedReviewerCount`, how many people they reach. |
+| Share link, on `/field-request/links` | **Share form**, **Get link** | One reusable link to a field request form for one project. Each link answers its `path` (`/fr/<token>`, `null` once revoked) and its `status`: `active`, `expired` or `revoked`. |
+| `data.dueDate`; `neededBy` in a save | **Needed by** | The day the requester needs the work: the request's own due date, which the order keeps. A save sends it as `neededBy`, a `YYYY-MM-DD` day or `null`. |
+| `computed.intakeOrigin` | not shown | Which intake type a tree began as, on every node: `field_request` or `estimate`, before and after approval, else `null`. A row computed before the field existed may have no `intakeOrigin` key at all. |
 
 ## How it fits
 
@@ -53,14 +54,19 @@ Until a reviewer approves it, nothing under a request can advance, and productio
 leaves it out. Canceled and declined requests stay out too, since they never change
 type.
 
-- Progress on any node under a request is refused with
+- Progress on any node under a request, through
+  `POST /deliverable/root/{rootId}/progress/{id}`, is refused with
   `400 "Approve this request or mark this estimate won before work can start."`.
-- Time can't be logged on it: `"<name>" is part of a request or estimate. Time can be logged once it is approved or won.`
+- Time can't be logged on it. Check-in refuses its stages with
+  `400 "\"<name>\" is part of a request or estimate. Time can be logged once it is approved or won."`.
 - Material lines can be planned on it, but they count toward no demand, and nothing
-  is reserved, allocated, picked or used against them: `Materials can't be used until this request is approved or this estimate is won.`
-- Nothing under it goes on a delivery: `"<name>" is part of a request or estimate. Only released orders can go on a delivery.`
-- Planning, production dashboards, the health and labor views, and the MCP work
-  tools leave it out. The **Requests** hub and the request's drawer still show it.
+  is reserved, allocated, picked or used against them:
+  `400 "Materials can't be used until this request is approved or this estimate is won."`.
+- Nothing under it goes on a delivery:
+  `400 "\"<name>\" is part of a request or estimate. Only released orders can go on a delivery."`.
+- The schedule, production dashboards, the health and labor views, and the MCP
+  work tools leave it out. The **Requests** hub and the request's drawer still show
+  it.
 
 <Note>
   Most ERP systems keep a request as a separate record and copy it into a job when
@@ -70,8 +76,11 @@ type.
 
 ### A request moves only through actions
 
-A request's status changes only through its actions. There is no status picker, and
-a plain `deliverable` write that changes the status is refused with
+A request's status changes only through its actions. There is no status picker.
+Any `deliverable` write that changes `data.fieldRequest` (for example
+`PATCH /deliverable/{id}`, `PUT /deliverable/{id}`, `PATCH /deliverable/bulk`,
+`PUT /deliverable/bulk`, the imports or `PATCH /concepts/deliverables/{id}`) is
+refused with
 `400 "Requests and estimates change status through their own actions, not by editing the record."`.
 
 | Action | Who | From | To |
@@ -81,16 +90,25 @@ a plain `deliverable` write that changes the status is refused with
 | **Request changes**, with an optional note | a reviewer | **Pending approval** | **Changes requested** |
 | **Decline**, with a reason the requester reads | a reviewer | **Pending approval**, **Changes requested** | **Declined** |
 | **Save changes** | a reviewer | **Pending approval** | no change |
+| **Save** | the requester | **Changes requested** | no change |
 | **Submit changes** | the requester | **Changes requested**, **Pending approval** | **Pending approval** |
 | **Cancel request** | the requester | **Pending approval**, **Changes requested** | **Canceled** |
 
 Approved, canceled and declined requests are read-only. A canceled or declined
-request's root refuses every update and new child with
+request's root refuses every `deliverable` write to it, and every new node under it
+(through `POST /deliverable`, `POST /concepts/deliverables` or any other create),
+with
 `400 "This request was canceled and can't be changed."` or
 `400 "This request was declined and can't be changed."`.
 
-Only the share link makes a request. A plain `POST /deliverable` of `type`
-`field_request` is refused with `400 "Requests are created from their form."`.
+Only the share link makes a request. Neither `POST /deliverable` nor
+`POST /concepts/deliverables` makes one: a create of `type` `field_request` is
+refused with `400 "Requests are created from their form."`, and a create of any
+type that carries `data.fieldRequest` with
+`400 "Requests and estimates change status through their own actions, not by editing the record."`.
+Through `POST /concepts/deliverables`, the check of `data` can answer first with
+`400 "<field>: <reason>"`, naming the missing or incomplete `data.fieldRequest`. See
+[how work is modeled](/concepts/overview) for the other create refusals.
 
 ### One submission makes one request
 
@@ -122,10 +140,14 @@ them can approve, request changes, decline or save changes.
 ### A decision names the revision the reviewer read
 
 The `revision` moves up by one whenever the request's name, needed-by day,
-properties or route change, by anyone. Approve, request changes, decline and save
-changes send the `revision` they read, and are refused when it has moved since. A
-reviewer never approves something other than what they read. A request is approved
-only from **Pending approval** and at the revision the reviewer read.
+properties or route change, by anyone, a reviewer's own Save changes included.
+Approve, request changes, decline and save changes send the `revision` they read,
+and are refused with a `409` when it has moved since. A reviewer never approves
+something other than what they read. A request is approved only from
+**Pending approval** and at the revision the reviewer read.
+
+Request changes, decline and save changes answer with the review, which carries the
+current `revision`. Send that one with your next call.
 
 ### Approving makes an order in place, and it is one-way
 
@@ -134,7 +156,9 @@ root, changes its `type` to `order`, and starts its route. A refusal leaves the
 request as it was.
 
 - Nothing is copied. The root keeps its id, its tree, its `REQ-` identifier, its
-  comments, documents and history.
+  comments, documents and history, and its request block with the decision.
+- A list filtered on `type` `field_request` no longer returns it.
+  `computed.intakeOrigin` `field_request` still finds it.
 - Every node starts at To Do, times roll up, and the order is scheduled.
 - Approving an approved request is refused as already done.
 - Nothing turns an order back into a request.
@@ -143,32 +167,34 @@ request as it was.
 
 ### The origin survives release
 
-Every node reads its tree's origin: `field_request` when its root carries a request
-block, `null` otherwise. Approving keeps the block on the order, so the origin
-outlives the approval. A node moved, extracted or duplicated into another tree
-reads that tree's origin. A duplicate never carries the block, so a copy of an
-approved request is an ordinary order. Production surfaces read the root's `type`,
-not the origin, so an approved request is production work.
+Every node reads its tree's origin in `computed.intakeOrigin`: `field_request` when
+its root carries a request block, `estimate` when it carries an estimate block,
+`null` otherwise. Approving keeps the block on the order, so the origin outlives
+the approval. A node moved, extracted or duplicated into another tree reads that
+tree's origin. A duplicate never carries the block, so a copy of an approved
+request is an ordinary order. Production surfaces read the root's `type`, not the
+origin, so an approved request is production work.
 
 ### Requests are behind an organization setting
 
-Every route under `/field-request` is refused for everyone with
+Every `/field-request` call is refused for everyone with
 `403 "Field requests is not enabled for this organization."` while the
-organization has **Planning: Requests** off. A caller without the permission a
-call needs gets `403 "Forbidden"` with `missingPermissions`. A body of the wrong
-shape is a `400` carrying the failed checks' messages.
+organization has **Planning: Requests** off. The `/deliverable` calls aren't behind
+it. A caller without the permission a call needs gets `403 "Forbidden"` with
+`missingPermissions`. A body of the wrong shape is a `400` carrying the failed
+checks' messages.
 
 The permissions are the intake modules. Admins hold all of them. Every other role
 holds one only when an admin grants it.
 
 | Module | Statement | Lets someone |
 | ------ | --------- | ------------ |
-| **View requests** | `view_requests` read | Read unreleased requests, the review and the reviewer defaults. It is the first gate of every reviewer call. |
+| **View requests** | `view_requests` read | Read unreleased requests and their trees (it grants `deliverable` read on a request's tree), the review and the reviewer defaults. It is the first gate of every reviewer call. |
 | **Review requests** | `review_requests` update | Decide a request off its roster as an override, and update and add to request trees. It brings **View requests** with it. |
 | **Intake settings** | `intake_settings` update | Manage share links and change the reviewer defaults. |
 
-Once a request is approved it is an order, and seeing it takes `deliverable` read
-as for any order.
+**Orders** read never reaches a request in review. Once a request is approved it is
+an order, and seeing it takes **Orders** read as for any order.
 
 ## Common tasks
 
@@ -205,6 +231,20 @@ curl -G "https://app.buildingswell.com/api/v2/deliverable" \
 
 The status of each request is in its `data.fieldRequest` block. See
 [querying](/guides/querying) for the filter syntax.
+
+### List every request, approved ones included
+
+An approved request is `type` `order`, so filter on the origin and keep the roots:
+
+```bash
+curl -G "https://app.buildingswell.com/api/v2/deliverable" \
+  --data-urlencode "filter=computed.intakeOrigin eq 'field_request' and (type eq 'field_request' or type eq 'order') and isArchived eq false" \
+  -H "X-API-Key: <key>"
+```
+
+It answers the same `{ values, hasMore }` list as above. Approved requests come
+back only for a caller with **Orders** read, and unreleased requests (in review,
+canceled or declined) only for one with **View requests**.
 
 ### Read where a request stands
 
@@ -247,9 +287,11 @@ curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/app
   -d '{ "revision": <revision> }'
 ```
 
-The root comes back as an `order` with its `REQ-` identifier. When the request's
-form asks for approval and needs more signatures, the root comes back still as the
-request, and the approval waits for the rest.
+It answers `200` with `{ value }`: the root `deliverable` record, the same shape as
+`GET /deliverable/<requestId>`, now `type` `order` with its `REQ-` identifier and
+`data.fieldRequest.status` `approved`. When the request's form asks for approval and
+needs more signatures, the root comes back still `type` `field_request` and in
+review, and the approval waits for the rest.
 
 ### Send a request back with a note
 
@@ -260,7 +302,8 @@ curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/req
 ```
 
 The note is optional, and a blank `message` is no note. It is posted in the
-requester's conversation.
+requester's conversation. It answers `200` with `{ value }`, the review: the same
+body as `GET /field-request/<requestId>/review`.
 
 ### Decline a request
 
@@ -270,11 +313,17 @@ curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/dec
   -d '{ "revision": <revision>, "reason": "Out of scope for this project." }'
 ```
 
-The requester reads the `reason`. To decline up to 100 requests with one reason,
-send `POST /field-request/decline` with
-`{ "requests": [{ "id": "<requestId>", "revision": <revision> }], "reason": "..." }`.
-Each is decided on its own: a refused one comes back with `declined: false` and the
-refusal's message, and the rest still go. No requester is told.
+The requester reads the `reason`. It answers `200` with `{ value }`, the review: the
+same body as `GET /field-request/<requestId>/review`.
+
+To decline up to 100 requests with one reason, send `POST /field-request/decline`
+with `{ "requests": [{ "id": "<requestId>", "revision": <revision> }], "reason": "..." }`.
+No requester is told. It answers `200` with
+`{ value: [{ id, declined, message }] }`, one entry per request, each decided on its
+own: a refused one comes back with `declined: false` and the refusal's message, one
+that failed on a server error with `declined: false` and
+`This request couldn't be declined. Try again.`, and the rest still go. `message` is
+left out when `declined` is `true`.
 
 ### Change a request before deciding
 
@@ -285,29 +334,40 @@ curl -X PATCH "https://app.buildingswell.com/api/v2/field-request/<requestId>/re
 ```
 
 `fields` names at least one of `name`, `neededBy`, `properties` and
-`routeTemplateId`. A save that changes nothing writes nothing.
+`routeTemplateId`. A save that changes nothing writes nothing. It answers `200` with
+`{ value }`, the review: the same body as `GET /field-request/<requestId>/review`.
+When the save changed something, its `revision` is one higher than the one you
+sent: send the new one with your next decision.
 
 ## In the API
 
-Every call needs an authenticated caller and `403 "Field requests is not enabled for this organization."` applies to all of them. A call without its permission is refused with `403 "Forbidden"`.
+Every `/field-request` call needs a signed-in caller (an API key counts) and is
+refused with `403 "Field requests is not enabled for this organization."` while
+**Planning: Requests** is off; the `/deliverable` rows aren't behind that switch. A
+call without its permission is refused with `403 "Forbidden"` and
+`missingPermissions`.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
-| List or read requests | `GET /deliverable`, `GET /deliverable/{id}` filtered by `type` `field_request` | `deliverable` read | `404 "No deliverable with that id."` for an unknown id |
-| Read where a request stands | `GET /field-request/{id}/review` | `view_requests` read and a read of the request root | `403 "Field requests is not enabled for this organization."`; `403 "Forbidden"`; `404 "Request not found."`, also for an order that never was a request and for a request outside the caller's read |
-| Approve | `POST /field-request/{id}/approve` `{ revision }` | `view_requests` read; a place on the roster, or `review_requests` update as an override | `403 "Only the reviewers on this request can decide it."`; `404 "Request not found."`; `409 "Changes were requested on this request. It can be approved once the requester sends them in."`; `409 "This request is already approved."`; `409 "This request was canceled, so it can't be approved."`; `409 "This request was declined, so it can't be approved."`; `409 "This request changed since you opened it. Review it again before approving."`; on a request whose form asks for approval, the form approval's own refusals |
-| Send back for changes | `POST /field-request/{id}/request-changes` `{ revision, message }` | as approve | `403` and `404` as approve; `409 "Changes were already requested. The requester hasn't sent them in yet."`; `409 "This request was approved, so changes can't be requested."`; `409 "This request was canceled, so it can't be sent back."`; `409 "This request was declined, so it can't be sent back."`; `409 "This request changed since you opened it. Review it again before asking for changes."`; `400` for a note past 5,000 characters |
-| Decline one request | `POST /field-request/{id}/decline` `{ revision, reason }` | as approve | `400 "Say why you're declining it. The requester reads this."`; `400` for a reason past 2,000 characters; `403` and `404` as approve; `409 "This request was approved, so it can't be declined."`; `409 "The requester canceled this request, so it can't be declined."`; `409 "This request was already declined."`; `409 "This request changed since you opened it. Review it again before declining."` |
-| Decline many | `POST /field-request/decline` `{ requests: [{ id, revision }], reason }`, 1 to 100 | `view_requests` read; for each request, the roster or `review_requests` update | `400 "Say why you're declining it. The requester reads this."` before any is touched; a request refused on its own comes back `declined: false` with the refusal's message |
-| Save changes as a reviewer | `PATCH /field-request/{id}/request` `{ revision, fields, timeZone }` | as approve | `400 "Send a name, a needed-by day, details or a route to change."`; `400 "Choose a route from this company. It can't be archived."`; `400 "Your request needs a name."`; `400 "That has a character that can't be saved. Take it out and try again."`; `400 "One of those details can't be changed here."`; `400 "Pick a valid date."`; `400 "Check the answer for \"<question>\"."`; `400 "\"<question>\" is too long. Use 2000 characters or fewer."`; `400 "That is too many details to change at once."`; `403` and `404` as approve; `409 "The requester has this request to change. You can edit it again once they send it back."`; `409 "This request was approved, so it can't be changed here."`; `409 "This request was canceled and can't be changed."`; `409 "This request was declined and can't be changed."`; `409 "This request changed since you opened it. Reload it to see the latest, then try again."` |
-| Read the reviewer defaults | `GET /field-request/settings` | `view_requests` read or `intake_settings` update | `403 "Forbidden"` naming both |
-| Replace the reviewer defaults | `PUT /field-request/settings` `{ reviewerRoleIds, reviewerUserIds }` | `intake_settings` update | `400 "One of the roles you chose isn't in this company. Reload the page and choose again."`; `400 "One of the people you chose isn't a member of this company. Reload the page and choose again."`; `400` for more than 100 in a list or an unknown key |
-| List share links | `GET /field-request/links?templateId=&projectId=` | `intake_settings` update | `403 "Forbidden"` |
-| Get or make a share link | `POST /field-request/links` `{ templateId, projectId, routeTemplateId, expiresAt }` | `intake_settings` update | `404 "Form not found."`; `400 "This form is archived. Restore it before sharing."`; `400 "Publish this form before sharing it."`; `400 "This form isn't a field request form. Turn on Field request form in its settings and publish it before sharing."`; `400 "Add a question that fills in the request name before sharing this form."`; `400 "Choose who reviews requests in Company settings before sharing a form."`; `404 "Project not found."`; `400 "This project is archived. Restore it before sharing a form for it."`; `400 "Choose a route from this company. It can't be archived."`; `400 "Choose an expiry date in the future."`; `400 "Fix the request settings on this form before sharing it. <each problem>"` |
-| Change a link's expiry or route | `PATCH /field-request/links/{id}` `{ expiresAt, routeTemplateId }` | `intake_settings` update | `400 "Send an expiry date or a default route to change."`; `404 "Share link not found."`; `400 "This link is turned off. Create a new link instead."`; `400 "Choose a route from this company. It can't be archived."`; the form refusals of the create |
-| Rotate a link | `POST /field-request/links/{id}/rotate` | `intake_settings` update | `404 "Share link not found."`; `400 "This link is turned off, so there is no address to replace. Create a new link instead."`; `400 "This link has expired. Set a new expiry date first, or turn it off and create a new link."`; the form refusals of the create |
-| Revoke a link | `POST /field-request/links/{id}/revoke` | `intake_settings` update | `404 "Share link not found."` |
+| List or read requests | `GET /deliverable` with `type` `field_request` until approved and `computed.intakeOrigin` `field_request` once approved; `GET /deliverable/{id}`, which takes no filter | `deliverable` read, which only **View requests** grants on an unreleased request; **Orders** read once approved | `404 "No deliverable with that id."` for an unknown id |
+| Read where a request stands | `GET /field-request/{id}/review` | `view_requests` read (**View requests**), and `deliverable` read of the request root, which **View requests** grants, or **Orders** read once approved | `403 "Field requests is not enabled for this organization."`; `403 "Forbidden"`; `404 "Request not found."`, also for an order that never was a request and for a request outside the caller's read |
+| Approve | `POST /field-request/{id}/approve` `{ revision }` | `view_requests` read (**View requests**); `deliverable` read of the request root, as the review; a place on the roster, or `review_requests` update (**Review requests**) as an override | `403 "Only the reviewers on this request can decide it."`; `404 "Request not found."`; `409 "Changes were requested on this request. It can be approved once the requester sends them in."`; `409 "This request is already approved."`; `409 "This request was canceled, so it can't be approved."`; `409 "This request was declined, so it can't be approved."`; `409 "This request changed since you opened it. Review it again before approving."`; on a request whose form asks for approval, the form approval's own refusals |
+| Send back for changes | `POST /field-request/{id}/request-changes` `{ revision, message }` | as approve | `403` and `404` as approve; `409 "Changes were already requested. The requester hasn't sent them in yet."`; `409 "This request was approved, so changes can't be requested."`; `409 "This request was canceled, so it can't be sent back."`; `409 "This request was declined, so it can't be sent back."`; `409 "This request changed since you opened it. Review it again before asking for changes."`; `400 "Use 5000 characters or fewer for a comment."` for a longer note; `400 "Your comment has a character that can't be saved."` |
+| Decline one request | `POST /field-request/{id}/decline` `{ revision, reason }` | as approve | `400 "Say why you're declining it. The requester reads this."`; `400` for a reason past 2,000 characters; `400 "That has a character that can't be saved. Take it out and try again."`; `403` and `404` as approve; `409 "This request was approved, so it can't be declined."`; `409 "The requester canceled this request, so it can't be declined."`; `409 "This request was already declined."`; `409 "This request changed since you opened it. Review it again before declining."` |
+| Decline many | `POST /field-request/decline` `{ requests: [{ id, revision }], reason }`, 1 to 100 | `view_requests` read (**View requests**); for each request, `deliverable` read of its root and the roster or `review_requests` update (**Review requests**) | `400 "Say why you're declining it. The requester reads this."`, `400` for a reason past 2,000 characters and `400 "That has a character that can't be saved. Take it out and try again."`, before any is touched; a request refused on its own comes back `declined: false` with the refusal's message |
+| Save changes as a reviewer | `PATCH /field-request/{id}/request` `{ revision, fields, timeZone }` | as approve | `400 "Send a name, a needed-by day, details or a route to change."`; `400 "Choose a route from this company. It can't be archived."`; `400 "Your request needs a name."`; `400 "That has a character that can't be saved. Take it out and try again."`; `400 "Pick a valid date."`; `400 "That is too many details to change at once."`; `400 "\"<key>\" is not a custom property in this organization."`; `400 "\"<option>\" is not an available option for \"<name>\"."`, and the other custom property refusals for a value of the wrong type or a property that doesn't apply to orders; `403` and `404` as approve; `409 "The requester has this request to change. You can edit it again once they send it back."`; `409 "This request was approved, so it can't be changed here."`; `409 "This request was canceled and can't be changed."`; `409 "This request was declined and can't be changed."`; `409 "This request changed since you opened it. Reload it to see the latest, then try again."` |
+| Read the reviewer defaults | `GET /field-request/settings` | `view_requests` read (**View requests**) or `intake_settings` update (**Intake settings**) | `403 "Forbidden"` naming both |
+| Replace the reviewer defaults | `PUT /field-request/settings` `{ reviewerRoleIds, reviewerUserIds }` | `intake_settings` update (**Intake settings**) | `400 "One of the roles you chose isn't in this company. Reload the page and choose again."`; `400 "One of the people you chose isn't a member of this company. Reload the page and choose again."`; `400` for more than 100 in a list or an unknown key |
+| List share links | `GET /field-request/links?templateId=&projectId=` | `intake_settings` update (**Intake settings**) | `403 "Forbidden"` |
+| Get or make a share link | `POST /field-request/links` `{ templateId, projectId, routeTemplateId, expiresAt }`; `routeTemplateId` and `expiresAt` apply only to a link this call makes. It answers `201` with a new link, or `200` with the link that form and project already have as it is: the one not revoked, even an expired one | `intake_settings` update (**Intake settings**) | `404 "Form not found."`; `400 "This form is archived. Restore it before sharing."`; `400 "Publish this form before sharing it."`; `400 "This form isn't a field request form. Turn on Field request form in its settings and publish it before sharing."`; `400 "Add a question that fills in the request name before sharing this form."`; `400 "Choose who reviews requests in Company settings before sharing a form."`; `404 "Project not found."`; `400 "This project is archived. Restore it before sharing a form for it."`; `400 "Choose a route from this company. It can't be archived."`; `400 "Choose an expiry date in the future."`; `400 "Fix the request settings on this form before sharing it. <each problem>"` |
+| Change a link's expiry or route | `PATCH /field-request/links/{id}` `{ expiresAt, routeTemplateId }` | `intake_settings` update (**Intake settings**) | `400 "Send an expiry date or a default route to change."`; `404 "Share link not found."`; `400 "This link is turned off. Create a new link instead."`; `400 "Choose a route from this company. It can't be archived."`; the form refusals of the create |
+| Rotate a link | `POST /field-request/links/{id}/rotate` | `intake_settings` update (**Intake settings**) | `404 "Share link not found."`; `400 "This link is turned off, so there is no address to replace. Create a new link instead."`; `400 "This link has expired. Set a new expiry date first, or turn it off and create a new link."`; the form refusals of the create |
+| Revoke a link | `POST /field-request/links/{id}/revoke` | `intake_settings` update (**Intake settings**) | `404 "Share link not found."` |
 | Create a request directly | `POST /deliverable` with `type` `field_request` | not allowed | `400 "Requests are created from their form."` |
+
+{/* api-check: skip 400 "One of those details can't be changed here." -- a requester's write only: a reviewer's save sends properties to the deliverable model, which answers its own custom property refusals */}
+{/* api-check: skip 400 "Check the answer for \"<question>\"." -- a requester's write only: a reviewer's save never checks properties against the form's questions */}
+{/* api-check: skip 400 "\"<question>\" is too long. Use 2000 characters or fewer." -- a requester's write only: a reviewer's save never checks properties against the form's questions */}
 
 ## Related
 
@@ -315,4 +375,4 @@ Every call needs an authenticated caller and `403 "Field requests is not enabled
 - [Order](/concepts/order): what an approved request becomes.
 - [Estimate](/concepts/estimate): the other kind of intake root.
 - [Deliverable resource](/resources/deliverable): the fields of every `deliverable` record.
-- [Querying](/guides/querying): filter requests by `type`.
+- [Querying](/guides/querying): filter requests by `type` and `computed.intakeOrigin`.
