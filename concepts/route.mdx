@@ -126,7 +126,8 @@ The company setting **Default route apply mode** is the mode a person is offered
 first and the one used when nobody can be asked. It is `merge` unless a company
 changes it.
 
-- `PATCH /deliverable/{id}` and `POST /deliverable/{id}/route-apply` with `dryRun` answer a re-apply sent without a mode with the counts each mode would give (added, updated, archived, kept) and a token, as `409 ROUTE_APPLY_MODE_PROMPT`. You send the mode with that token. An order that changed since the counts were given is asked again.
+- `PATCH /deliverable/{id}` answers a re-apply sent without a mode with the counts each mode would give (added, updated, archived, kept) and a token, as `409 ROUTE_APPLY_MODE_PROMPT`. You send the mode with that token. An order that changed since the counts were given is asked again.
+- `POST /deliverable/{id}/route-apply` with `dryRun` answers `200` with the same counts by mode and a token, and without `dryRun` or a `mode` it refuses with `400 "Choose a mode to apply the route."`.
 - An integration key, and `POST /concepts/deliverables/{id}/apply-route` without a `mode`, use the default without asking.
 - A first apply has no mode.
 

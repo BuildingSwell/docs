@@ -220,8 +220,8 @@ mounted with a signed-in person or an API key.
 | List phase templates | `GET /deliverable` with `type` `template-phase` | `deliverable` read (**Template Phases** read) | none of its own |
 | Read a phase template | `GET /deliverable/{id}` | `deliverable` read (**Template Phases** read) | `404 "No deliverable with that id."` |
 | Read how phase templates look | `GET /deliverable/phase-templates/appearance` | `deliverable` read from any module that grants it, such as **Orders** or **Routes**; **Template Phases** is not needed | none of its own |
-| Create a phase template | `POST /deliverable` with `type` `template-phase` | `deliverable` create (**Template Phases** create) | `400` when `data.color` is not a palette color; `409 "A resource with these values already exists."` for a taken `identifier` |
-| Update a phase template | `PATCH /deliverable/{id}` | `deliverable` update (**Template Phases** update) | `400` when `data.color` is not a palette color |
+| Create a phase template | `POST /deliverable` with `type` `template-phase` | `deliverable` create (**Template Phases** create) | `400` when `data.color` is not a palette color; `404 "Parent deliverable not found"`, `400 "Quantity must be a multiple of the parent's quantity"`, `400 "Work under a request or estimate has to keep that request or estimate as its root."`, `400 "This request was canceled and can't be changed."` and `400 "This request was declined and can't be changed."` for a body that sends a `parentId` or `rootParentId`, which this call doesn't check against the grammar; `400 "This route link would create a circular dependency"`; `409 "A resource with these values already exists."` for a taken `identifier` |
+| Update a phase template | `PATCH /deliverable/{id}` | `deliverable` update (**Template Phases** update) | `400` when `data.color` is not a palette color; `400 "Cannot change the type of a deliverable"`; `400 "New quantity must be a multiple of the parent's quantity"`; `400 "This route link would create a circular dependency"` |
 
 ## Related
 
@@ -231,16 +231,8 @@ mounted with a signed-in person or an API key.
 - [Querying](/guides/querying): the filter syntax for `GET /deliverable`.
 - [Start an order from a route](/guides/start-an-order-from-a-route): make an order from a route with one call.
 
-{/* api-check: skip 400 "Cannot apply a Route to a deliverable of type "<type>"" -- a phase template is standalone: no parent, no root, no route and no request */}
-{/* api-check: skip 400 "Cannot change the type of a deliverable" -- this page changes only `data` and sends no `type` */}
+{/* api-check: skip 400 "Cannot apply a Route to a deliverable of type \"<type>\"" -- only a stage, step, QC step or overhead is refused this way; a phase template is none of them */}
 {/* api-check: skip 400 "Changing stageId on deliverable update is not supported" -- only a stage has a stageId or a Stage Master */}
-{/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- a phase template is standalone: no parent, no root, no route and no request */}
-{/* api-check: skip 400 "Quantity must be a multiple of the parent's quantity" -- a phase template is standalone: no parent, no root, no route and no request */}
 {/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- only a route component is renamed this way */}
 {/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record." -- a phase template is standalone and takes no route, parent or request */}
-{/* api-check: skip 400 "This request was canceled and can't be changed." -- a phase template is standalone: no parent, no root, no route and no request */}
-{/* api-check: skip 400 "This request was declined and can't be changed." -- a phase template is standalone: no parent, no root, no route and no request */}
-{/* api-check: skip 400 "This route link would create a circular dependency" -- a phase template is standalone: no parent, no root, no route and no request */}
 {/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- only a stage has a stageId or a Stage Master */}
-{/* api-check: skip 400 "Work under a request or estimate has to keep that request or estimate as its root." -- a phase template is standalone: no parent, no root, no route and no request */}
-{/* api-check: skip 404 "Parent deliverable not found" -- a phase template is standalone: no parent, no root, no route and no request */}
