@@ -78,6 +78,14 @@ branch**; the BUFI page says which pages and which spec files.
    refusal whose status or message differs from the Contract, is a P1, since a customer builds on
    it. Every path, method, field and permission against `openapi.yaml` in the PR and the server's
    routes on buildingswell's main: one that doesn't exist, or is named differently, is a P1.
+   The "In the API" table has a check of its own: `scripts/check-api-tables.mjs` lists every
+   refusal and permission the named spec files give for a call the table shows and the table
+   leaves out, and every refusal it quotes that no spec gives. Run it on the PR's head with the
+   spec files fetched first (its header says how) and every token unset:
+   `env -u GH_TOKEN -u GITHUB_TOKEN node scripts/check-api-tables.mjs --spec-dir ../spec --spec
+   <the BUFI's spec files> --changed origin/<base>`. Code Review ran it too; an error is a P1, and
+   an `api-check: skip` comment whose reason doesn't hold (the refusal can happen to the page's
+   subject) is a P2.
 4. **The writing rules** in `AGENTS.md`: no BUFI numbers, Notion links, people's names, spec slugs,
    or "v1" and "v2" in prose; second person, sentence-case headings, the API name beside the app's
    label; no em dashes; nothing a reader needs in a collapsed accordion or a second tab. Each break
@@ -133,8 +141,9 @@ A docs page is never New UI (`New UI: no`): it changes no screen of the app.
 
 **Whose bug it is.** A problem the base branch already has, in a page the PR doesn't change, is
 pre-existing: read the same file on the base (`git show origin/<base>:<path>`) or the live page on
-api.buildingswell.com for main. Search and the assistant are Mintlify's hosted features and don't
-work on a static export: never a bug.
+api.buildingswell.com for main. Search, the assistant and the Markdown copy of each page
+(`<page>.md`, and a link to one) are Mintlify's hosted features and don't work on a static export:
+never a bug on the preview.
 
 ## Capture
 
