@@ -45,6 +45,9 @@ Don't mix them: a concept page explains, a guide does one job, a reference lists
 7. No BUFI numbers, Notion links, people's names, spec slugs, or "v1" and "v2" in prose.
 8. Second person, present tense, sentence-case headings, UI labels in **bold** exactly as the app shows them.
 9. No em dashes. US spelling.
+10. Every page reads at 375 px and at 1440 px. A diagram's text stays legible on a phone: keep it to a few nodes, split it, or let it scroll in its box. A wide table scrolls with nothing cut off, and no label sits on top of another.
+11. A rule keeps the spec's conditions: when it applies and when it doesn't. A rule the spec marks Open is never written as settled.
+12. Each "In the API" row lists every permission the call needs and every refusal the spec's Contract gives for it.
 
 ## Checks before a PR
 
