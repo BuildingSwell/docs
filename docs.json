@@ -66,7 +66,7 @@
           },
           {
             "group": "Core concepts",
-            "icon": "layers",
+            "icon": "layer-group",
             "pages": [
               "guides/standard-endpoints",
               "guides/querying",
@@ -134,7 +134,7 @@
           },
           {
             "group": "Domain concepts",
-            "icon": "git-branch",
+            "icon": "code-branch",
             "pages": [
               "concepts/overview",
               "concepts/order",
