@@ -141,7 +141,9 @@
               "concepts/request",
               "concepts/estimate",
               "concepts/route",
-              "concepts/phase-template"
+              "concepts/phase-template",
+              "concepts/phase",
+              "concepts/component"
             ]
           },
           {
