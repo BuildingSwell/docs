@@ -103,7 +103,7 @@ wins:
 
 A parent's percentage is the weighted average of its live children's percentages,
 rounded down. A child's weight is its quantity times its work, and its work is its
-cycle time times its crew size, at least 1. A parent's completed units are as
+cycle time times its crew size, at least 1. A phase or component that has children counts the work beneath it instead, so a component of many short stages weighs what they weigh, not 1. A parent's completed units are as
 complete as its least complete live child.
 
 ### To Do means ready and Waiting means not ready
@@ -166,7 +166,7 @@ is refused with
 
 `complete`, `send-ahead` and a typed 100 percent record what the work still owes.
 When the order itself turns Done or Closed, its remaining reservations are returned.
-Add `?returnLeftovers=false` to keep them.
+Add `?returnLeftovers=false` to keep them. A caller who may not update items, and an integration key, record nothing and return nothing.
 
 ### Risk reads the due date and the planned end
 
@@ -176,7 +176,7 @@ Add `?returnLeftovers=false` to keep them.
 | ---- | ---- |
 | `on-hold` | Its status is On Hold. |
 | none | Its status is Closed. |
-| `late` | It isn't Done, and now is past its due date, else its planned end. |
+| `late` | It isn't Done, and now is past its due date, else its planned end. Zero whole days reads At Risk, **Due today**. |
 | `at-risk` | An order, phase, component or stage that isn't Done, whose planned end is after its own due date, or that has a Late child. |
 | `no-risk` | Anything else. |
 

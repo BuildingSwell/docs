@@ -180,7 +180,7 @@ curl "https://app.buildingswell.com/api/v2/estimate/<estimateId>/summary" \
 ```json
 {
   "status": "lead",
-  "estimator": "<memberId>",
+  "estimator": { "id": "<memberId>", "name": "<name>" },
   "decision": null,
   "closedAt": null,
   "canMove": true,
