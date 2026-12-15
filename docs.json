@@ -140,7 +140,8 @@
               "concepts/order",
               "concepts/request",
               "concepts/estimate",
-              "concepts/route"
+              "concepts/route",
+              "concepts/phase-template"
             ]
           },
           {
