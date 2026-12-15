@@ -159,6 +159,8 @@ curl -X POST "https://app.buildingswell.com/api/v2/estimate" \
 
 `firstDeliverable` is optional, and its `type` is `phase` or `component`.
 
+The answer is `201` with the new estimate root in `value`, a `deliverable` with `type` `estimate`.
+
 ### Read where an estimate stands
 
 ```bash

@@ -231,10 +231,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/concepts/orders/from-route" \
         "name": "Warehouse A, run 3", "dueDate": "2026-04-15" }'
 ```
 
-The answer is the same as `GET /concepts/orders/{id}/context`.
-
-The answer is the order's context, the same body as in
-[Read an order's standing](#read-an-orders-standing).
+The answer is the order's context, the same body as [Read where an order stands](#read-where-an-order-stands).
 
 ### Create an empty order
 
@@ -244,8 +241,9 @@ curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
   -d '{ "type": "order", "name": "Warehouse A, run 4", "data": { "projectId": "<projectId>" } }'
 ```
 
+The answer is `201` with the new `deliverable` of `type` `order` in compact form: its `id`, `type`, `name`, `risk` and, when set, `identifier`, `quantity` and `rootParentId`.
 
-### Read an order's standing
+### Read where an order stands
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/concepts/orders/<orderId>/context?blockedLimit=10" \
