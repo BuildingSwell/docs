@@ -67,7 +67,7 @@ The live steps of a stage are one chain: one first step, each step followed by o
 
 ### Order is written only by a move
 
-A `PATCH /stage-step/<stepId>` that carries `nextStepId` is refused. `POST /stage-step` takes only `stageId`, `name`, `cycleTimeSec`, `workerCount`, `parameterId` and `parameterValue`: any other field, `nextStepId` and `isArchived` among them, is a `400`. Both calls leave the order alone.
+A `PATCH /stage-step/<stepId>` that carries `nextStepId` is refused. `POST /stage-step` takes `stageId`, `name`, `cycleTimeSec`, `workerCount`, `parameterId`, `parameterValue` and the base fields `id`, `createdAt` and `updatedAt`: `nextStepId`, `isArchived` and any unknown field are a `400`. Both calls leave the order alone.
 
 ```text
 400 "Step order must be updated separately."
@@ -100,7 +100,7 @@ A step is created in one stage. The update body has no `stageId`, so a step neve
 
 ### A step's name is unique in its stage
 
-No two steps of a stage share a name, compared without regard to capital letters, and archived steps count. A name that is empty once tidied is refused.
+No two steps of a stage share a name, compared without regard to capital letters, and archived steps count. A name of only spaces is refused; an empty string is refused by the schema before that.
 
 ```text
 409 "A step with that name already exists."

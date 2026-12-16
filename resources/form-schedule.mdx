@@ -162,7 +162,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/form-schedules" \
   }'
 ```
 
-It answers `201` with `{ "value": ... }`, the schedule, with its `rrule`, `timezone`, `dtstartLocal` and first `nextDueAt` filled in. No schedule exists on main's BTS environment to copy a response from, so the page shows none.
+It answers `201` with `{ "value": ... }`, the schedule, with its `rrule`, `timezone`, `dtstartLocal` and a first `nextDueAt` filled in, or `nextDueAt` `null` with `pausedReason` `template_draft` while the template has no live version. No schedule exists on main's BTS environment to copy a response from, so the page shows none.
 
 ### Replace a schedule
 
@@ -217,7 +217,7 @@ Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | List, read, count, query or group schedules | `GET /form-schedules`, `GET /form-schedules/<id>`, `GET /form-schedules/count`, `POST /form-schedules/count`, `POST /form-schedules/query`, `POST /form-schedules/group-and-count` | **Form Schedules** (`form_schedule` read) | `403 "Scheduled forms is not enabled for this organization."`; `403 "Access denied to form_schedule"`; `404 "No form_schedule with that id."` for an id that doesn't exist or the caller can't read |
-| Save a schedule | `POST /form-schedules` | **Form Schedules** (`form_schedule` create) | `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "That recurrence can't be computed."`, `400 "That recurrence has no upcoming date. Check the start date and rule."`, `404 "That department no longer exists."`, `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'create' not allowed on form_schedule"` with no create |
+| Save a schedule | `POST /form-schedules` | **Form Schedules** (`form_schedule` create) | `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "That recurrence can't be computed."`, `400 "That recurrence has no upcoming date. Check the start date and rule."`, `404 "That department no longer exists."`, `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'create' not allowed on form_schedule"` with no create, `403 "Cannot create: data does not satisfy create permissions for form_schedule"` for a row your role's create filter doesn't allow |
 | Replace a schedule | `PUT /form-schedules/<id>` | **Form Schedules** (`form_schedule` update) | `404 "Schedule not found."`, `400 "That template has no live version yet. Publish it first."`, and the refusals of the save, `403 "Action 'update' not allowed on form_schedule"` with no update, `403 "Access denied: 'update' not permitted on this form_schedule"` for a schedule your role's row filters don't reach |
 | Pause a schedule | `POST /form-schedules/<id>/pause` | **Form Schedules** (`form_schedule` update) | `404 "Schedule not found."`, `409 "That schedule is already paused."`, `403 "Action 'update' not allowed on form_schedule"` with no update, `403 "Access denied: 'update' not permitted on this form_schedule"` for a schedule your role's row filters don't reach |
 | Resume a schedule | `POST /form-schedules/<id>/resume` | **Form Schedules** (`form_schedule` update) | `404 "Schedule not found."`, `409 "That schedule is not paused."`, `403 "Action 'update' not allowed on form_schedule"` with no update, `403 "Access denied: 'update' not permitted on this form_schedule"` for a schedule your role's row filters don't reach, `409 "That template is archived. Restore it before resuming the schedule."`, `409 "That schedule starts when its template goes live. Publish the template to start it."` |
@@ -225,6 +225,7 @@ Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is 
 
 {/* api-check: code 403 "Access denied to form_schedule" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Action 'create' not allowed on form_schedule" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Cannot create: data does not satisfy create permissions for form_schedule" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 404 "No form_schedule with that id." -- packages/server/src/platform/api/factory/index.ts */}
 
 {/* api-check: code 403 "Action 'delete' not allowed on form_schedule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
