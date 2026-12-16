@@ -290,7 +290,7 @@ It answers `200` with `{ "value": ... }`, the department as `GET /shop/<shopId>`
 
 ## In the API
 
-Writing a department needs the **Departments** permission, which grants the `shop` subject and includes `shift` read. Reading one needs `shop` read, which **Departments** grants and so do the modules that require it: **Staff Overview**, **Build**, **Planning**, **Attendance**, **Timesheets**, **Form Entries**, **Form Triggers**, **Form Schedules**, **Orders**, **View requests**, **Manage estimates**, **View budgets**, **Routes**, **Overhead**, **People**, **Teams**, **Stages**, **Locations**, **Materials** and **Template Phases**. A role with only **Stages** can list and read departments. A call without the permission it needs answers `403` and names the action and the subject. No `/shop` call is behind a feature switch.
+Writing a department needs the **Departments** permission, which grants the `shop` subject and includes `shift` read. Reading one needs `shop` read, which **Departments** grants and so do the modules that require it: **Staff Overview**, **Build**, **Planning**, **Attendance**, **Timesheets**, **Form Entries**, **Form Triggers**, **Form Schedules**, **Orders**, **View requests**, **Manage estimates**, **View budgets**, **Routes**, **Overhead**, **People**, **Teams**, **Stages**, **Locations**, **Materials**, **Template Phases** and **Build Plan**. A role with only **Stages** can list and read departments. A call without the permission it needs answers `403` and names the action and the subject. No `/shop` call is behind a feature switch.
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |

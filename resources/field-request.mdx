@@ -156,7 +156,7 @@ It answers `200` with `{ "value": [{ id, declined, message }] }`, one result per
 
 ### Share a link for a form and project
 
-The call returns the live link for the form and project, making it when there is none.
+The call returns the form and project's link that has not been turned off, making one when there is none. That link may have expired: it comes back with its `expiresAt` in the past and a `status` that says so. To get a working address for it, set a new expiry date or call `POST /field-request/links/<id>/rotate`.
 
 ```bash
 curl -X POST "https://api.buildingswell.com/api/v2/field-request/links" \
