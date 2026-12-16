@@ -1,7 +1,7 @@
 // node --test scripts/check-api-tables.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cells, checkPage, normalize, skips, specOperations } from "./check-api-tables.mjs";
+import { cells, checkPage, codeRefusals, normalize, skips, specOperations } from "./check-api-tables.mjs";
 
 const SPEC = `# Intake
 
@@ -15,6 +15,7 @@ Every route answers \`403 "Estimates is not enabled for this organization."\` wh
 | Approve a request | \`POST /api/v2/field-request/:id/approve\` \`{ revision }\` | \`view_requests\` read | \`200\` | \`409 "This request changed since you opened it."\`; \`404 "Request not found."\` |
 | Decline a request | \`POST /api/v2/field-request/:id/decline\` \`{ revision, reason }\` | as Approve | \`200\` | as Approve |
 | Name a stage | \`PATCH /api/v2/deliverable/:id\` | \`deliverable\` update | \`200\` | \`400 "Cannot change the type of a deliverable"\`; \`400 "The form \\"<name>\\" isn't started."\` |
+| Change a route | \`POST /api/v2/deliverable/:id/route-apply\` | \`deliverable\` update | \`200\`. A route change that meets materials gets \`409 ROUTE_MATERIALS_PROMPT "Confirm that the new route's materials replace the ones already here."\` | \`400 "Choose a mode to apply the route."\` |
 `;
 
 const page = (rows, extra = "") => `---
@@ -73,7 +74,7 @@ test("a refusal no spec gives is an error, and escaped quotes compare as plain o
         '| Rename | `PATCH /deliverable/{id}` | `deliverable` update | `400 "Cannot change the type of a deliverable"`; `400 "The form \\"<name>\\" isn\'t started."` |',
       ])
     ),
-    ['404 "No such estimate." is in no spec: quote the Contract exactly']
+    ['404 "No such estimate." is in no spec: quote the Contract exactly, or declare it with api-check: code and the file that raises it']
   );
 });
 
@@ -95,4 +96,28 @@ test("a 'not allowed' row is checked only for the refusal it quotes", () => {
 test("a call no named spec has is a warning, not an error", () => {
   const findings = checkPage("concepts/x.mdx", page(["| List | `GET /deliverable` | `deliverable` read | none |"]), specs);
   assert.deepEqual(findings.map((f) => f.level), ["warning"]);
+});
+
+test("a refusal the Answers cell gives, with its error code, is required too", () => {
+  const apply = specs[0].ops.find((op) => op.call === "POST /deliverable/{}/route-apply");
+  assert.deepEqual(apply.refusals, ['400 "Choose a mode to apply the route."', '409 "Confirm that the new route\'s materials replace the ones already here."']);
+  assert.deepEqual(
+    errors(page(['| Change | `POST /deliverable/{id}/route-apply` | `deliverable` update | `400 "Choose a mode to apply the route."` |'])),
+    ['missing 409 "Confirm that the new route\'s materials replace the ones already here." (intake.md), or skip it with a reason']
+  );
+});
+
+test("a page may quote a refusal with or without its error code", () => {
+  const row = (prompt) => `| Change | \`POST /deliverable/{id}/route-apply\` | \`deliverable\` update | \`400 "Choose a mode to apply the route."\`; \`${prompt}\` |`;
+  assert.deepEqual(errors(page([row('409 ROUTE_MATERIALS_PROMPT "Confirm that the new route\'s materials replace the ones already here."')])), []);
+  assert.deepEqual(errors(page([row('409 "Confirm that the new route\'s materials replace the ones already here."')])), []);
+});
+
+test("a refusal from the code passes once declared with the file that raises it", () => {
+  const row = ['| Read | `GET /estimate/{id}/summary` | a read | `404 "Estimate not found."`; `403 "No project access"` |'];
+  assert.deepEqual(errors(page(row)), ['403 "No project access" is in no spec: quote the Contract exactly, or declare it with api-check: code and the file that raises it']);
+  const declared = '{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}\n';
+  assert.deepEqual(codeRefusals(declared), ['403 "No project access"']);
+  assert.deepEqual(errors(page(row, declared)), []);
+  assert.deepEqual(codeRefusals('{/* api-check: code 403 "No project access" -- trust me */}'), []);
 });
