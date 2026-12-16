@@ -53,7 +53,7 @@ Everything else in the table above is set by BuildingSwell.
 | Field | On create | On update |
 | ----- | --------- | --------- |
 | `name` | Required | Yes |
-| `shopId` | Required | Yes |
+| `shopId` | Required | Only the department it already has |
 | `description` | Optional | Yes |
 | `maxOrderCapacity` | Required | Yes |
 | `costCode` | Optional | Yes |
@@ -133,7 +133,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/stage/match" \
   -d '{ "stages": [{ "name": "Floor Framing", "shopId": "<shopId>" }] }'
 ```
 
-It answers `200` with `{ "values": [{ "name", "shopId", "stage" }] }`, `stage` being `{ id, name, shopId }` for a match and `null` for none. The page shows no body: the key this page's examples use only sends GET.
+It answers `200` with `{ "values": [{ "name", "shopId", "stage" }] }`, `stage` being `{ id, name, shopId }` for a match and `null` for none.
 
 ### Make the stages a route needs
 
@@ -205,18 +205,30 @@ It answers `200` with `{ "value": ... }`, the stage with its name back.
 
 ## In the API
 
-Every row needs the **Stages** permission, which includes read on **Departments**. A request without the permission it needs is refused with `403 "Forbidden"`. Every stage write other than the import needs at least one of **Stages** create, update or delete before the request is looked at, and then each action is checked by its own permission.
+**Stages** grants `stage` read, and so do **Build**, **Planning**, **Timesheets**, **Form Entries**, **Manage estimates**, **View budgets**, **View requests**, **Routes** and **Dashboards**. A read without `stage` read is refused with `403 "Access denied to stage"`. **Stages** also grants the create, update and delete each row names, and includes read on **Departments**.
+
+A stage write is checked twice. A caller who holds none of `stage` create, update or delete is refused first with `403 "Forbidden"`. A caller who holds some, but not the one the call needs, is refused with `403 "Action '<action>' not allowed on stage"`. A caller whose permission covers only some stages is refused on any other stage with `403 "Access denied: '<action>' not permitted on this stage"`, `'delete'` for an archive. A stage id that doesn't exist answers `404 "Stage with id <id> not found"`, or `404 "Entity with id <id> not found"` when the body has `isArchived`.
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| List, count, query or group stages | `GET /stage`, `POST /stage/query`, `GET /stage/count`, `POST /stage/count`, `POST /stage/group-and-count` | **Stages** (`stage` read) | `403 "Forbidden"` |
+| List, count, query or group stages | `GET /stage`, `POST /stage/query`, `GET /stage/count`, `POST /stage/count`, `POST /stage/group-and-count` | **Stages** (`stage` read) | `403 "Access denied to stage"` |
 | Read one stage | `GET /stage/<id>` | **Stages** (`stage` read) | `404 "No stage with that id."` |
 | Match names to stages | `POST /stage/match` | **Stages** (`stage` read) | `400` for an empty list, more than 500 names, an empty name or a `shopId` that isn't an id |
 | Resolve names to stages | `POST /stage/resolve` | Any **Stages** write; **Stages** (`stage` create) to make one | `403 "Forbidden"`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
-| Create stages | `POST /stage` | **Stages** (`stage` create) | `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
-| Edit, rename or restore a stage | `PATCH /stage/<id>`, `PUT /stage/<id>`, `PATCH /stage/bulk`, `PUT /stage/bulk` | **Stages** (`stage` update) | `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
-| Archive a stage | `DELETE /stage/<id>`, or `PATCH /stage/<id>` with `{ "isArchived": true }` | **Stages** (`stage` delete); update and delete both for a `PATCH` with other fields | `403 "Forbidden"`; `400 "Can't update an archived stage."`; `404 "Entity with id <id> not found"` |
+| Create stages | `POST /stage` | **Stages** (`stage` create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
+| Edit, rename or restore a stage | `PATCH /stage/<id>`, `PUT /stage/<id>`, `PATCH /stage/bulk`, `PUT /stage/bulk` | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `404 "Stage with id <id> not found"`; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
+| Archive a stage | `DELETE /stage/<id>`, or `PATCH /stage/<id>` with `{ "isArchived": true }` | **Stages** (`stage` delete); `stage` update and `stage` delete both for a `PATCH` with other fields | `403 "Forbidden"`; `403 "Action 'delete' not allowed on stage"`; `403 "Access denied: 'delete' not permitted on this stage"`; `400 "Can't update an archived stage."`; `404 "Entity with id <id> not found"`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
 | Delete many stages | `DELETE /stage/bulk` | Any **Stages** write | `403 "Not allowed to delete many records."` |
+
+{/* api-check: skip 404 "No stage with that id." -- a list, count or query names no id, so no id can be missing */}
+{/* api-check: skip permission `stage` update -- DELETE sends only isArchived true, which asks for `stage` delete alone; update is needed only when a PATCH carries other fields */}
+{/* api-check: code 403 "Access denied to stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'create' not allowed on stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'delete' not allowed on stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 404 "Stage with id <id> not found" -- packages/server/src/features/stage/model.ts */}
 
 ## Related
 
