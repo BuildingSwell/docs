@@ -348,7 +348,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/purchase-order" \
   -d '{ "number": "4410", "vendorId": "<vendorId>", "lifecycleStatus": "ordered", "deliverableId": "<orderId>" }'
 ```
 
-The call answers `201` with `{ "value": ... }`, the new PO with the fields above. Its `projectId` is the order's project and `name` is the number and the vendor.
+The call answers `201` with `{ "value": ... }`, the new PO as stored, without the worked-out fields (outstanding figures, `name` and the other computed ones). Its `projectId` is the order's project. Read `GET /purchase-order/{id}` for the worked-out fields.
 
 ### Add a line
 
@@ -358,7 +358,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/purchase-order-line" \
   -d '{ "purchaseOrderId": "<purchaseOrderId>", "itemId": "<itemId>", "sourceLineNumber": "1", "sourceQuantity": 10, "sourceUnit": "box", "baseUnitsPerSourceUnit": 12 }'
 ```
 
-The call answers `201` with `{ "value": ... }`, the new line with `quantities` worked out.
+The call answers `201` with `{ "value": ... }`, the new line as stored, without `quantities` or the other computed fields. Read `GET /purchase-order-line/{id}` for them.
 
 ### Assign part of a line to an order
 
@@ -392,7 +392,7 @@ The call answers `200` with `{ "value": ... }`; among its fields are `updatedLin
 
 ### Cancel or archive a purchase order
 
-`PATCH /purchase-order/{id}` with `{ "lifecycleStatus": "cancelled" }` cancels it and answers `200` with `{ "value": ... }`, the PO. `DELETE /purchase-order/{id}` archives it and answers `204` with no body. Both refuse as the rules above say.
+`PATCH /purchase-order/{id}` with `{ "lifecycleStatus": "cancelled" }` cancels it and answers `200` with `{ "value": ... }`, the PO as stored, without its computed fields (read `GET /purchase-order/{id}` for them). `DELETE /purchase-order/{id}` archives it and answers `204` with no body. Both refuse as the rules above say.
 
 ### Query with the filter in the body
 
@@ -433,7 +433,7 @@ Every call is signed in and needs **Purchasing** on for your organization. Permi
 | Change every PO or line a filter matches with one patch, all or none | `PATCH /purchase-order/bulk?<filter>`, `PATCH /purchase-order-line/bulk?<filter>` | update on each | `200 { values }` | as changing one; `400 { error: "No filter provided for updateMany" }` |
 | Change every assignment a filter matches | `PATCH /purchase-order-line-link/bulk`, `PUT /purchase-order-line-link/bulk` | `purchase_order_line_link` update | never succeeds | `400 "Change a purchase order line's assignments one at a time."` |
 | Add or change under a given `id` | `PUT /purchase-order/{id}?update=<field>`, `PUT /purchase-order-line/{id}?update=<field>`, `PUT /purchase-order-line-link/{id}?update=<field>`; `PUT /purchase-order/bulk` and `PUT /purchase-order-line/bulk` for a list | create when the id is new, update when it exists | `200 { value }`; `200 { values }` | as adding or changing one |
-| Archive a PO or a line | `DELETE /purchase-order/{id}`, `DELETE /purchase-order-line/{id}` | `purchase_order` or `purchase_order_line` delete | `204`; the row stays, archived | `400 "An open delivery still carries this purchase order's lines, so it can't be archived."`; `400 "This line is on deliveries, so its material, conversion and presence are fixed. Change those deliveries first."`; `403 "Action 'delete' not allowed on {subject}"` |
+| Archive a PO or a line | `DELETE /purchase-order/{id}`, `DELETE /purchase-order-line/{id}` | for a PO, `purchase_order` update and `purchase_order` delete; for a line, `purchase_order_line` update and `purchase_order_line` delete (the call archives the row as a `PATCH` with `isArchived` true does) | `204`; the row stays, archived | `400 "An open delivery still carries this purchase order's lines, so it can't be archived."`; `400 "This line is on deliveries, so its material, conversion and presence are fixed. Change those deliveries first."`; `403 "Action 'update' not allowed on purchase_order"` or `403 "Action 'update' not allowed on purchase_order_line"` without update; `403 "Action 'delete' not allowed on {subject}"` without delete, with `purchase_order` or `purchase_order_line` as the subject |
 | Remove an assignment | `DELETE /purchase-order-line-link/{id}` | `purchase_order_line_link` delete | `204`; the row is removed and its quantity returns to the remainder | `400 "Only {n} of this line's {owner} quantity is unscheduled, so {m} can't be moved away from it. Shrink or cancel its Expected deliveries first."`; `404` when none |
 | Read a PO's line quantities | `GET /purchase-order/{id}/quantities` | `purchase_order` read and `purchase_order_line` read | `200 { value: { purchaseOrderId, lines } }`, each line split per owner | `404 "Purchase order not found."` |
 | Schedule PO lines on a delivery | `POST /purchase-order/schedule` | `purchase_order_line` update, and `delivery` create (or `delivery` update on `deliveryId`) | `200 { value: { delivery, lines } }` | `400 "Only a will-call pickup has a collector."`; `400 "A purchase order line to schedule doesn't exist."`; `400 "{sku} on PO {number} isn't on order, so it can't be scheduled."`; `400 "Match {sku} on PO {number} to a material and confirm its unit conversion before scheduling it."`; `400 "A delivery comes from one vendor. Schedule each vendor's lines separately."`; `400 "Only {n} of {sku} on PO {number} is unscheduled for {owner}, so {n} can't be scheduled."`; `400 "That delivery doesn't exist."`; `400 "Lines can only be added to an Expected inbound delivery."`; `400 "That delivery comes from another vendor. Add lines only to an Expected delivery from the same vendor."`; `400 "That delivery goes to another destination."`; `400 "Counting has started on that delivery. Schedule onto another one."` |
@@ -467,4 +467,8 @@ These routes exist on `/purchase-order` and `/purchase-order-line` and are left 
 - [Inventory stock](/resources/inventory-stock): stock figures and the Outstanding, Scheduled and Unscheduled words.
 - [Deliveries](/resources/delivery) and [delivery lines](/resources/delivery-line): what a scheduled PO line becomes.
 - [Vendors](/resources/vendor), [items](/resources/item) and [BOM lines](/resources/bom-line), whose `purchaseOrderId` links to a PO by its number.
+{/* api-check: skip permission `purchase_order_line` delete -- DELETE /purchase-order/{id} archives the PO row alone; no line is deleted, so only `purchase_order` delete applies */}
 {/* api-check: code 403 "Action 'update' not allowed on purchase_order" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on purchase_order_line" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'delete' not allowed on purchase_order" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'delete' not allowed on purchase_order_line" -- packages/server/src/core/model/index.ts */}

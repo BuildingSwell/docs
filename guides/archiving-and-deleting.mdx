@@ -114,7 +114,7 @@ first, some are refused outright.
 | [Work session](/resources/deliverable-work-sessions) | Removes the session and its hours. No archive exists for sessions. |
 | [Dependency](/resources/deliverable-dependencies) | Removes the link and re-rolls the successor's dates. Both deliverables stay. |
 | [Document](/resources/document) | Permanently removes the document. PATCH `isArchived` to retain it instead. |
-| [QC inspection set](/resources/qc-inspection-set) | With Form entry numbering on, voids the set: it keeps its number and reads as voided. Without it, removes the set and the inspections under it for good. Refused with `409` for an approved set and for one that carries approval signatures. |
+| [QC inspection set](/resources/qc-inspection-set) | With Form entry numbering on, voids the set: it keeps its number and reads as voided. Without it, removes the set and the inspections under it for good, and refuses with `409` an approved set and one that carries approval signatures. With numbering on, an approved or signed set is voided too: the call answers `204`. |
 | [QC template](/resources/qc-template) | No delete call. Read only. |
 | [Person](/resources/worker) | Always fails with `403`. People are archived, never deleted. |
 | [Role](/resources/role) | Removes the role. Users assigned to it are left without permissions. |

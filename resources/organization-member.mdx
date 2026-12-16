@@ -73,7 +73,22 @@ A user's crew link joins their login to one [person](/resources/worker). A login
 
 ## Upsert users
 
-`PUT /organization-member/<id>?update=<field>` and `PUT /organization-member/bulk?update=<field>` take `{ id?, appUserId, roleId?, roleType?, status? }`. A field the body leaves out keeps the existing row's value; these calls apply no defaults. A new row takes `roleType` `custom` and `status` `active`.
+`PUT /organization-member/<id>?update=<field>` and `PUT /organization-member/bulk?update=<field>` take `{ id, appUserId, roleId?, roleType?, status? }`. `PUT /organization-member/<id>` takes the `id` from the path. Every row of a `PUT /organization-member/bulk` needs its own `id`. A field the body leaves out keeps the existing row's value; these calls apply no defaults. A new row takes `roleType` `custom` and `status` `active`. `?update=` can name only `roleId`, `roleType` and `status`.
+
+Both calls refuse, and a refusal rolls the whole request back:
+
+```text
+400 "Each membership needs an id."
+400 "An upsert can only update roleId, roleType, status, not <field>."
+400 "PUT /bulk takes an array of memberships."
+400 "Each membership and each account can appear only once."
+400 "A membership's account cannot change."
+400 "User already exists in the organization."
+400 "A new membership starts active. Add the member, then deactivate them."
+404 "Account not found: <appUserId>"
+```
+
+An `appUserId` that is an API key answers the same `404`.
 
 ## Update a membership
 
