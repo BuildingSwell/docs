@@ -8,7 +8,9 @@ You start an order from a route with `POST /concepts/orders/from-route`. It make
 phases, components, stages and steps, and it answers with the order's context. This guide
 takes you from finding the route to reading the new order.
 
-You need an API key whose role can create orders and read routes and orders. The
+You need an API key whose role can create orders and read routes, orders and
+projects: every `deliverable` read also needs **Projects** read, which the **Routes**
+module doesn't grant. The
 [Route](/concepts/route) page explains what a route is and what an apply writes.
 
 ## Step 1: find a route
@@ -76,11 +78,11 @@ curl -X POST "https://app.buildingswell.com/api/v2/concepts/orders/from-route" \
 | Field | Needed | What it does |
 | --- | --- | --- |
 | `routeId` | yes | The route to copy, as a uuid. |
-| `projectId` | yes | The project the order is for, as a uuid. |
+| `projectId` | yes | The project the order is for, as a uuid. It's stored on the order as `data.projectId`. |
 | `name` | yes | The order's name. It can't be empty. |
 | `identifier` | no | The order's identifier. Left out, the server takes the next `ORD-` number. A taken one is refused. |
 | `quantity` | no | A whole number above 0. Each added node's quantity is its parent's quantity times the route's ratio between the two, rounded, at least 1. |
-| `dueDate` | no | A day such as `2026-04-15` is midnight of that day in the route's department. A full timestamp is kept as given. `null` sets none. |
+| `dueDate` | no | A day such as `2026-04-15` is midnight of that day in the route's department. A process route has no department, so there the day is kept as given. A full timestamp is kept as given. `null` sets none. |
 
 What the order gets:
 
@@ -154,6 +156,12 @@ curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables/<orderI
   -d '{ "routeId": "<routeId>", "mode": "merge", "stateToken": "<stateToken>" }'
 ```
 
+Send the `mode` and the plan's `stateToken`: without a `mode`, this call applies only
+when the route changes, so the route the order already has isn't applied again. It
+asks nothing and keeps the materials already on the order. An order that changed
+since the plan is refused with
+`409 "This changed after the preview. Preview it again before applying."`.
+
 [Route](/concepts/route#applying-a-route-again-runs-in-a-mode) says what each mode
 does and what an apply keeps. [Route](/concepts/route#apply-a-route-again-in-a-mode)
 shows the answers.
@@ -164,11 +172,19 @@ shows the answers.
 | --- | --- | --- |
 | `GET /deliverable/routes/catalog` | `deliverable` read, any module | none of its own |
 | `GET /project` | `project_v2` read (**Projects** read) | none of its own |
-| `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read) | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` for a taken `identifier` |
+| `GET /concepts/routes/{id}` | `deliverable` read on the route (**Routes** read); **Projects** read | `404 "Deliverable not found"` |
+| `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` for a taken `identifier` |
 | `GET /concepts/orders/{id}/context` | `deliverable` read (**Orders** read) | `404 "Deliverable not found"` |
+| `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the order (**Orders** update) and read on it (**Orders** read) | `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."`; `400 "\"<routeId>\" is not a route."` |
+| `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the order (**Orders** update); `deliverable` read on the order (**Orders** read) and on the route (**Routes** read); **Projects** read | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."` |
 
 A body that fails its types, such as a `projectId` that isn't a uuid or a `quantity` of 0,
-is refused with `400`.
+is refused with `400`. Every `deliverable` read also needs **Projects** read and
+**Departments** read: without them the call answers `403 "No project access"` or
+`403 "No shop access"`. A route the caller can't read answers
+`400 "Route \"<id>\" not found."`. The plan checks update on the order first, so an
+order outside the caller's scope answers
+`403 "Access denied: 'update' not permitted on this deliverable"` there.
 
 ## Related
 

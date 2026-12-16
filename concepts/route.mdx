@@ -16,11 +16,11 @@ nesting.
 | `deliverable` with `type` `route` | **Route**, **Department Routes**, **Process Routes** | A reusable blueprint of phases, components, stages and steps. It has no schedule and no progress, and it belongs to no project. |
 | `data.shopId`; every node reads it as `computed.shopId` | **Department** | The route's department. A route with one is a department route. |
 | a `route` with no `data.shopId` | **Process Routes** | A process route: a route with no department, which crosses departments through linked routes. |
-| `data.linkedRouteId`, on a route's phase or component | linked route | A route that a route's phase or component applies under itself. |
-| `originTemplateId` | the node's **Route** | On an order, a phase or a component: the route it was made from. Every other node of a route's copy names the route node it was copied from in `originNodeId`. |
+| `data.linkedRouteId`, on a route's phase or component | linked route | A route that a route's phase or component applies under itself. `POST /concepts/deliverables/{id}/apply-route` sent without a `mode` also writes it on an order's phase or component. |
+| `originTemplateId` | the node's **Route** | On an order, a phase or a component: the route it was made from. A phase made from a phase template holds that template's id instead. Every other node of a route's copy names the route node it was copied from in `data.originNodeId`. |
 | `computed.routeIds`, on the `deliverable` reads | not shown | The routes on a node's lineage or anywhere below it, plus any phase template a phase was built from. Absent or empty when there are none. |
 | `mode`, `routeApplyMode` | **Replace**, **Append**, **Merge** | How an apply runs when the node already has a route. The values are `replace`, `append` and `merge`. |
-| route apply | **Re-apply route**, **Apply route again**, **Apply to orders** | Putting a route onto a node, the first time or again. |
+| route apply | **Re-apply route**, **Change route**, **Apply to orders** | Putting a route onto a node, the first time or again. |
 
 ## How it fits
 
@@ -75,11 +75,15 @@ carry one. A step, stage, QC step or overhead never takes a route: on those,
 - Each node the route adds takes the route node's name, type, cycle time, duration, crew, cost code and `data`, with a new identifier and no progress.
 - An added node's quantity is its parent's quantity times the route's ratio between the two: the route child's quantity divided by the route parent's, rounded, at least 1.
 - Links between nodes that share a parent are copied with their type and lag.
-- Material lines are copied when an order is created from a route and when a node takes its first route. Documents are added as each document's sharing mode says: a copy of the file, or a link to the route's own document. A stage's location options become the order stage's location plan.
+- Material lines are copied when an order is created from a route and when a node takes a route while it holds no materials from an earlier route. A route switch asks first: see [Applying a route again runs in a mode](#applying-a-route-again-runs-in-a-mode). Documents are added as each document's sharing mode says: a copy of the file, or a link to the route's own document. A stage's location options become the order stage's location plan.
 
-`POST /deliverable/{id}/route-apply` refuses a node that can't take a route with
-`400 "A route can only be applied to an order, phase, or component."`. The plain
-create refuses it with `400 "Cannot apply a Route to a deliverable of type \"<type>\""`.
+Only two calls limit a route to an order, a phase or a component.
+`POST /concepts/deliverables/{id}/apply-route` refuses any other type with
+`400 "A route can only be applied to an order, phase, or component (got <type>)."`,
+and `POST /deliverable/{id}/route-apply` with the same message, or with
+`400 "A route can only be applied to an order, phase, or component."` on a preview.
+The plain create and `PATCH /deliverable/{id}` refuse only a step, stage, QC step
+or overhead, with `400 "Cannot apply a Route to a deliverable of type \"<type>\""`.
 
 ### Applying a route again runs in a mode
 
@@ -101,7 +105,9 @@ has one (the same route again, or a different one) runs in one mode: `replace`,
 - In Merge a started phase or component is kept whole, with nothing added inside it. The order itself is never held back.
 - A phase or component that has its own route on the order is kept as it is.
 - What updates: names of stages and of phases made from a phase template, cycle time, duration and crew on nodes with no children, `data` keys, location options and links. `tags` and `workerIds` only grow.
-- Replace takes the route's cost code. Append and Merge keep one set by hand and take the route's where the node had none or had the route's.
+- Replace takes the route's cost code where the route node has one. Append and Merge keep one set by hand and take the route's where the node had none or had the route's. A route node with no cost code leaves the node's as it is in every mode.
+- On an order built before provenance (no node names the route node it was copied from in `data.originNodeId`), every node counts as made by the route, so Replace archives work added there by hand too.
+- A route switch asks about materials first. When the order already has material lines, or the phase or component already carries materials from its earlier route, `PATCH /deliverable/{id}` and `POST /deliverable/{id}/route-apply` answer `409 ROUTE_MATERIALS_PROMPT "Confirm that the new route's materials replace the ones already here."` with `context.routeMaterials`. Send the call again with `materialsOnRouteChange: "replace"` and the `materialsVersion` it gave. `POST /concepts/deliverables/{id}/apply-route` asks nothing and keeps the materials already there.
 
 <Note>
   Most ERP systems replace a job's operations whole when a routing is read again,
@@ -126,9 +132,9 @@ The company setting **Default route apply mode** is the mode a person is offered
 first and the one used when nobody can be asked. It is `merge` unless a company
 changes it.
 
-- `PATCH /deliverable/{id}` answers a re-apply sent without a mode with the counts each mode would give (added, updated, archived, kept) and a token, as `409 ROUTE_APPLY_MODE_PROMPT`. You send the mode with that token. An order that changed since the counts were given is asked again.
-- `POST /deliverable/{id}/route-apply` with `dryRun` answers `200` with the same counts by mode and a token, and without `dryRun` or a `mode` it refuses with `400 "Choose a mode to apply the route."`.
-- An integration key, and `POST /concepts/deliverables/{id}/apply-route` without a `mode`, use the default without asking.
+- `PATCH /deliverable/{id}` applies a route when you send `originTemplateId: "<routeId>"`. To re-apply the route already there, add `reapplyRoute: true`; `reapplyRoute` alone does nothing. On an order's tree (the root is an `order`), a node that already has a route answers `409 ROUTE_APPLY_MODE_PROMPT` with the counts each mode would give (added, updated, archived, kept) and a token, when no `routeApplyMode` is sent or a stale `routeApplyStateToken` is. You send `routeApplyMode` with that token, and an order that changed since the counts were given is asked again.
+- `POST /deliverable/{id}/route-apply` with `dryRun` answers `200` with the same counts by mode and a token. Without `dryRun` it needs that `stateToken`, or it refuses with `400 "Preview the apply first."`, and a `mode`, or it refuses with `400 "Choose a mode to apply the route."`.
+- An Integration Hub connector key uses the default without asking. So does `POST /concepts/deliverables/{id}/apply-route` sent without a `mode`, which applies only when the route changes. To re-apply the route already there through it, send a `mode`.
 - A first apply has no mode.
 
 ### Route nodes match the order's in a fixed order
@@ -136,23 +142,33 @@ changes it.
 An apply pairs nodes level by level, only under parents that already paired. On a
 re-apply in a mode, an order node pairs with the first route node that:
 
-1. it was copied from;
+1. it was copied from (`data.originNodeId`), when it also matches that node by rule 4;
 2. was made from the same phase template and has the same name;
 3. was made from the same phase template;
 4. has the same Stage Master (stages), the same QC form (QC steps), or the same type and exactly the same name (everything else).
 
-A stage with no Stage Master, or a QC step with no QC form, pairs only with the node
-it was copied from (rule 1), never with another node that also has none, except on an order built before
-provenance (no node names the route node it was copied from): there a re-apply also
+Being copied from a route node only ranks the partners rule 4 already allows. Alone,
+it pairs only a stage with no Stage Master or a QC step with no QC form with the node
+it was copied from, never with another node that also has none. On an order built
+before provenance (no node names the route node it was copied from), a re-apply also
 pairs such a stage or QC step with a route node of the same type and exactly the
-same name that has no master either. A first
-apply uses rule 4 only. Among equal candidates the earlier route position wins, then
-the older node, and archived order nodes come last.
+same name that has no master either. A first apply pairs by rule 4, and a stage or
+QC step with no master by the node it was copied from. Among equal candidates the
+earlier route position wins, then the older node, and archived order nodes come last.
+
+A component or step renamed on its order no longer matches by name, so it doesn't
+pair with the route node it was copied from. The apply treats it as route work gone
+from the route and the route's node as missing: Replace archives the renamed node
+and adds the route's node again, Merge does the same unless started work holds it,
+and Append keeps it and adds the route's node beside it. A stage keeps pairing by its
+Stage Master, and a phase made from a phase template by that template.
 
 A route component is renamed with Rename (`POST /deliverable/routes/{routeId}/nodes/{nodeId}/rename`).
 It renames the component's copies on every order still carrying the old name,
 archived ones included, and leaves copies renamed on their own order alone. A plain
-edit of its name is refused while any order uses it:
+edit of its name, through `PATCH /deliverable/{id}` or
+`PATCH /concepts/deliverables/{id}`, is refused while an order holds a copy that
+isn't archived:
 `400 "Rename this component with Rename, so the orders using the route follow."`.
 
 ### An apply keeps progress and the order's quantities
@@ -229,7 +245,7 @@ The catalog lists live routes by name, at most 1,000, with the fields a route pi
 needs. A `shopId` of `null` is a process route. A member's normal
 `GET /deliverable` read returns no routes, so use the catalog to pick one. To read
 a route's full records, filter `GET /deliverable` on `type eq 'route'`; that needs
-**Routes** read.
+**Routes** read and **Projects** read.
 
 ### Read a route's summary
 
@@ -294,8 +310,10 @@ yet, `hasRoute` is `false` and `stateToken` and `byMode` are `null`.
 
 ### Apply a route again in a mode
 
-Without a mode, `POST /concepts/deliverables/{id}/apply-route` runs the company
-default and asks nothing.
+`POST /concepts/deliverables/{id}/apply-route` asks nothing. Without a `mode` it
+applies only when the route changes, in the company default, and on a phase or
+component it also writes `data.linkedRouteId`. To apply the route already there
+again, send a `mode`, as below. It keeps the materials already on the order.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables/<orderId>/apply-route" \
@@ -327,7 +345,11 @@ curl -X POST "https://app.buildingswell.com/api/v2/deliverable/<orderId>/route-a
   -d '{ "routeId": "<routeId>", "mode": "merge", "stateToken": "<stateToken>" }'
 ```
 
-It answers `200` with the `deliverable` and the `counts` of what it did.
+It answers `200` with the `deliverable` and the `counts` of what it did. A route
+switch on an order that already has materials answers
+`409 ROUTE_MATERIALS_PROMPT` first: send the call again with
+`"materialsOnRouteChange": "replace"` and the `materialsVersion` from
+`context.routeMaterials`.
 
 ### List where a route is used
 
@@ -342,22 +364,25 @@ It answers `200` with `rows`, `total` and `orderTotal`. A row is `id`, `type`,
 
 ### Apply a route to many orders
 
-A signed-in person does this, not an API key. Preview the picked nodes, then send
-each order's token with the mode:
+A member's own API key can do this, as can a signed-in person. An Integration Hub
+connector key, or a call with no user, is refused with
+`403 "Applying a route to orders needs a signed-in user."`. Preview the picked
+nodes, then send each order's token with the mode:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/apply-preview" \
-  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
   -d '{ "targetIds": ["<orderId>"] }'
 ```
 
 It answers `200` with `rows`, each `{ targetId, orderId, label, byMode, stateToken }`,
 and `skipped`, each `{ targetId, reason }` where `reason` is `not-found`,
-`not-authorized` or `no-longer-uses-route`. Then:
+`not-authorized` or `no-longer-uses-route`. A picked item is `not-authorized` when
+you can't update it or its order (**Orders** update). Then:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/apply" \
-  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
   -d '{ "targetIds": ["<orderId>"], "mode": "merge",
         "stateTokens": { "<orderId>": "<stateToken>" } }'
 ```
@@ -381,26 +406,35 @@ caller can't edit keep their name and count as skipped.
 Branch on `error.code`, not on the message. See
 [response format](/guides/response-format). Besides the refusals in its row, every
 call answers `403` with `missingPermissions` when the caller lacks the permission,
-`404` for an id that is missing or outside the caller's scope, and `400` with
-`details` for a body or query of the wrong shape.
+and `400` with `details` for a body or query of the wrong shape. An id that is
+missing or outside the caller's scope is answered by each call in its own way:
+
+- The plain reads (`GET /concepts/routes/{id}`, `GET /concepts/orders/{id}/context`) answer `404 "Deliverable not found"`.
+- The calls that check update on the row first (the plan, `route-apply`, the usages, `apply-preview`, `apply`, Rename and `PATCH /deliverable/{id}`) answer `403 "Access denied: 'update' not permitted on this deliverable"` for a row outside the caller's scope.
+- The other concepts calls read the row first and answer `400 "Deliverable \"<id>\" not found."`, or `400 "Route \"<id>\" not found."` for the route.
 
 `deliverable` permissions on a route's tree come from the **Routes** module, which
 also needs read on **Stages** and **Departments**. On an order's tree they come from
-**Orders**. The calls below are mounted with a signed-in person or an API key.
+**Orders**. Every `deliverable` read the caller makes also needs **Projects** read
+and **Departments** read: without them it answers `403 "No project access"` or
+`403 "No shop access"`. **Orders** read grants both. **Routes** grants
+**Departments** read but nothing that covers **Projects** read, so a role that reads
+routes also needs **Projects** read. The calls below are mounted with a signed-in
+person or an API key.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
 | List the routes a picker offers | `GET /deliverable/routes/catalog`, no query parameters | `deliverable` read, any module | none of its own |
-| Read a route's summary | `GET /concepts/routes/{id}` | `deliverable` read (**Routes** read) | `404 "Deliverable not found"` |
-| Start an order from a route | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read) | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` for a taken `identifier` |
-| Apply a route to a node | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node and on the route (**Routes** read) | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."` |
-| Plan a route apply | `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the node (**Orders** update) | `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."` |
-| Preview a route apply on a node | `POST /deliverable/{id}/route-apply` with `dryRun` | `deliverable` update on the node (**Orders** update) | `400 "A route can only be applied to an order, phase, or component."`; `400 "This item has no route to apply."`; `400 "A mode is required for the detail."` |
-| Apply a route to a node in a mode | `POST /deliverable/{id}/route-apply` with `mode` and `stateToken` | `deliverable` update on the node (**Orders** update) | `400 "Preview the apply first."`; `400 "Choose a mode to apply the route."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "This item has no route to apply again."`; `404 "Route not found"`; `400 "\"<routeId>\" is not a route."`; `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` when the order changed since the preview, with fresh counts in `context.routeApply` |
-| Re-apply a route by editing the node | `PATCH /deliverable/{id}` with `routeId` set or `reapplyRoute: true` | `deliverable` update on the node (**Orders** update) | `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` when the node has a route and no `routeApplyMode` is sent: `context.routeApply` holds `byMode`, `defaultMode`, `stateToken` and `patch`, and you send `patch` again with `routeApplyMode` and `routeApplyStateToken`; `400 "Rename this component with Rename, so the orders using the route follow."` for a plain rename of a route component; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "This route link would create a circular dependency"` |
+| Read a route's summary | `GET /concepts/routes/{id}` | `deliverable` read on the route (**Routes** read); **Projects** read | `404 "Deliverable not found"` |
+| Start an order from a route | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` for a taken `identifier` |
+| Apply a route to a node | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) and on the route (**Routes** read); **Projects** read. Asks nothing: no mode or materials prompt | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."` |
+| Plan a route apply | `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) | `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."`; `400 "\"<routeId>\" is not a route."` |
+| Preview a route apply on a node | `POST /deliverable/{id}/route-apply` with `dryRun` | `deliverable` update on the node (**Orders** update) | `404 "Deliverable not found"`; `400 "A route can only be applied to an order, phase, or component."`; `400 "This item has no route to apply."`; `400 "A mode is required for the detail."`; `400 "\"<routeId>\" is not a route."` |
+| Apply a route to a node in a mode | `POST /deliverable/{id}/route-apply` with `mode` and `stateToken` | `deliverable` update on the node (**Orders** update) | `400 "Preview the apply first."`; `400 "Choose a mode to apply the route."`; `404 "Deliverable not found"`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "This item has no route to apply again."`; `404 "Route not found"`; `400 "\"<routeId>\" is not a route."`; `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` when the order changed since the preview, with fresh counts in `context.routeApply`; `409 ROUTE_MATERIALS_PROMPT "Confirm that the new route's materials replace the ones already here."` on a route switch that meets materials: send again with `materialsOnRouteChange: "replace"` and `materialsVersion` |
+| Re-apply a route by editing the node | `PATCH /deliverable/{id}` with `originTemplateId: "<routeId>"`, plus `reapplyRoute: true` for the route already there | `deliverable` update on the node (**Orders** update) | `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` on an order's tree when the node already has a route and no `routeApplyMode` is sent, or a stale `routeApplyStateToken` is: `context.routeApply` holds `byMode`, `defaultMode`, `stateToken` and `patch`, and you send `patch` again with `routeApplyMode` and `routeApplyStateToken`; `409 ROUTE_MATERIALS_PROMPT "Confirm that the new route's materials replace the ones already here."` on a route switch that meets materials: send again with `materialsOnRouteChange: "replace"` and `materialsVersion`; `400 "Rename this component with Rename, so the orders using the route follow."` for a plain rename of a route component; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "This route link would create a circular dependency"`; `409 FORM_TRIGGER_PROMPT "A form is required for this change."` when `data.dueDate` moves or clears a date already set and a form trigger watches it (send the form) |
 | List what a route is directly on | `GET /deliverable/routes/{routeId}/usages` | `deliverable` update on the route (**Routes** update) | `404 "Route not found"` |
-| Preview applying a route to many | `POST /deliverable/routes/{routeId}/apply-preview` | `deliverable` update on the route (**Routes** update) | `400 "Apply a route to up to 500 items at a time."`; `404 "Route not found"`; `400 "\"<routeId>\" is not a route."` |
-| Apply a route to many | `POST /deliverable/routes/{routeId}/apply` | a signed-in person, not an API key; `deliverable` update on the route (**Routes** update) | `403 "Applying a route to orders needs a signed-in user."`; `409 "You already have a route being applied to orders. Wait for it to finish, then try again."`; `400 "None of the picked items can be changed."`; `400 "Some of the picked items weren't in the preview. Preview them again."`; `400 "Apply a route to up to 500 items at a time."` |
+| Preview applying a route to many | `POST /deliverable/routes/{routeId}/apply-preview` | `deliverable` update on the route (**Routes** update); a picked item you can't update, or whose order you can't update (**Orders** update), comes back skipped | `400 "Apply a route to up to 500 items at a time."`; `404 "Route not found"`; `400 "\"<routeId>\" is not a route."` |
+| Apply a route to many | `POST /deliverable/routes/{routeId}/apply` | `deliverable` update on the route (**Routes** update); a picked item you can't update, or whose order you can't update (**Orders** update), is skipped. A member's API key or a signed-in person; not an Integration Hub connector key | `403 "Applying a route to orders needs a signed-in user."` for a connector key or a call with no user; `404 "Route not found"`; `400 "\"<routeId>\" is not a route."`; `409 "You already have a route being applied to orders. Wait for it to finish, then try again."`; `400 "None of the picked items can be changed."`; `400 "Some of the picked items weren't in the preview. Preview them again."`; `400 "Apply a route to up to 500 items at a time."` |
 | Rename a route component and its copies | `POST /deliverable/routes/{routeId}/nodes/{nodeId}/rename` | `deliverable` update on the route (**Routes** update) | `404 "Route not found"`; `404 "Component not found on this route"`; `400 "Only a component can be renamed this way."`; `400 "A component needs a name."` |
 
 {/* api-check: skip 400 "Cannot change the type of a deliverable" -- a re-apply edit sends no type */}
