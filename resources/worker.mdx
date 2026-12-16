@@ -20,8 +20,9 @@ Standard CRUD applies, with one exception: people are never hard-deleted. See
 <Info>
   **Permissions.** `read` on `worker` covers the `GET` endpoints, and
   `create`/`update` cover the writes. Admins have full access. In the role editor,
-  the **People** composite grants create and update, while Build, Planning,
-  Attendance, Timesheets, and Teams each grant read.
+  the **People** module grants read, create and update on `worker`. Other modules
+  grant read too, among them **Staff Overview**, **Build**, **Planning**,
+  **Attendance**, **Timesheets**, **Teams**, **Template Phases** and **Build Plan**.
 </Info>
 
 ## Fields
@@ -310,24 +311,28 @@ PATCH /worker/<id>
 { "skillIds": ["<skillId>"], "shiftIds": ["<shiftId>"] }
 ```
 
-A create or update answers as `GET /worker/<id>` does: `200` with `{ "value": ... }` for the person, without `skillIds` or `shiftIds`.
+`POST /worker` answers `201` with `{ "value": ... }` for the person (`{ "values": [...] }` for an array). `PATCH /worker/<id>` and `PUT /worker/<id>` answer `200` with `{ "value": ... }`. Each answers the person as `GET /worker/<id>` does, without `skillIds` or `shiftIds`.
 
 ## In the API
 
-Reading people needs `worker` read, which **Build**, **Planning**, **Attendance**, **Timesheets** and **Teams** grant. Creating and changing people needs `worker` create or update, which **People** grants. No `/worker` or `/worker-relations` call is behind a feature switch.
+Reading people needs `worker` read, which **People**, **Staff Overview**, **Build**, **Planning**, **Attendance**, **Timesheets**, **Teams**, **Template Phases** and **Build Plan** grant, among others. Creating and changing people needs `worker` create or update, which **People** grants. No `/worker` or `/worker-relations` call is behind a feature switch.
 
 {/* api-check: code 403 "Access denied: 'update' not permitted on this worker" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'read' not allowed on worker" -- packages/server/src/features/worker/router.ts */}
+{/* api-check: code 403 "Action 'read' not allowed on worker_relations" -- packages/server/src/features/worker/router.ts */}
+{/* api-check: skip 403 "Access denied to worker" -- history and presence check the read action first and answer the "Action 'read' not allowed" text; the list filter's text comes from the other reads */}
+{/* api-check: skip 404 "Item with id <id> not found for update." -- Worker.preUpdate finds the person first and answers "Worker with id <id> not found" */}
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | List, query, count or group people | `GET /worker`, `POST /worker/query`, `GET /worker/count`, `POST /worker/count`, `POST /worker/group-and-count` | `worker` read | `403 "Access denied to worker"`; `400 "groupByField is required and must contain only safe identifier tokens (letters, digits, underscores, dots)"` for a group; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
 | List, count, query or group people with their relations | `GET /worker-relations`, `POST /worker-relations/query`, `GET /worker-relations/count`, `POST /worker-relations/count`, `POST /worker-relations/group-and-count` | `worker` read | `403 "Access denied to worker"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
 | Read one person with relations | `GET /worker-relations/<id>` | `worker` read | `404 "No worker with that id."`, also for an archived person; `403 "Access denied to worker"`; `400 "Invalid uuid"` |
-| Read a person's history | `GET /worker/<id>/history` | `worker` read | `404 "Worker with id <id> not found"`; `403 "Access denied to worker"`; `400 "Invalid uuid"`; `400` for a `page` below 1 or a `pageSize` outside 1 to 100 |
-| Read presence | `POST /worker/presence` | `worker` read, checked before the body | `403 "Access denied to worker"`; `400 "Pass exactly one of shopId or orgWide."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `400` for a missing `include`, an unknown include or field, or any other key |
+| Read a person's history | `GET /worker/<id>/history` | `worker` read | `404 "Worker with id <id> not found"`; `403 "Action 'read' not allowed on worker"`; `400 "Invalid uuid"`; `400` for a `page` below 1 or a `pageSize` outside 1 to 100 |
+| Read presence | `POST /worker/presence` | `worker` read, checked before the body | `403 "Action 'read' not allowed on worker_relations"`; `400 "Pass exactly one of shopId or orgWide."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `400` for a missing `include`, an unknown include or field, or any other key |
 | Read one person | `GET /worker/<id>` | `worker` read | `404 "No worker with that id."`, also for an archived person; `403 "Access denied to worker"`; `400 "Invalid uuid"` |
 | Add people | `POST /worker` | `worker` create | `400 "Skill not found."`; `400 "Shift not found."`; `400 "Can't assign a worker to an archived shift."`; `400 "A worker can have only one shift per department."`; `400 "Cannot create more than <n> items at once."` past the batch limit when a person carries a list; `404 "Team not found."`; `400 "Can't add a worker to an archived team."`; `409 "A resource with these values already exists."`; `403 "Forbidden"` for a shift outside your departments; `403 "Action 'create' not allowed on worker"` |
-| Change, archive or restore a person | `PATCH /worker/<id>` | `worker` update | `400 "Can't update an archived worker."`; `400 "Archive or restore a worker on its own, without skills or shifts."`; `404 "Item with id <id> not found for update."` or `404 "Worker with id <id> not found"`; `403 "Action 'update' not allowed on worker"` for a role with no `worker` update; `403 "Access denied: 'update' not permitted on this worker"` for a role whose `worker` update is limited to some departments, when the person is outside them |
+| Change, archive or restore a person | `PATCH /worker/<id>` | `worker` update | `400 "Can't update an archived worker."`; `400 "Archive or restore a worker on its own, without skills or shifts."`; `404 "Worker with id <id> not found"`; `404 "Team not found."`; `400 "Can't add a worker to an archived team."` when the body sets `teamId`; `403 "Action 'update' not allowed on worker"` for a role with no `worker` update; `403 "Access denied: 'update' not permitted on this worker"` for a role whose `worker` update is limited to some departments, when the person is outside them |
 | Delete a person | `DELETE /worker/<id>` | Signed in | `403 "Workers cannot be deleted; archive them with PATCH /:id { isArchived: true } instead."` |
 | Upsert people | `PUT /worker/<id>?update=<field>`, `PUT /worker/bulk?update=<field>` | `worker` create for a new id, `worker` update for an existing one | `400 "skillIds and shiftIds are written by create or update, not upsert."` |
 

@@ -49,9 +49,9 @@ Every open check-in of the person ends at the given minute, and every open work 
 
 ### Check-in and check-out take the attendance action
 
-Check-in needs `attendance` create and check-out needs `attendance` update, checked before the body is read. A caller who holds a row filter must also be allowed to act on each worker and department. Check-in refuses a worker outside the filter before it reveals where the person is checked in. Check-out refuses unless every open check-in, and every department with an open session of the person, is in the caller's update scope. A role with only `timesheets` statements is refused `403`, even with update.
+Check-in needs `attendance` create and check-out needs `attendance` update, checked before the body is read. A caller who holds a row filter must also be allowed to act on each worker and department. Check-in refuses a worker outside the filter before it reveals where the person is checked in. Check-out refuses unless every open check-in, and every department with an open session of the person, is in the caller's update scope. A role with only `timesheets` statements is refused `403`, even with update. Check-in with `override: true` also moves an open check-in, so it needs `attendance` update as well.
 
-The refusal is `403 "Action 'create' not allowed on attendance"` for check-in and `403 "Action 'update' not allowed on attendance"` for check-out.
+The refusal is `403 "Action 'create' not allowed on attendance"` for check-in and `403 "Action 'update' not allowed on attendance"` for check-out (and for check-in with `override: true`). A caller whose row filter does not reach a worker or department is refused `403 "Access denied: 'create' not permitted on this attendance"` by check-in and `403 "Access denied: 'update' not permitted on this attendance"` by check-out.
 
 ## Common tasks
 
@@ -96,15 +96,17 @@ This lists the open check-ins. On main's environment the answer was empty when t
 
 ## In the API
 
-`attendance` create and update are the **Attendance** module's subject, and the **Timesheets** module grants the same subject. Neither module grants `timesheets` update: these calls do not need it.
+`attendance` create and update are the **Attendance** module's subject, and the **Timesheets** module grants the same subject. Check-in and check-out do not need `timesheets` update.
 
 {/* api-check: code 403 "Action 'create' not allowed on attendance" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Action 'update' not allowed on attendance" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'create' not permitted on this attendance" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this attendance" -- packages/server/src/core/model/index.ts */}
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| Check people in | `POST /attendance/check-in` | `attendance` create | `400 "This person is already checked in at another department. Check them out there before checking in again."`; `400 "This person is already checked in. Check them out before checking in again."`; `400 "This department is archived. Refresh the page and check in to an active department."`; `404 "Shop not found."`; `404 "Worker not found."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `403 "Action 'create' not allowed on attendance"` |
-| Check people out | `POST /attendance/check-out` | `attendance` update | `404 "Shop not found."`; `400 "Not a valid shop id."`; `403 "Action 'update' not allowed on attendance"` |
+| Check people in | `POST /attendance/check-in` | `attendance` create, and `attendance` update when the body has `override: true` | `400 "This person is already checked in at another department. Check them out there before checking in again."`; `400 "This person is already checked in. Check them out before checking in again."`; `400 "This department is archived. Refresh the page and check in to an active department."`; `404 "Shop not found."`; `404 "Worker not found."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `403 "Action 'create' not allowed on attendance"`; `403 "Action 'update' not allowed on attendance"` with `override: true`; `403 "Access denied: 'create' not permitted on this attendance"` |
+| Check people out | `POST /attendance/check-out` | `attendance` update | `404 "Shop not found."`; `400 "Not a valid shop id."`; `403 "Action 'update' not allowed on attendance"`; `403 "Access denied: 'update' not permitted on this attendance"` |
 
 ## Related
 

@@ -69,10 +69,15 @@ It answers `200` with `{ "values": [...] }`, the person's per diem rows for the 
 
 `worker_per_diem` read is granted by the **Timesheets** module, which also grants `timesheets` update.
 
+{/* api-check: code 403 "Access denied to worker_per_diem" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 404 "No worker_per_diem with that id." -- packages/server/src/platform/api/factory/index.ts */}
+{/* api-check: code 403 "Action '<action>' not allowed on worker_per_diem" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: '<action>' not permitted on this worker_per_diem" -- packages/server/src/core/model/index.ts */}
+
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| Read per diem rows | `GET /worker-per-diem`, `GET /worker-per-diem/count`, `GET /worker-per-diem/{id}` | `worker_per_diem` read | `403`, naming the missing statement |
-| Save a person's day | `POST /worker-per-diem/save-day` | `timesheets` update, `worker_per_diem` statements for each row | `400 "A per diem row id appears more than once."`; `400 "A per diem row belongs to another day."`; `400 "Per diem code not found."`; `403`, naming the missing statement |
+| Read per diem rows | `GET /worker-per-diem`, `GET /worker-per-diem/count`, `GET /worker-per-diem/{id}` | `worker_per_diem` read | `403 "Access denied to worker_per_diem"`; `404 "No worker_per_diem with that id."` for `GET /worker-per-diem/{id}` |
+| Save a person's day | `POST /worker-per-diem/save-day` | `timesheets` update, `worker_per_diem` statements for each row | `400 "A per diem row id appears more than once."`; `400 "A per diem row belongs to another day."`; `400 "Per diem code not found."`; `403 "Forbidden"`, for a role without `timesheets` update; `403 "Action '<action>' not allowed on worker_per_diem"` and `403 "Access denied: '<action>' not permitted on this worker_per_diem"`, where `<action>` is the `create`, `update` or `delete` a row needs and your role lacks or reaches only for other rows |
 
 ## Related
 

@@ -11,18 +11,18 @@ Base path: `/crew-link` (relative to your instance's `/api/v2`). Every call auth
 
 | API name | Label in the app | What it means |
 | --- | --- | --- |
-| `workerId`, `workerName` | Crew member | The person a login is linked to. `GET /crew-link/me` answers it as `data.value.link`. |
+| `workerId`, `workerName` | Crew member | The person a login is linked to. `GET /crew-link/me` answers it as `value.link`. |
 | `appUserId` | User | The login. It is the `appUserId` on an `organization-member`. |
-| `kind` | None | The outcome of matching a login's name: `match`, `ambiguous`, `taken` or `none`. `GET /crew-link/me` answers it as `data.value.match.kind` when it suggests a person. |
-| `outcome` | None | What happened to one row of a batch: `linked`, `created`, `conflict`, `forbidden` or `failed`. `POST /crew-link/batch` answers it on each row of `data.values`. |
-| `settingEnabled` | Ask users to link themselves to a crew member | The company setting, on for a new company. `GET /crew-link/me` answers it. |
-| `canCreate` | New crew member, linked to you | Whether the login may add itself to People. `GET /crew-link/me` answers it. |
+| `kind` | None | The outcome of matching a login's name: `match`, `ambiguous`, `taken` or `none`. `GET /crew-link/me` answers it as `value.match.kind` when it suggests a person. |
+| `outcome` | None | What happened to one row of a batch: `linked`, `created`, `conflict`, `forbidden` or `failed`. `POST /crew-link/batch` answers it on each row of `values`. |
+| `settingEnabled` | Ask users to link themselves to a crew member | The company setting, on for a new company. `GET /crew-link/me` answers it as `value.settingEnabled`. |
+| `canCreate` | New crew member, linked to you | Whether the login may add itself to People. `GET /crew-link/me` answers it as `value.canCreate`. |
 
 ## Rules
 
 ### A login holds one person and a person is held by one login
 
-A login holds at most one person. A person is held by at most one active login: a login that is an active member of the company. A person linked only to a deactivated login is free to claim. A relink keeps the login's auto-assign setting. API keys and staff with no company membership are never asked and never listed. Every call that links (`PUT /crew-link/me`, `POST /crew-link/me`, `POST /crew-link/batch`) enforces it; `PUT /crew-link/workers/<workerId>/user` moves a login instead and gives no "already linked" refusal.
+A login holds at most one person. A person is held by at most one active login: a login that is an active member of the company. A person linked only to a deactivated login is free to claim. A relink keeps the login's auto-assign setting. API keys and staff with no company membership are never asked and never listed. Every call that links (`PUT /crew-link/me`, `POST /crew-link/me`, `POST /crew-link/batch`) enforces it; `PUT /crew-link/workers/<workerId>/user` moves a login instead and gives no "already linked" refusal. `PATCH /organization-member/<id>` and `PATCH /organization-member/bulk`, with a `workerId`, write the same link.
 
 ```text
 400 "Archived crew members cannot be linked."
@@ -89,25 +89,13 @@ curl "https://api.buildingswell.com/api/v2/crew-link/me" \
 
 ### Link yourself to a person
 
-```bash
-curl -X PUT "https://api.buildingswell.com/api/v2/crew-link/me" \
-  -H "X-API-Key: $BSWL_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{ "workerId": "<workerId>" }'
-```
+`PUT /crew-link/me` with `{ "workerId": "<workerId>" }` links the signed-in member's own login to a person. It answers `200` with `{ "value": { "workerId", "workerName" } }`. It needs no People permission and names no other login.
 
-It answers `200` with `{ "value": { "workerId", "workerName" } }`. It needs no People permission and names no other login.
+These calls act on the caller's own login, so they are for a member signed in to the app. An `X-API-Key` call is no member: it is refused `404 "User is not an active member of this organization."`. An integration links people with `PUT /crew-link/workers/<workerId>/user` or [`POST /crew-link/batch`](#link-or-add-many-logins).
 
 ### Add yourself to People
 
-```bash
-curl -X POST "https://api.buildingswell.com/api/v2/crew-link/me" \
-  -H "X-API-Key: $BSWL_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{ "shopId": "<shopId>" }'
-```
-
-It answers `201` with `{ "value": { "workerId", "workerName" } }`. The new person is named for the login, with an empty `customerIdentifier`, `status` `active` and optional assignment off. They get the department's default shift, else its hours shift, and none if neither exists or it is archived. People's own create rules apply, and the new person shows in their [history](/resources/worker#read-history).
+`POST /crew-link/me` with `{ "shopId": "<shopId>" }` adds the signed-in member to People and links them. It answers `201` with `{ "value": { "workerId", "workerName" } }`. The new person is named for the login, with an empty `customerIdentifier`, `status` `active` and optional assignment off. They get the department's default shift, else its hours shift, and none if neither exists or it is archived. People's own create rules apply, and the new person shows in their [history](/resources/worker#read-history). Like `PUT /crew-link/me`, it is for a signed-in member, not an `X-API-Key` call.
 
 ### Set a person's login
 
@@ -141,17 +129,17 @@ It answers `200` with `{ "values": [ { "appUserId", "outcome", "workerId", "work
 
 ## In the API
 
-`worker` read, create and update are the **People** module's subject `worker`: **People** grants create and update, and **Build**, **Planning**, **Attendance**, **Timesheets** and **Teams** grant read. **Users** read and edit are the `User.Read` and `User.Update` permissions, which admin access also holds.
+`worker` read, create and update are the **People** module's subject `worker`: **People** grants read, create and update, and other modules, among them **Staff Overview**, **Build**, **Planning**, **Attendance**, **Timesheets** and **Teams**, grant read. **Users** read and edit are the `User.Read` and `User.Update` permissions, which admin access also holds.
 
 {/* api-check: code 403 "Access denied: 'update' not permitted on this worker" -- packages/server/src/core/model/index.ts */}
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | Read who you are linked to and whether to ask | `GET /crew-link/me` | Signed in | None |
-| Link yourself to a person | `PUT /crew-link/me` | Signed in | `403 "Linking yourself to a crew member is turned off for this company."`; `404 "User is not an active member of this organization."`; `404 "Crew member not found."`; `409 "<Login> is already linked to <Person>."`; `409 "<Person> is already linked to <Login>."`; `409 "<Person> was just linked to someone else."`; `400 "Archived crew members cannot be linked."`; `400 "Terminated crew members cannot be linked."` |
+| Link yourself to a person | `PUT /crew-link/me` | A signed-in member, not an API key | `403 "Linking yourself to a crew member is turned off for this company."`; `404 "User is not an active member of this organization."`; `404 "Crew member not found."`; `409 "<Login> is already linked to <Person>."`; `409 "<Person> is already linked to <Login>."`; `409 "<Person> was just linked to someone else."`; `400 "Archived crew members cannot be linked."`; `400 "Terminated crew members cannot be linked."` |
 | Add yourself to People and link | `POST /crew-link/me` | `worker` create | `403 "Forbidden"`; `403 "Linking yourself to a crew member is turned off for this company."`; `404 "Department not found."`; `400 "<name> is an email address, not a name, so it can't be added to People."`; `400 "A name is required to create a crew member."`; `409 "Someone named <name> is already in People. Link to them instead."`; `409 "Someone named <name> is already in People, maybe archived."`; `409 "<Login> is already linked to <Person>."` |
 | Set or clear a person's login | `PUT /crew-link/workers/<workerId>/user` | `worker` update | `403 "Forbidden"`; `403 "Access denied: 'update' not permitted on this worker"`; `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them."`; `404 "User is not an active member of this organization."`; `404 "Crew member not found."` (only when `appUserId` is set); `400 "Archived crew members cannot be linked."`; `400 "Terminated crew members cannot be linked."` |
-| Link or add many logins | `POST /crew-link/batch` | **Users** edit, and `worker` create for an item that creates | `400 "A user appears more than once in the batch."`; `403 "Creating crew members needs People create."`; `404 "Shift not found."` |
+| Link or add many logins | `POST /crew-link/batch` | **Users** edit, and `worker` create for an item that creates | `403 "Forbidden"`, for a role without **Users** edit; `400 "A user appears more than once in the batch."`; `403 "Creating crew members needs People create."`; `404 "Shift not found."` |
 
 ## Related
 
