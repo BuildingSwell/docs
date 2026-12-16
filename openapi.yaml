@@ -2032,7 +2032,7 @@ paths:
                 targetIds:
                   type: array
                   minItems: 1
-                  maxItems: 5000
+                  maxItems: 500
                   items:
                     type: string
                     format: uuid
@@ -2093,7 +2093,7 @@ paths:
       - Deliverables
       summary: Apply a route to many nodes
       description: |-
-        Queue a run that applies a route to the picked nodes, order by order, in the background. Send each order's `stateToken` from `POST /deliverable/routes/{routeId}/apply-preview`; an order that changed since its token is recorded as failed. Needs a signed-in person, not an API key, and `deliverable` update on the route.
+        Queue a run that applies a route to the picked nodes, order by order, in the background. Send each order's `stateToken` from `POST /deliverable/routes/{routeId}/apply-preview`; an order that changed since its token is recorded as failed. Needs a signed-in user: an integration (connector) key, or a call with no user, is refused `403 "Applying a route to orders needs a signed-in user."`. An ordinary API key works. Needs `deliverable` update on the route.
       parameters:
       - name: routeId
         in: path
@@ -2116,7 +2116,7 @@ paths:
                 targetIds:
                   type: array
                   minItems: 1
-                  maxItems: 5000
+                  maxItems: 500
                   items:
                     type: string
                     format: uuid
@@ -4439,7 +4439,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/WorkerCreate'
       responses:
-        '200':
+        '201':
           description: The created person. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -11518,7 +11518,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: "A PO is Draft unless `lifecycleStatus` says otherwise. Ordering needs a vendor and a PO number. Sent as a list, all POs are created or none."
+      description: "A PO is Draft unless `lifecycleStatus` says otherwise. Ordering needs a vendor and a PO number. Sent as a list, all POs are created or none. The answer is the stored row without computed fields; read `GET /purchase-order/{id}` for them."
       requestBody:
         required: true
         content:
@@ -11561,6 +11561,7 @@ paths:
       tags:
       - Purchase orders
       summary: Update a purchase order
+      description: The answer is the stored row without computed fields; read `GET /purchase-order/{id}` for them.
       responses:
         '200':
           description: Successful response.
@@ -11630,7 +11631,7 @@ paths:
       tags:
       - Purchase orders
       summary: Archive a purchase order
-      description: "Archives the PO; the row stays. Refused while an open delivery still carries its lines."
+      description: "Archives the PO; the row stays. Needs `purchase_order` update and delete: without update it answers `403 \"Action 'update' not allowed on purchase_order\"`. Refused while an open delivery still carries its lines."
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -16117,7 +16118,7 @@ paths:
       - Departments (shops)
       summary: Add a department
       description: |-
-        Add one department. It comes with a Monday to Friday 09:00 to 17:00 shift named "<department name> Shift", which is both its hours shift (`shiftId`) and its default shift (`defaultShiftId`). A department whose name another department has, archived ones included, is refused with a `409`.
+        Add one department. It comes with a Monday to Friday 09:00 to 17:00 shift named "<department name> Shift", which is both its hours shift (`shiftId`) and its default shift (`defaultShiftId`). A department whose name another active department has is refused with a `409`. An archived department does not clash: archiving suffixes its name.
 
         Needs **Departments** create (`shop`).
       requestBody:
@@ -17323,7 +17324,7 @@ paths:
       tags:
       - BOM lines
       summary: Add lines to a project's estimate
-      description: "Takes 1 to 500 lines in one transaction. Needs BOM line create."
+      description: "Takes 1 to 500 lines in one transaction. Always needs BOM line create. It also needs BOM line update when the project already has an estimate line for the item (the quantity is added to it), and Item create when a line sends `newItem`."
       responses:
         '200':
           description: Successful response.
@@ -19809,7 +19810,7 @@ paths:
       - People (Workers)
       summary: Read a person's history
       description: |-
-        Who changed the person, their skills or their shifts, newest first, one entry per request. Needs `worker` read; a person the caller can't read answers `404`. An archived person's history reads too. Fields the caller's property rules hide on the person are left out.
+        Who changed the person, their skills or their shifts, newest first, one entry per request. Needs `worker` read, or it answers `403 "Action 'read' not allowed on worker"`; a person the caller can't read answers `404`. An archived person's history reads too. Fields the caller's property rules hide on the person are left out.
       parameters:
       - $ref: '#/components/parameters/id'
       - name: page
@@ -19847,7 +19848,7 @@ paths:
       - People (Workers)
       summary: Read presence
       description: |-
-        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide."`. A body with any other key is refused with `400`.
+        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read; without it the call answers `403 "Action 'read' not allowed on worker"` (`worker_relations` when a relation is the one missing). Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide."`. A body with any other key is refused with `400`.
       requestBody:
         required: true
         content:
@@ -20215,7 +20216,7 @@ paths:
       - Crew link
       summary: Set a person's login
       description: |-
-        Links the login `appUserId` to the person, moving the login off any person it held and taking the person from any login that held them, with no "already linked" refusal. `null` unlinks every login holding the person and answers `200` with `value: null`. Needs `worker` update. Refused with `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them."`, `404 "User is not an active member of this organization."`, and the archived, terminated and unknown-person refusals of `PUT /crew-link/me`.
+        Links the login `appUserId` to the person, moving the login off any person it held and taking the person from any login that held them, with no "already linked" refusal. `null` unlinks every login holding the person and answers `200` with `value: null`. Needs `worker` update, as `PATCH /worker/{id}` does: the worker update row filters apply. Refused with `403 "Forbidden"` without that permission, `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them."`, `404 "User is not an active member of this organization."`, and the archived, terminated and unknown-person refusals of `PUT /crew-link/me`.
       parameters:
       - name: workerId
         in: path
@@ -20246,7 +20247,7 @@ paths:
                 properties:
                   value:
                     nullable: true
-                    $ref: '#/components/schemas/CrewLink'
+                    $ref: '#/components/schemas/CrewLinkWorkerUser'
                 required:
                 - value
         '400':
@@ -20351,6 +20352,31 @@ components:
       schema:
         type: string
   schemas:
+    CrewLinkWorkerUser:
+      type: object
+      description: The login now linked to the person.
+      required:
+      - appUserId
+      - name
+      - workerId
+      - workerName
+      properties:
+        appUserId:
+          type: string
+          format: uuid
+          description: The login that was linked.
+        name:
+          type: string
+          description: The login's name.
+        workerId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The person the login now holds.
+        workerName:
+          type: string
+          nullable: true
+          description: The person's name.
     CatalogEntry:
       type: object
       properties:
@@ -24358,46 +24384,6 @@ components:
           type: string
           format: date-time
           description: When the record last changed.
-    OrganizationMemberCreate:
-      type: object
-      required:
-      - appUserId
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: Unique id of the membership.
-        appUserId:
-          type: string
-          format: uuid
-          description: The user account behind this membership.
-        roleId:
-          type: string
-          format: uuid
-          description: Role the user carries.
-          nullable: true
-        roleType:
-          type: string
-          enum:
-          - admin
-          - custom
-          description: '`admin` grants everything. `custom` follows `roleId`.'
-          default: custom
-        status:
-          type: string
-          enum:
-          - active
-          - deactivated
-          description: Whether the user can sign in.
-          default: active
-        createdAt:
-          type: string
-          format: date-time
-          description: When the record was created.
-        updatedAt:
-          type: string
-          format: date-time
-          description: When the record last changed.
     OrganizationMemberUpdate:
       type: object
       description: |-
@@ -24791,258 +24777,6 @@ components:
                 format: uuid
                 description: The Stage Master the stage links.
                 nullable: true
-    DeliverableComputed:
-      description: 'Values BuildingSwell derives from the tree on every read. All read-only: anything you send
-        here is ignored.'
-      type: object
-      properties:
-        rootType:
-          type: string
-          enum:
-          - order
-          - field_request
-          - estimate
-          - route
-          - overhead
-          - template-phase
-          - phase
-          - component
-          - stage
-          - step
-          - qcstep
-          - group
-          description: '`type` of the root node of this tree.'
-          nullable: true
-        fullName:
-          type: array
-          description: Name breadcrumb from the root down to this node.
-          items:
-            type: string
-            description: Node name.
-        fullPath:
-          type: array
-          description: Id breadcrumb from the root down to this node.
-          items:
-            type: string
-            format: uuid
-            description: Node id.
-        shopId:
-          type: string
-          format: uuid
-          description: Department that applies to this node, inherited from the nearest ancestor when the node
-            does not set one. `null` means cross-department.
-          nullable: true
-        phasesPath:
-          type: array
-          description: Phase names in this node's ancestry.
-          items:
-            type: string
-            description: Phase name.
-        phase:
-          type: string
-          description: Nearest phase name above this node.
-          nullable: true
-        currentChildren:
-          type: array
-          description: Summary of the node's direct children.
-          items:
-            type: object
-            description: One direct child.
-            properties:
-              id:
-                type: string
-                format: uuid
-                description: Child id.
-              name:
-                type: string
-                description: Child name.
-              stageId:
-                type: string
-                format: uuid
-                description: Station the child links to, when it is a stage node.
-                nullable: true
-              type:
-                type: string
-                enum:
-                - order
-                - field_request
-                - estimate
-                - route
-                - overhead
-                - template-phase
-                - phase
-                - component
-                - stage
-                - step
-                - qcstep
-                description: Child type.
-        containedStageIds:
-          type: array
-          description: Every station anywhere beneath this node.
-          items:
-            type: string
-            format: uuid
-            description: Station id.
-            nullable: true
-        containedPhaseNames:
-          type: array
-          description: Every phase name anywhere beneath this node.
-          items:
-            type: string
-            description: Phase name.
-        containedCurrentStageIds:
-          type: array
-          description: Stations beneath this node that sit on the active work frontier.
-          items:
-            type: string
-            format: uuid
-            description: Station id.
-            nullable: true
-        containedCurrentPhaseNames:
-          type: array
-          description: Phase names beneath this node that sit on the active work frontier.
-          items:
-            type: string
-            description: Phase name.
-        currentStageIds:
-          type: array
-          description: Stations on this node's own active work frontier. Filter it with the `jinco` operator.
-          items:
-            type: string
-            format: uuid
-            description: Station id.
-        currentPhaseNames:
-          type: array
-          description: Phase names on this node's own active work frontier.
-          items:
-            type: string
-            description: Phase name.
-        combinedWorkerIds:
-          type: array
-          description: Everyone assigned anywhere beneath this node.
-          items:
-            type: string
-            format: uuid
-            description: Person id.
-        combinedTagIds:
-          type: array
-          description: Every tag anywhere beneath this node.
-          items:
-            type: string
-            description: Tag id.
-        workerIds:
-          type: array
-          description: People assigned directly to this node.
-          items:
-            type: string
-            format: uuid
-            description: Person id.
-        tags:
-          type: array
-          description: Tags on this node itself.
-          items:
-            type: string
-            description: Tag id.
-        isLeaf:
-          type: boolean
-          description: '`true` when the node has no children.'
-          default: true
-        projectId:
-          type: string
-          format: uuid
-          description: Project this tree belongs to.
-          nullable: true
-        date:
-          type: string
-          description: Effective date for the node.
-          nullable: true
-        isAtRisk:
-          type: boolean
-          description: '`true` when the node is trending late.'
-          default: false
-        isLate:
-          type: boolean
-          description: '`true` when the node has missed its date.'
-          default: false
-        effectiveDueDate:
-          type: string
-          description: Due date that applies, whether set here or inherited.
-          nullable: true
-        effectiveDueDateIsInherited:
-          type: boolean
-          description: '`true` when the due date comes from an ancestor.'
-          default: false
-        effectiveDueDateIsLate:
-          type: boolean
-          description: '`true` when the effective due date has passed.'
-          default: false
-        hasReworkedStages:
-          type: boolean
-          description: '`true` when any stage beneath this node has been reworked.'
-          default: false
-        intakeOrigin:
-          type: string
-          enum:
-          - field_request
-          - estimate
-          nullable: true
-          description: Which intake record the tree came from, kept after release. `null` or missing for work that never came from a request or an estimate.
-        fullIdentifier:
-          type: array
-          items:
-            type: string
-          description: Identifier breadcrumb from the root down to this node.
-        fullType:
-          type: array
-          items:
-            type: string
-            enum:
-            - order
-            - field_request
-            - estimate
-            - route
-            - overhead
-            - template-phase
-            - phase
-            - component
-            - stage
-            - step
-            - qcstep
-            - group
-          description: '`type` breadcrumb from the root down to this node, the same rows as `fullPath`.'
-        routeIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-          description: Routes, and template phases a phase was built from, on this node's lineage or beneath it.
-        containedPhaseAndComponentLabels:
-          type: array
-          items:
-            type: string
-          description: Roots only. Names and identifiers of every phase and component in the tree.
-        inheritedWorkerIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-          description: People assigned on an ancestor.
-          default: []
-        hasBrokenLink:
-          type: boolean
-          description: '`true` when a broken dependency link leads to this node.'
-          default: false
-        containsBrokenLink:
-          type: boolean
-          description: '`true` when a broken dependency link leads to this node or a node beneath it.'
-          default: false
-        groupIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-          readOnly: true
-          description: IDs of group deliverables containing this node. Maintained from group.data.itemIds.
     IdBatch:
       type: object
       required:
