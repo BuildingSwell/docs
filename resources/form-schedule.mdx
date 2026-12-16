@@ -221,9 +221,12 @@ Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is 
 | Replace a schedule | `PUT /form-schedules/<id>` | **Form Schedules** (`form_schedule` update) | `404 "Schedule not found."`, `400 "That template has no live version yet. Publish it first."`, and the refusals of the save |
 | Pause a schedule | `POST /form-schedules/<id>/pause` | **Form Schedules** (`form_schedule` update) | `404 "Schedule not found."`, `409 "That schedule is already paused."` |
 | Resume a schedule | `POST /form-schedules/<id>/resume` | **Form Schedules** (`form_schedule` update) | `404 "Schedule not found."`, `409 "That schedule is not paused."`, `409 "That template is archived. Restore it before resuming the schedule."`, `409 "That schedule starts when its template goes live. Publish the template to start it."` |
-| Delete a schedule | `DELETE /form-schedules/<id>` | **Form Schedules** (`form_schedule` delete) | `403 "Scheduled forms is not enabled for this organization."` |
+| Delete a schedule | `DELETE /form-schedules/<id>` | **Form Schedules** (`form_schedule` delete) | `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'delete' not allowed on form_schedule"` with no delete, `403 "Access denied: 'delete' not permitted on this form_schedule"` for a schedule your role's row filters don't reach, `404 "Resource not found."` for an id that doesn't exist |
 
 {/* api-check: code 404 "No form_schedule with that id." -- packages/server/src/platform/api/factory/index.ts */}
+
+{/* api-check: code 403 "Action 'delete' not allowed on form_schedule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this form_schedule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
 
 ## Related
 

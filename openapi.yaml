@@ -1557,6 +1557,12 @@ paths:
         Return the whole tree the node belongs to, flattened into one list: the root and every node beneath it, whichever node's `id` you pass. Archived nodes are left out unless you send `includeArchived=true`.
       parameters:
       - $ref: '#/components/parameters/id'
+      - name: includeArchived
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Send `true` to keep archived nodes in the tree.
       responses:
         '200':
           description: The subtree.

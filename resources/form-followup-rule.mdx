@@ -159,9 +159,12 @@ Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is 
 | List, read, count, query or group rules | `GET /form-followup-rules`, `GET /form-followup-rules/<id>`, `GET /form-followup-rules/count`, `POST /form-followup-rules/count`, `POST /form-followup-rules/query`, `POST /form-followup-rules/group-and-count` | **Form Follow-ups** (`form_followup_rule` read) | `403 "Scheduled forms is not enabled for this organization."`; `404 "No form_followup_rule with that id."` for an id that doesn't exist or the caller can't read |
 | Save a rule | `POST /form-followup-rules` | **Form Follow-ups** (`form_followup_rule` create) | `400 "A form can't be its own follow-up."`, `409 "This template already has a follow-up rule for that target."`, `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "Selected QC template must have a live version."`, `403 "Scheduled forms is not enabled for this organization."` |
 | Replace a rule | `PUT /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` update) | `404 "Follow-up rule not found."`, and the refusals of the save |
-| Delete a rule | `DELETE /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` delete) | `403 "Scheduled forms is not enabled for this organization."` |
+| Delete a rule | `DELETE /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` delete) | `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'delete' not allowed on form_followup_rule"` with no delete, `403 "Access denied: 'delete' not permitted on this form_followup_rule"` for a rule your role's row filters don't reach, `404 "Resource not found."` for an id that doesn't exist |
 
 {/* api-check: code 404 "No form_followup_rule with that id." -- packages/server/src/platform/api/factory/index.ts */}
+
+{/* api-check: code 403 "Action 'delete' not allowed on form_followup_rule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this form_followup_rule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
 
 ## Related
 
