@@ -139,7 +139,12 @@
               "concepts/overview",
               "concepts/order",
               "concepts/request",
-              "concepts/estimate"
+              "concepts/estimate",
+              "concepts/route",
+              "concepts/phase-template",
+              "concepts/phase",
+              "concepts/component",
+              "guides/start-an-order-from-a-route"
             ]
           },
           {

@@ -1,0 +1,264 @@
+---
+title: "Component"
+description: "What a component is, where it nests, how its quantity and name behave, and the calls that write, move and extract it."
+---
+
+A component is a physical, quantity-bearing sub-assembly of an order. In the API it
+is a `deliverable` record with `type` `component`, shown as **Component** with an
+identifier like `SUB-00012`. It sits under an order, a route, a phase or a
+component, and holds phases, components and stages.
+
+A component on a route is copied onto an order when the route is applied. You can
+also extract a component into an order of its own. See
+[how work is modeled](/concepts/overview) for the full nesting of every type.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` `component` | **Component**, `SUB-00012` | A physical, quantity-bearing sub-assembly. |
+| `quantity` | **Quantity** | A whole number, at least 1. A multiple of the parent's. |
+| `name` | **Name** | On a route component, changed only with **Rename**. |
+| `originTemplateId` | the component's route | The route a component was copied from, or the source of a duplicate. |
+| `data.originNodeId` | not shown | The route node an order's component was copied from, when it was copied. |
+| `computed.routeIds` | not shown | The routes on the component's lineage or anywhere below it. |
+| `alertType`, on the `deliverable` reads | **Risk** | Read only. `GET /deliverable` and `GET /deliverable/{id}` answer it at the top level of each record. |
+
+## How it fits
+
+```text
+order
+  component
+    component
+    phase
+    stage
+      step
+```
+
+A component holds phases, components and stages, to any depth and in either
+direction: a phase in a component, a component in a phase. A component with no
+components under it can ship as cargo on a delivery where components are allowed.
+
+## Rules
+
+### A component's quantity is a whole multiple of its parent's
+
+`quantity` is a whole number, at least 1. A component's is a whole multiple of its
+parent's: under an order of 5, a component reads 5, 10 or 15, never 7. A component
+created without a quantity takes its parent's.
+
+- `POST /deliverable` and `POST /concepts/deliverables` refuse a quantity that breaks the multiple with `400 "Quantity must be a multiple of the parent's quantity"`.
+- `PATCH /deliverable/{id}` refuses it with `400 "New quantity must be a multiple of the parent's quantity"`. `PATCH /concepts/deliverables/{id}` takes no quantity.
+- A move refuses a destination whose quantity the component's isn't a multiple of.
+- A route apply and a duplicate work their quantities out themselves.
+
+### Changing a component's quantity scales everything under it
+
+Changing a node's quantity multiplies every descendant's by the new quantity divided
+by the old one, level by level, rounded and never below 1. A component going from 1
+to 5 takes its stages from 2 to 10.
+
+- Completed counts don't move. A done 1/1 stage set to 10 reads 1/10 and is open again, and its parents follow.
+- Statuses only an action sets (started, rework, on hold, closed) stay.
+- A route's components scale the same way, with no progress to keep.
+- An order's planned material scales with it.
+
+### A route component is renamed with Rename
+
+A route component is renamed with `POST /deliverable/routes/{routeId}/nodes/{nodeId}/rename`.
+It renames the component's copies on every order still carrying the old name,
+archived ones included, and leaves copies renamed on their own order alone. A copy
+on an order the caller can't edit keeps its name.
+
+A plain edit of a route component's name is refused while any order uses it:
+`400 "Rename this component with Rename, so the orders using the route follow."`.
+`PATCH /deliverable/{id}` enforces it. Rename is the only thing that changes a
+route's component on orders without an apply, besides documents the route shares by
+reference.
+
+### A component may carry its own route
+
+A route applies to an order, a phase or a component. Applying a route to a
+component that already has a route runs in one mode: `replace`, `append` or `merge`.
+See [Route](/concepts/route#applying-a-route-again-runs-in-a-mode) for what each
+mode does.
+
+- In Merge, a started component is kept whole, with nothing added inside it.
+- A component that has its own route on the order is kept as it is when a route is applied to the order again, and an apply adds no documents or locations below it.
+- A route's component may link another route (`linkedRouteId`). Applying the outer route applies the linked one under that component, and the linked route's own links in turn.
+- Archiving a component gives back the materials its route added.
+
+### A component moves with its subtree and keeps its identity
+
+A component can move under another parent, in its order or in another one. The
+destination must accept the type, have a quantity the component's is a multiple of,
+be live, and not be the component itself or inside it.
+
+- The component keeps its `id` and `identifier`, so progress, logged time, documents and QC history go with it.
+- The branch's path, inherited department, project and phase follow its new place, archived nodes under it included.
+- Links inside the moved branch go with it. On a move to another order, links between the branch and the rest of its old order are removed once you confirm: send `confirmDependencyRemoval: true`. Within one order they stay.
+- Work never crosses between an order and an unreleased request or estimate.
+- A move is previewed first, and one whose orders changed since the preview is refused with `409 "The hierarchy changed since this move was previewed. Refresh and try again."`.
+
+### A component can be extracted into an order of its own
+
+Extracting a component makes it an `order`. It keeps its id, identifier, progress,
+logged time and documents, and takes its old order's project. Its identifier keeps
+the `SUB-` prefix, so an order that reads `SUB-00045` was extracted from a
+component.
+
+<Note>
+  The record's `type` changes from `component` to `order`, so a list with
+  `type=component` no longer returns it. Find it by `identifier`, which keeps
+  `SUB-`, or by the id it kept.
+</Note>
+
+- Filing an order under a parent is the inverse: the order becomes a `component` and keeps its identifier.
+
+## Common tasks
+
+Every example uses `app.buildingswell.com` and an API key in `X-API-Key`. Responses
+are shortened to the fields that matter.
+
+### Find components
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable?type=component&pageSize=1" \
+  -H "X-API-Key: <key>"
+```
+
+It answers `200` with `values` and `hasMore`, each record shaped as in
+[Phase](/concepts/phase#find-phases) with `type` `component`. Main's test
+environment has no components, so this page shows no response of its own.
+
+### Create a component under an order
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "type": "component", "name": "Rack frame", "parentId": "<orderId>", "quantity": 10 }'
+```
+
+It answers `201` with `id`, `type`, `name`, `risk`
+and, when set, `identifier`, `quantity`, `parentId` and `rootParentId`. Read the
+rest with `GET /deliverable/{id}`. Under an order of 5, the quantity must be 5, 10,
+15 and so on.
+
+### Change a component's quantity
+
+```bash
+curl -X PATCH "https://app.buildingswell.com/api/v2/deliverable/<componentId>" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "quantity": 5 }'
+```
+
+It answers `200` with `{ "value": ... }`, the component in the shape of
+[Find phases](/concepts/phase#find-phases). Every phase, component and stage under
+it is scaled.
+
+### Rename a route component
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/nodes/<componentId>/rename" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "name": "Rack frame" }'
+```
+
+It answers `200` with `renamedOrderNodes` and `skippedOrders`. Copies on orders the
+caller can't edit keep their name and count as skipped.
+
+### Move a component
+
+Preview first. The preview writes nothing:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "id": "<componentId>", "newParentId": "<newParentId>", "dryRun": true }'
+```
+
+It answers `200` with the plan: what moves, which links it removes, whether it is
+valid, and a `stateToken`. Then send the same call with `dryRun` set to `false`,
+the token, and `confirmDependencyRemoval: true` when the plan removes links:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "id": "<componentId>", "newParentId": "<newParentId>", "dryRun": false,
+        "stateToken": "<stateToken>" }'
+```
+
+It answers `200` with the result of the move.
+
+### Extract a component into its own order
+
+Send `extractToRootOrder: true` in place of `newParentId`, first with `dryRun` `true`
+for the plan and then with `dryRun` `false` and its `stateToken`:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "id": "<componentId>", "extractToRootOrder": true, "dryRun": false,
+        "stateToken": "<stateToken>" }'
+```
+
+It answers `200` with the result of the move. The component is now an `order`.
+
+### Apply a route to a component
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables/<componentId>/apply-route" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "routeId": "<routeId>" }'
+```
+
+It answers `200` with the component's compact record: among them `id`, `type`,
+`name`, `identifier`, `quantity` and `risk`. Without a `mode` the company default
+runs and asks nothing. To preview and choose a mode, use the calls in
+[Route](/concepts/route#apply-a-route-again-in-a-mode).
+
+## In the API
+
+Branch on `error.code`, not on the message. See
+[response format](/guides/response-format). Besides the refusals in its row, every
+call answers `403` with `missingPermissions` when the caller lacks the permission,
+`404` for an id that is missing or outside the caller's scope, and `400` with
+`details` for a body or query of the wrong shape.
+
+`deliverable` permissions on a component come from the module of its tree:
+**Orders** on an order's tree, **Routes** on a route's tree (which also needs read
+on **Stages** and **Departments**). The calls are mounted with a signed-in person or
+an API key.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| Find components | `GET /deliverable` with `type` `component` | `deliverable` read (**Orders** or **Routes** read) | none of its own |
+| Create a component with the placement checked | `POST /concepts/deliverables` with `type` `component` | `deliverable` create (**Orders** create, or **Routes** create on a route) | `400 "Parent deliverable \"<id>\" not found."`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `400 "This request was canceled and can't be changed."`; `400 "This request was declined and can't be changed."`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "This route link would create a circular dependency"` |
+| Create a component without the checks | `POST /deliverable` with `type` `component` | `deliverable` create (**Orders** create, or **Routes** create on a route) | `404 "Parent deliverable not found"`; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `400 "This request was canceled and can't be changed."`; `400 "This request was declined and can't be changed."`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "This route link would create a circular dependency"`; `409 "A resource with these values already exists."` for a taken `identifier` |
+| Change a component's name or `data` with the grammar checked | `PATCH /concepts/deliverables/{id}` | `deliverable` update (**Orders** update, or **Routes** update on a route) | `400 "Deliverable \"<id>\" not found."`; `400 "<field>: <reason>"` for each `data` key that fails; `400 "Rename this component with Rename, so the orders using the route follow."` for a plain rename of a route component; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "This route link would create a circular dependency"` |
+| Change a component's fields, `data`, quantity or route, or archive it | `PATCH /deliverable/{id}` | `deliverable` update (**Orders** update, or **Routes** update on a route) | `400 "Cannot change the type of a deliverable"`; `400 "New quantity must be a multiple of the parent's quantity"`; `400 "Rename this component with Rename, so the orders using the route follow."` for a plain rename of a route component; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "This route link would create a circular dependency"`; `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` when `routeId` is set or `reapplyRoute` is true on a component that has a route and no `routeApplyMode` is sent |
+| Rename a route component and its copies | `POST /deliverable/routes/{routeId}/nodes/{nodeId}/rename` | `deliverable` update on the route (**Routes** update) | `404 "Route not found"`; `404 "Component not found on this route"`; `400 "Only a component can be renamed this way."`; `400 "A component needs a name."` |
+| Preview or make a move or an extract | `POST /deliverable/move`; `dryRun` `true` previews it and `dryRun` `false` makes it | `deliverable` update on the component and on the new parent; an extract needs `deliverable` create (**Orders** create) | `400 "Provide either newParentId or extractToRootOrder, not both"`; `404 "Deliverable to move not found"`; `404 "Destination parent not found"`; `400 "Only order can be filed under a parent as a component; this is a <type>."` when `demoteToComponent` is sent on a component; `400 "stateToken is required when dryRun is false"`; `400` with the preview's `errors` messages joined; `409 "The hierarchy changed since this move was previewed. Refresh and try again."`; `400 "This move removes <n> dependencies. Confirm removal to proceed."` |
+| Apply a route to a component | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the component; `deliverable` read on the component and on the route (**Routes** read) | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."` |
+
+{/* api-check: skip 400 "An order cannot be reparented as-is. Pass demoteToComponent to file it under a parent as a component." -- only an order is refused this way; this call moves a component */}
+
+## Related
+
+- [How work is modeled](/concepts/overview): where components sit among the other types.
+- [Phase](/concepts/phase): the other container a component can hold or sit in.
+- [Route](/concepts/route): how a route's components are applied to an order, and the modes.
+- [Order](/concepts/order): the root a component sits under, and what an extracted component becomes.
+- [Deliverable](/resources/deliverable): every field on a component.
+- [Querying](/guides/querying): the filter syntax for `GET /deliverable`.
+- [Start an order from a route](/guides/start-an-order-from-a-route): make an order from a route with one call.
+
+{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record." -- a component edit sends no request or estimate block */}
+{/* api-check: skip 400 "Changing stageId on deliverable update is not supported" -- only a stage has a stageId */}
+{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- only a stage links a Stage Master */}
+{/* api-check: skip 400 "Unknown concept type \"<type>\"." -- this call sends `type` `component`, which is always known */}
+{/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- the body of PATCH /concepts/deliverables/{id} takes no quantity */}
+{/* api-check: skip 400 "Stage Master \"<id>\" not found." -- only a stage links a Stage Master */}
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)." -- only a stage links a Stage Master */}
+{/* api-check: skip 400 "A stage must link a Stage Master. Provide data.stageId, or set a department (data.shopId here or on an ancestor) so a Stage Master can be resolved/created." -- only a stage links a Stage Master */}
+{/* api-check: skip permission `stage` create -- only a stage creates a Stage Master, and these calls create a component */}

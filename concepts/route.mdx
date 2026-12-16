@@ -1,0 +1,422 @@
+---
+title: "Route"
+description: "What a route is, how applying it copies work onto an order, and the Replace, Append and Merge modes for applying it again."
+---
+
+A route is a reusable blueprint of phases, components, stages and steps. You apply
+it to an order, a phase or a component to copy that work onto it. In the API a route
+is a `deliverable` record with `type` `route`, and the work it makes is more
+`deliverable` records. See [how work is modeled](/concepts/overview) for the full
+nesting.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` `route` | **Route**, **Department Routes**, **Process Routes** | A reusable blueprint of phases, components, stages and steps. It has no schedule and no progress, and it belongs to no project. |
+| `data.shopId`; every node reads it as `computed.shopId` | **Department** | The route's department. A route with one is a department route. |
+| a `route` with no `data.shopId` | **Process Routes** | A process route: a route with no department, which crosses departments through linked routes. |
+| `data.linkedRouteId`, on a route's phase or component | linked route | A route that a route's phase or component applies under itself. |
+| `originTemplateId` | the node's **Route** | On an order, a phase or a component: the route it was made from. Every other node of a route's copy names the route node it was copied from in `originNodeId`. |
+| `computed.routeIds`, on the `deliverable` reads | not shown | The routes on a node's lineage or anywhere below it, plus any phase template a phase was built from. Absent or empty when there are none. |
+| `mode`, `routeApplyMode` | **Replace**, **Append**, **Merge** | How an apply runs when the node already has a route. The values are `replace`, `append` and `merge`. |
+| route apply | **Re-apply route**, **Apply route again**, **Apply to orders** | Putting a route onto a node, the first time or again. |
+
+## How it fits
+
+```text
+route
+  phase
+    component
+      stage
+        step
+```
+
+A route holds phases, components and stages to any depth. An order, a phase or a
+component takes a route; a step, stage, QC step or overhead never does. The
+[how work is modeled](/concepts/overview) page has the full table of what each
+type can hold.
+
+## Rules
+
+### A route belongs to a department or is a process route
+
+A route with a department (`data.shopId`) is a department route. A route with none
+is a process route: it crosses departments by linking department routes under its
+phases and components.
+
+Applying a route gives the target the route's department, replacing its own. A
+department route sets it, a process route clears it, and the nodes under it read
+their departments from their own linked routes.
+
+### A route is copied, never referenced
+
+Applying a route copies its structure onto the target. An edit to the route reaches
+no order built from it until someone applies the route again. The target remembers
+which route it came from as `originTemplateId`, and each copied node remembers the
+route node it came from, so the next apply can pair them.
+
+Two things reach orders without an apply: a route component's Rename, and documents
+a route shares by reference.
+
+<Note>
+  Most ERP systems also copy a routing onto a job, but a routing change reaches an
+  existing job only by reading the whole routing again. BuildingSwell applies the
+  route again in a mode that keeps started work.
+</Note>
+
+### What a route apply writes
+
+A route applies to an order, a phase or a component, and a request or estimate can
+carry one. A step, stage, QC step or overhead never takes a route: on those,
+`originTemplateId` names a node of the same type, which marks a duplicate.
+
+- The target takes the route root's `data`, the route's values winning, except `tags` and `workerIds`, which join. So the target takes the route's department.
+- Each node the route adds takes the route node's name, type, cycle time, duration, crew, cost code and `data`, with a new identifier and no progress.
+- An added node's quantity is its parent's quantity times the route's ratio between the two: the route child's quantity divided by the route parent's, rounded, at least 1.
+- Links between nodes that share a parent are copied with their type and lag.
+- Material lines are copied when an order is created from a route and when a node takes its first route. Documents are added as each document's sharing mode says: a copy of the file, or a link to the route's own document. A stage's location options become the order stage's location plan.
+
+`POST /deliverable/{id}/route-apply` refuses a node that can't take a route with
+`400 "A route can only be applied to an order, phase, or component."`. The plain
+create refuses it with `400 "Cannot apply a Route to a deliverable of type \"<type>\""`.
+
+### Applying a route again runs in a mode
+
+Applying a route to an order, or to a phase or component in an order, that already
+has one (the same route again, or a different one) runs in one mode: `replace`,
+`append` or `merge`.
+
+| On the order | Replace | Append | Merge |
+| ------------ | ------- | ------ | ----- |
+| In the route, missing on the order | added | added | added, unless under started work |
+| Matched, a route field differs | updated | kept | updated, unless started or under it |
+| Matched, already the same | kept | kept | kept |
+| Matched, archived on the order | restored with its progress | restored | restored, unless under started work |
+| Made by the route, gone from it | archived | kept | archived, unless started |
+| Added on the order by hand | kept | kept | kept |
+
+- Nothing is deleted. Removed work is archived and can be restored.
+- One decision covers a whole branch: a removed node's subtree goes with it, work added by hand inside it included.
+- In Merge a started phase or component is kept whole, with nothing added inside it. The order itself is never held back.
+- A phase or component that has its own route on the order is kept as it is.
+- What updates: names of stages and of phases made from a phase template, cycle time, duration and crew on nodes with no children, `data` keys, location options and links. `tags` and `workerIds` only grow.
+- Replace takes the route's cost code. Append and Merge keep one set by hand and take the route's where the node had none or had the route's.
+
+<Note>
+  Most ERP systems replace a job's operations whole when a routing is read again,
+  and usually only before work starts. BuildingSwell patches an order in progress
+  and leaves started work alone in Merge.
+</Note>
+
+### What counts as started
+
+A node is started when its status is past **To Do** and **Waiting**, it has a start
+time, a completed count or a percentage, crew time or a QC inspection is logged on
+it, or material was consumed on it.
+
+- Reserving material doesn't count.
+- A delivery that started doesn't make its phases started: a phase goes by its own work.
+- Started rolls up: a node with started work anywhere under it is started.
+- An archived node's own progress doesn't count.
+
+### Merge is the default mode
+
+The company setting **Default route apply mode** is the mode a person is offered
+first and the one used when nobody can be asked. It is `merge` unless a company
+changes it.
+
+- `PATCH /deliverable/{id}` answers a re-apply sent without a mode with the counts each mode would give (added, updated, archived, kept) and a token, as `409 ROUTE_APPLY_MODE_PROMPT`. You send the mode with that token. An order that changed since the counts were given is asked again.
+- `POST /deliverable/{id}/route-apply` with `dryRun` answers `200` with the same counts by mode and a token, and without `dryRun` or a `mode` it refuses with `400 "Choose a mode to apply the route."`.
+- An integration key, and `POST /concepts/deliverables/{id}/apply-route` without a `mode`, use the default without asking.
+- A first apply has no mode.
+
+### Route nodes match the order's in a fixed order
+
+An apply pairs nodes level by level, only under parents that already paired. On a
+re-apply in a mode, an order node pairs with the first route node that:
+
+1. it was copied from;
+2. was made from the same phase template and has the same name;
+3. was made from the same phase template;
+4. has the same Stage Master (stages), the same QC form (QC steps), or the same type and exactly the same name (everything else).
+
+A stage with no Stage Master, or a QC step with no QC form, pairs only with the node
+it was copied from (rule 1), never with another node that also has none, except on an order built before
+provenance (no node names the route node it was copied from): there a re-apply also
+pairs such a stage or QC step with a route node of the same type and exactly the
+same name that has no master either. A first
+apply uses rule 4 only. Among equal candidates the earlier route position wins, then
+the older node, and archived order nodes come last.
+
+A route component is renamed with Rename (`POST /deliverable/routes/{routeId}/nodes/{nodeId}/rename`).
+It renames the component's copies on every order still carrying the old name,
+archived ones included, and leaves copies renamed on their own order alone. A plain
+edit of its name is refused while any order uses it:
+`400 "Rename this component with Rename, so the orders using the route follow."`.
+
+### An apply keeps progress and the order's quantities
+
+No apply writes progress. A matched node keeps its quantity, scaled with its
+parent's change, so an order's quantities hold in every mode. When the kept number
+is no longer a multiple of its parent's, the node takes the quantity the route's
+ratio gives. A node an apply brings back from the archive keeps the progress it had.
+Work added under a finished parent opens it again.
+
+### A stage's locations follow its mode, and a person's pick stays
+
+An apply writes each route stage's location options onto the order stage it adds or
+pairs, as that stage's location plan. It doesn't in Merge on a stage that is started
+or under started work, in Append on every stage it pairs, or below a phase or
+component that has its own route on the order. Replace writes every paired stage.
+
+- The route stage's default option becomes the order stage's current location; with no default, its only option does. A stage with several options and no default gets them all as candidates, and its current location is left for someone to pick.
+- On a stage the route gives locations to, a location an earlier apply put there that this route doesn't carry is withdrawn. A person's choice stays: a location added by hand, or one picked as the stage's location among the route's. A stage where work was already recorded at a location keeps every location it has, and a stage the route gives no locations keeps its plan.
+- A stage that keeps a current location keeps it as current, and the route's default joins as a candidate. A location is on a stage once.
+- Applying the same route again adds nothing the stage already has from it. Going back to an earlier route brings its locations back.
+
+### No apply removes documents
+
+No mode removes a document from an order. An apply adds the route's documents that
+an order node lacks, in every mode and on started work too.
+
+- A copy whose file the node already holds, or a link the node already has, isn't added again.
+- A document taken off the route stays on the orders that have it, and a node the apply archives keeps its documents.
+- An apply adds nothing below a phase or component that has its own route on the order.
+- No mode has a documents option.
+
+### An apply lands whole or not at all
+
+An apply to an order, or to a phase or component in it, runs in one transaction with
+the write that asked for it, so the order takes all of it or none of it.
+
+- `POST /deliverable/routes/{routeId}/apply` goes order by order: each order, with every item picked in it, in its own transaction. An order that fails rolls back whole and is recorded as failed with its reason, and the other orders still apply. A run that stops partway keeps the orders it finished. An order that changed since its counts were given is recorded as failed and left as it was.
+- A bulk edit's route change applies row by row, and a row that fails rolls back alone.
+
+### A linked route applies under its node, at any depth
+
+A route's phase or component may link another route (`data.linkedRouteId`).
+Applying the outer route applies the linked one under that node, and the linked
+route's own links in turn.
+
+- The node records the linked route as its route (`originTemplateId`), so it shows among that route's usages.
+- A link that would close a loop is refused with `400 "This route link would create a circular dependency"`.
+- Editing the linked route reaches no order until a route is applied again.
+
+## Common tasks
+
+Every example uses `app.buildingswell.com` and an API key in `X-API-Key`. Responses
+are shortened to the fields that matter.
+
+### Find a route
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable/routes/catalog" \
+  -H "X-API-Key: <key>"
+```
+
+```json
+{
+  "values": [
+    { "id": "<routeId>", "name": "Cable tray module", "shopId": "<departmentId>" },
+    { "id": "<routeId>", "name": "Design to installation", "shopId": null }
+  ],
+  "hasMore": false
+}
+```
+
+The catalog lists live routes by name, at most 1,000, with the fields a route picker
+needs. A `shopId` of `null` is a process route. A member's normal
+`GET /deliverable` read returns no routes, so use the catalog to pick one. To read
+a route's full records, filter `GET /deliverable` on `type eq 'route'`; that needs
+**Routes** read.
+
+### Read a route's summary
+
+```bash
+curl "https://app.buildingswell.com/api/v2/concepts/routes/<routeId>" \
+  -H "X-API-Key: <key>"
+```
+
+```json
+{
+  "routeId": "<routeId>",
+  "route": {
+    "id": "<routeId>",
+    "type": "route",
+    "name": "Electrical rack",
+    "identifier": "RUT-00018",
+    "quantity": 1,
+    "risk": "no-risk",
+    "departmentId": "<departmentId>"
+  },
+  "rollup": {
+    "nodeCount": 12,
+    "byType": { "step": 6, "phase": 2, "stage": 3, "route": 1 },
+    "byStatus": { "unknown": 12 },
+    "late": 0,
+    "atRisk": 0,
+    "onHold": 0,
+    "overdue": 0,
+    "currentPhases": ["Electrical fabrication"]
+  }
+}
+```
+
+A route has no progress, so `byStatus` counts every node as `unknown`.
+
+### Start an order from a route
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/orders/from-route" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "routeId": "<routeId>", "projectId": "<projectId>",
+        "name": "Warehouse A, run 3", "dueDate": "2026-04-15" }'
+```
+
+It answers `201` with the order's context, the same body as
+[Read where an order stands](/concepts/order#read-where-an-order-stands). The order
+remembers the route as `originTemplateId`.
+
+### See what applying a route again would do
+
+```bash
+curl "https://app.buildingswell.com/api/v2/concepts/deliverables/<orderId>/apply-route/plan?routeId=<routeId>" \
+  -H "X-API-Key: <key>"
+```
+
+It answers `200` with `deliverableId`, `routeId`, `stateToken`, `hasRoute`,
+`modesEnabled`, `defaultMode`, `byMode`, `archivedNames` and `archivedMore`. `byMode`
+holds the counts of what each of `replace`, `append` and `merge` would add, update,
+archive and keep. `archivedNames` names what Replace and Merge would archive, up to
+50 each, and `archivedMore` counts the names left out. When the node has no route
+yet, `hasRoute` is `false` and `stateToken` and `byMode` are `null`.
+
+### Apply a route again in a mode
+
+Without a mode, `POST /concepts/deliverables/{id}/apply-route` runs the company
+default and asks nothing.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables/<orderId>/apply-route" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "routeId": "<routeId>", "mode": "merge", "stateToken": "<stateToken>" }'
+```
+
+It answers `200` with the node's compact record: among them `id`, `type`, `name`,
+`identifier`, `quantity` and `risk`. With a `mode` and a `stateToken`, an order that
+changed since the plan is refused with
+`409 "This changed after the preview. Preview it again before applying."`.
+
+To be asked instead, use the `deliverable` routes. Preview, then apply:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/<orderId>/route-apply" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "dryRun": true, "routeId": "<routeId>" }'
+```
+
+It answers `200` with `targetId`, `orderId`, `routeId`, `byMode`, `stateToken` and
+`defaultMode`. Add `"detail": true` and a `mode` to get that mode's `counts`,
+`changes` and `notAdded` instead. Then send the same call with the mode and the
+token:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/<orderId>/route-apply" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "routeId": "<routeId>", "mode": "merge", "stateToken": "<stateToken>" }'
+```
+
+It answers `200` with the `deliverable` and the `counts` of what it did.
+
+### List where a route is used
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/usages?limit=100" \
+  -H "X-API-Key: <key>"
+```
+
+It answers `200` with `rows`, `total` and `orderTotal`. A row is `id`, `type`,
+`name`, `orderId`, `orderName`, `identifier`, `projectName`, `parentName` and
+`depth`. `search`, `offset` and `limit` page and narrow it.
+
+### Apply a route to many orders
+
+A signed-in person does this, not an API key. Preview the picked nodes, then send
+each order's token with the mode:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/apply-preview" \
+  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{ "targetIds": ["<orderId>"] }'
+```
+
+It answers `200` with `rows`, each `{ targetId, orderId, label, byMode, stateToken }`,
+and `skipped`, each `{ targetId, reason }` where `reason` is `not-found`,
+`not-authorized` or `no-longer-uses-route`. Then:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/apply" \
+  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{ "targetIds": ["<orderId>"], "mode": "merge",
+        "stateTokens": { "<orderId>": "<stateToken>" } }'
+```
+
+It answers `202` with `runId` and `activityId`. The run applies order by order in
+the background.
+
+### Rename a route component
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/nodes/<componentId>/rename" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "name": "Rack frame" }'
+```
+
+It answers `200` with `renamedOrderNodes` and `skippedOrders`. Copies on orders the
+caller can't edit keep their name and count as skipped.
+
+## In the API
+
+Branch on `error.code`, not on the message. See
+[response format](/guides/response-format). Besides the refusals in its row, every
+call answers `403` with `missingPermissions` when the caller lacks the permission,
+`404` for an id that is missing or outside the caller's scope, and `400` with
+`details` for a body or query of the wrong shape.
+
+`deliverable` permissions on a route's tree come from the **Routes** module, which
+also needs read on **Stages** and **Departments**. On an order's tree they come from
+**Orders**. The calls below are mounted with a signed-in person or an API key.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| List the routes a picker offers | `GET /deliverable/routes/catalog`, no query parameters | `deliverable` read, any module | none of its own |
+| Read a route's summary | `GET /concepts/routes/{id}` | `deliverable` read (**Routes** read) | `404 "Deliverable not found"` |
+| Start an order from a route | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read) | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` for a taken `identifier` |
+| Apply a route to a node | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node and on the route (**Routes** read) | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."` |
+| Plan a route apply | `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the node (**Orders** update) | `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."` |
+| Preview a route apply on a node | `POST /deliverable/{id}/route-apply` with `dryRun` | `deliverable` update on the node (**Orders** update) | `400 "A route can only be applied to an order, phase, or component."`; `400 "This item has no route to apply."`; `400 "A mode is required for the detail."` |
+| Apply a route to a node in a mode | `POST /deliverable/{id}/route-apply` with `mode` and `stateToken` | `deliverable` update on the node (**Orders** update) | `400 "Preview the apply first."`; `400 "Choose a mode to apply the route."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "This item has no route to apply again."`; `404 "Route not found"`; `400 "\"<routeId>\" is not a route."`; `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` when the order changed since the preview, with fresh counts in `context.routeApply` |
+| Re-apply a route by editing the node | `PATCH /deliverable/{id}` with `routeId` set or `reapplyRoute: true` | `deliverable` update on the node (**Orders** update) | `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` when the node has a route and no `routeApplyMode` is sent: `context.routeApply` holds `byMode`, `defaultMode`, `stateToken` and `patch`, and you send `patch` again with `routeApplyMode` and `routeApplyStateToken`; `400 "Rename this component with Rename, so the orders using the route follow."` for a plain rename of a route component; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "This route link would create a circular dependency"` |
+| List what a route is directly on | `GET /deliverable/routes/{routeId}/usages` | `deliverable` update on the route (**Routes** update) | `404 "Route not found"` |
+| Preview applying a route to many | `POST /deliverable/routes/{routeId}/apply-preview` | `deliverable` update on the route (**Routes** update) | `400 "Apply a route to up to 500 items at a time."`; `404 "Route not found"`; `400 "\"<routeId>\" is not a route."` |
+| Apply a route to many | `POST /deliverable/routes/{routeId}/apply` | a signed-in person, not an API key; `deliverable` update on the route (**Routes** update) | `403 "Applying a route to orders needs a signed-in user."`; `409 "You already have a route being applied to orders. Wait for it to finish, then try again."`; `400 "None of the picked items can be changed."`; `400 "Some of the picked items weren't in the preview. Preview them again."`; `400 "Apply a route to up to 500 items at a time."` |
+| Rename a route component and its copies | `POST /deliverable/routes/{routeId}/nodes/{nodeId}/rename` | `deliverable` update on the route (**Routes** update) | `404 "Route not found"`; `404 "Component not found on this route"`; `400 "Only a component can be renamed this way."`; `400 "A component needs a name."` |
+
+{/* api-check: skip 400 "Cannot change the type of a deliverable" -- a re-apply edit sends no type */}
+{/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- a re-apply edit sends no quantity */}
+{/* api-check: skip 400 "Changing stageId on deliverable update is not supported" -- only a stage has a stageId */}
+{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- only a stage links a Stage Master */}
+{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record." -- a re-apply edit sends no request or estimate block */}
+
+## Related
+
+- [How work is modeled](/concepts/overview): the tree a route is the root of.
+- [Order](/concepts/order): the root a route most often applies to.
+- [Deliverable](/resources/deliverable): every field on a route and its nodes.
+- [Querying](/guides/querying): the filter syntax for `GET /deliverable`.
+- [Start an order from a route](/guides/start-an-order-from-a-route): make an order from a route with one call.
+
+{/* api-check: skip 400 "A route can only be applied to an order, phase, or component." -- the call with a mode and a stateToken refuses a wrong type with the "(got <type>)" message in its own row; this one is the preview's */}
+{/* api-check: skip 400 "This item has no route to apply." -- the call with a mode and a stateToken answers "This item has no route to apply again." instead; this one is the preview's */}
+{/* api-check: skip 400 "A mode is required for the detail." -- only a preview sent with detail can happen; the call with a mode and a stateToken has no detail */}
