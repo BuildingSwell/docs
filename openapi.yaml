@@ -2992,6 +2992,12 @@ paths:
         Set who is working on what, and let BuildingSwell work out the difference.
 
         `assignments` is keyed by person id, and each value is the full list of deliverables that person should be on. The call compares that against their currently open sessions: it starts sessions for deliverables you added and stops sessions for ones you dropped. A person marked absent gets a saved plan instead of a live session.
+
+        `plannedAssignments` queues tasks for a person without starting them, each task alone or with a `plannedOn` day. Send `plannedFrom` and `plannedThrough` to say which shop days the save covers: inside them a planned person's queue is replaced, outside them it is kept. Without them, the person's whole queue for the department is replaced.
+
+        Send `keepOpenSessions: true` for a board save: a person already working keeps their sessions, and the requested tasks are queued first for the current day.
+
+        The call answers `200` with the people the save reached: `successWorkerIds`, `failedWorkerIds` and `keptWorkerIds`.
       requestBody:
         required: true
         content:
@@ -3014,6 +3020,34 @@ paths:
                   example:
                     3fa85f64-5717-4562-b3fc-2c963f66afa6:
                     - 6f1d7c40-1f8e-4a1e-9f7b-2c963f66afa6
+                plannedAssignments:
+                  type: object
+                  description: |-
+                    Keyed by person id. Each value lists tasks to queue without starting a session; it may be empty. A task is an id, or an object `{ id, plannedOn }` with `plannedOn` as `yyyy-MM-dd`.
+                  additionalProperties:
+                    type: array
+                    items:
+                      oneOf:
+                      - type: string
+                        format: uuid
+                      - type: object
+                        required:
+                        - id
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          plannedOn:
+                            type: string
+                            format: date
+                plannedFrom:
+                  type: string
+                  format: date
+                  description: First shop day the save covers, `yyyy-MM-dd`.
+                plannedThrough:
+                  type: string
+                  format: date
+                  description: Last shop day the save covers, `yyyy-MM-dd`.
                 shopId:
                   type: string
                   format: uuid
@@ -3026,9 +3060,32 @@ paths:
                   type: boolean
                   description: |-
                     Set this to stop the person's whole current batch rather than restarting the sessions you left in place.
+                keepOpenSessions:
+                  type: boolean
+                  description: A person already working keeps their sessions, and the requested tasks are queued first for the current day.
       responses:
-        '204':
-          description: Saved. The response has no body.
+        '200':
+          description: The people the save reached.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  successWorkerIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                  failedWorkerIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                  keptWorkerIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3074,13 +3131,6 @@ paths:
                     format: uuid
                     description: Person id.
                   description: Stop open sessions for these people.
-                sessionIds:
-                  type: array
-                  items:
-                    type: string
-                    format: uuid
-                    description: Session id.
-                  description: Stop these specific sessions.
                 endDate:
                   type: string
                   format: date-time
@@ -4814,6 +4864,1035 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TimesheetSingleResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /attendance/check-in:
+    post:
+      tags:
+      - Timesheets
+      summary: Check people in
+      description: |-
+        Start a check-in for each person in a department. A person has at most one open check-in: one open in another department refuses the call, and one open in this department refuses it unless `override` is `true`. The start is cut to a whole minute and the person's shift hours for the day are stamped on the check-in. Check-in then starts the person's planned tasks.
+
+        Needs `attendance` create. A department that is archived refuses a new check-in. Answers the check-ins written, as time entries of `type` `attendance`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - shopId
+              - workers
+              properties:
+                shopId:
+                  type: string
+                  format: uuid
+                  description: Department to check people in to or out of.
+                workers:
+                  type: array
+                  maxItems: 1000
+                  description: The people, in order. The first refusal fails the whole call.
+                  items:
+                    type: object
+                    required:
+                    - workerId
+                    properties:
+                      workerId:
+                        type: string
+                        format: uuid
+                      at:
+                        type: string
+                        format: date-time
+                        description: When it happened. Defaults to the server's time. Cut to a whole minute.
+                      deliverableIds:
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+                        description: Tasks to start. When none are named, the person's plan decides.
+                override:
+                  type: boolean
+                  description: Check in again in the same department, moving the start to the new time.
+      responses:
+        '200':
+          description: The check-ins written.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Timesheet'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /attendance/check-out:
+    post:
+      tags:
+      - Timesheets
+      summary: Check people out
+      description: |-
+        End every open check-in and every open work session of each person, in every department, at the same minute. A person with nothing open adds no row to the answer. A call with `workers: []` writes nothing.
+
+        Needs `attendance` update. Answers the check-ins closed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - shopId
+              - workers
+              properties:
+                shopId:
+                  type: string
+                  format: uuid
+                  description: Department to check people in to or out of.
+                workers:
+                  type: array
+                  maxItems: 1000
+                  description: The people, in order. The first refusal fails the whole call.
+                  items:
+                    type: object
+                    required:
+                    - workerId
+                    properties:
+                      workerId:
+                        type: string
+                        format: uuid
+                      at:
+                        type: string
+                        format: date-time
+                        description: When it happened. Defaults to the server's time. Cut to a whole minute.
+      responses:
+        '200':
+          description: The check-ins closed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Timesheet'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-per-diem:
+    get:
+      tags:
+      - Timesheets
+      summary: List per diem rows
+      description: |-
+        List and filter per diem rows: one person's daily allowance on a date. Supports pagination, sorting, field selection, search, filters, and joins.
+
+        Full-text `search` covers `code`, `description`. This resource has no create, update or delete route of its own: write a day with `POST /worker-per-diem/save-day`.
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/orderBy'
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: A page of per diem rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkerPerDiem'
+                  hasMore:
+                    type: boolean
+                    description: '`true` when another page is available.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-per-diem/count:
+    get:
+      tags:
+      - Timesheets
+      summary: Count per diem rows
+      description: |-
+        Count the per diem rows matching your filters.
+      parameters:
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: The matching count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - Timesheets
+      summary: Count per diem rows (POST)
+      description: |-
+        Same as `GET /worker-per-diem/count`, with the filters in the request body.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        '200':
+          description: The matching count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-per-diem/query:
+    post:
+      tags:
+      - Timesheets
+      summary: Query per diem rows
+      description: |-
+        Same as `GET /worker-per-diem`, with the query in the request body.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        '200':
+          description: A page of per diem rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkerPerDiem'
+                  hasMore:
+                    type: boolean
+                    description: '`true` when another page is available.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-per-diem/group-and-count:
+    post:
+      tags:
+      - Timesheets
+      summary: Group and count per diem rows
+      description: |-
+        Group per diem rows by one or more fields and count each group. Accepts the same filters as the list endpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupAndCountBody'
+      responses:
+        '200':
+          description: One row per group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupAndCountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-per-diem/save-day:
+    post:
+      tags:
+      - Timesheets
+      summary: Save a person's per diem for a day
+      description: |-
+        Replace what the day drawer shows for one person on one date. A row whose `id` is already on that day is updated. Any other row is created, under its `id` when it has one, so a retried save changes nothing. Only the rows in `deletedIds` are deleted: rows the caller cannot see, or added since the drawer loaded, stay. New rows list in the order saved, after the day's existing rows.
+
+        Needs `timesheets` update, and each row is then checked against the caller's per diem statements. `code` must be one of the company's per diem codes. Answers the person's per diem rows for the day.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - workerId
+              - date
+              - rows
+              properties:
+                workerId:
+                  type: string
+                  format: uuid
+                date:
+                  type: string
+                  format: date
+                  description: The day, `yyyy-MM-dd`.
+                rows:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required:
+                    - code
+                    - amount
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Send the id of a row already on the day to update it. Each id may appear once.
+                      code:
+                        type: string
+                        description: A per diem code.
+                      amount:
+                        type: number
+                        description: Greater than zero.
+                      description:
+                        type: string
+                      isApproved:
+                        type: boolean
+                deletedIds:
+                  type: array
+                  maxItems: 100
+                  default: []
+                  items:
+                    type: string
+                    format: uuid
+                  description: The rows to delete. When absent, nothing is deleted.
+      responses:
+        '200':
+          description: The person's per diem rows for the day.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkerPerDiem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-per-diem/{id}:
+    get:
+      tags:
+      - Timesheets
+      summary: Get a per diem row
+      description: |-
+        Fetch one per diem row by id.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/select'
+      responses:
+        '200':
+          description: The per diem row.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/WorkerPerDiem'
+                required:
+                - value
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /timesheet/day:
+    post:
+      tags:
+      - Timesheets
+      summary: Read one person's days
+      description: |-
+        Read one person's check-ins, shift hours and per diem rows for each day of a period, the data behind the day drawer. The period holds at most 31 days. A caller who reads sessions, check-ins or timesheets (any one) may call it; row-level read statements still apply.
+
+        Each entry of `values` is one day: `workerId`, `date`, `exemptFromAssignments`, `records` (the day's check-ins), `shiftWorkHours` (the person's shift that day in each department asked for, as `{ shopId, workHours }`) and `perDiems`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - shopIds
+              - from
+              - to
+              - workerId
+              properties:
+                shopIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: string
+                    format: uuid
+                  description: The departments whose shift the day reads and whose clock frames it.
+                from:
+                  type: string
+                  format: date
+                  description: First day, `yyyy-MM-dd`.
+                to:
+                  type: string
+                  format: date
+                  description: Last day, `yyyy-MM-dd`. Not before `from`.
+                workerId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: One entry per day.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        workerId:
+                          type: string
+                          format: uuid
+                        date:
+                          type: string
+                          format: date
+                        exemptFromAssignments:
+                          type: boolean
+                        records:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/Timesheet'
+                        shiftWorkHours:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              shopId:
+                                type: string
+                                format: uuid
+                              workHours:
+                                type: object
+                                nullable: true
+                        perDiems:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/WorkerPerDiem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /timesheet/approve-day:
+    post:
+      tags:
+      - Timesheets
+      summary: Approve a person's day
+      description: |-
+        Approve one person's day in each department named, in one transaction. An approval belongs to one department. Approving again, or changing the note, updates the day's latest approval with the new note and approver. An edit to the day's hours sets it back to not approved.
+
+        Needs `timesheets` update, and the caller's check-in and session update statements must admit the person in every department named.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - workerId
+              - date
+              - shopIds
+              - description
+              properties:
+                workerId:
+                  type: string
+                  format: uuid
+                date:
+                  type: string
+                  format: date
+                  description: The day, `yyyy-MM-dd`.
+                shopIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: string
+                    format: uuid
+                description:
+                  type: string
+                  maxLength: 5000
+                  description: The approval note. May be empty.
+      responses:
+        '200':
+          description: The departments approved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  approvedShopIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /timesheet/assign-task:
+    post:
+      tags:
+      - Timesheets
+      summary: Add a task to a person's list
+      description: |-
+        Add a stage or overhead to a person's task list. The Planning assignment is written too when the caller may change that stage's assignees; otherwise the task joins the list and Planning is left as it is.
+
+        Needs `timesheets` update. Answers `assigned` (this call added the person to the stage's Planning assignment), `canAssignInPlanning` and the `task`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - workerId
+              - deliverableId
+              properties:
+                workerId:
+                  type: string
+                  format: uuid
+                deliverableId:
+                  type: string
+                  format: uuid
+                  description: The stage or overhead.
+      responses:
+        '200':
+          description: The task added.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assigned:
+                    type: boolean
+                  canAssignInPlanning:
+                    type: boolean
+                  task:
+                    type: object
+                    description: The task as it now stands on the person's list.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /timesheet/remove-task:
+    post:
+      tags:
+      - Timesheets
+      summary: Remove a task's closed sessions from a period
+      description: |-
+        Delete a person's closed sessions on one task for a period of at most 31 days, keep the person's check-ins matched to the sessions that remain, and send the affected days back for approval. A running session is never deleted. The Planning assignment stays. This cannot be undone.
+
+        Needs `timesheets` update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - workerId
+              - deliverableId
+              - startDate
+              - endDate
+              properties:
+                workerId:
+                  type: string
+                  format: uuid
+                deliverableId:
+                  type: string
+                  format: uuid
+                startDate:
+                  type: string
+                  format: date
+                  description: First day, `yyyy-MM-dd`.
+                endDate:
+                  type: string
+                  format: date
+                  description: Last day, `yyyy-MM-dd`. Not before `startDate`; at most 31 days in all.
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deletedSessions:
+                    type: integer
+                  skippedOpenSessions:
+                    type: integer
+                  syncedAttendanceDays:
+                    type: integer
+                  resetApprovalDays:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /timesheet/check-in-day-total:
+    post:
+      tags:
+      - Timesheets
+      summary: Set a day's check-in hours
+      description: |-
+        Set a person's check-in hours for one day from a typed total. It never touches sessions. The day's one check-in keeps its start and takes the end that makes its net time the typed time; a day with none gets one at the shift start; `0` removes it. It writes through the same path as `POST /deliverable/work-sessions/save-day`, so the same permissions, the edited mark and the approval reset apply, and it answers like that save.
+
+        Needs `timesheets` update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - workerId
+              - date
+              - durationInSec
+              properties:
+                workerId:
+                  type: string
+                  format: uuid
+                date:
+                  type: string
+                  format: date
+                  description: The day, `yyyy-MM-dd`.
+                durationInSec:
+                  type: integer
+                  minimum: 0
+                  maximum: 86400
+                shopIds:
+                  type: array
+                  maxItems: 500
+                  default: []
+                  items:
+                    type: string
+                    format: uuid
+                  description: The departments in play. Empty means every department.
+      responses:
+        '200':
+          description: The counts of the save.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkSessionSaveDayResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/work-sessions/office-time:
+    post:
+      tags:
+      - Work sessions
+      summary: Set hours by task and day
+      description: |-
+        Type hours per person, task and day and let the server derive the start and end times, writing closed sessions in one transaction. A day with no shift anywhere starts at 08:00 local. Several sessions in one cell share a typed total by their own hours; `0` clears the cell. It edits hours, so it needs session update, not delete.
+
+        Send `entries`, `dayTotals` or both; a body with neither is refused. Time goes on a stage or an overhead only. Needs `timesheets` update and `deliverable_work_session` update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entries:
+                  type: array
+                  maxItems: 200
+                  default: []
+                  items:
+                    type: object
+                    required:
+                    - workerId
+                    - deliverableId
+                    - date
+                    - durationInSec
+                    properties:
+                      workerId:
+                        type: string
+                        format: uuid
+                      deliverableId:
+                        type: string
+                        format: uuid
+                      date:
+                        type: string
+                        format: date
+                        description: '`yyyy-MM-dd`.'
+                      durationInSec:
+                        type: integer
+                        minimum: 0
+                        maximum: 86400
+                dayTotals:
+                  type: array
+                  maxItems: 50
+                  default: []
+                  description: A person's day total split over the listed tasks.
+                  items:
+                    type: object
+                    required:
+                    - workerId
+                    - date
+                    - durationInSec
+                    - deliverableIds
+                    properties:
+                      workerId:
+                        type: string
+                        format: uuid
+                      date:
+                        type: string
+                        format: date
+                      durationInSec:
+                        type: integer
+                        minimum: 0
+                        maximum: 86400
+                      deliverableIds:
+                        type: array
+                        minItems: 1
+                        maxItems: 100
+                        items:
+                          type: string
+                          format: uuid
+                      scope:
+                        type: string
+                        enum:
+                        - day
+                        - deliverables
+                        default: day
+                        description: '`day` splits over the listed tasks that already have hours that day, or over all of them evenly when none do. `deliverables` splits over all the listed tasks.'
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  createdSessions:
+                    type: integer
+                  updatedSessions:
+                    type: integer
+                  deletedSessions:
+                    type: integer
+                  syncedAttendanceDays:
+                    type: integer
+                  resetApprovalDays:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/work-sessions/delete:
+    post:
+      tags:
+      - Work sessions
+      summary: Delete sessions and keep the day in step
+      description: |-
+        Delete up to 200 sessions. Deleting the last session of a department also removes the check-in that was derived from it, so no check-in is left with no session under it. A running session is skipped, never ended or deleted. This cannot be undone.
+
+        Needs `timesheets` update and `deliverable_work_session` delete.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - sessionIds
+              properties:
+                sessionIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deletedSessions:
+                    type: integer
+                  skippedOpenSessions:
+                    type: integer
+                  syncedAttendanceDays:
+                    type: integer
+                  resetApprovalDays:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/work-sessions/save-day:
+    post:
+      tags:
+      - Work sessions
+      summary: Save a person's day in one transaction
+      description: |-
+        Save the day drawer: check-in edits, session edits, adds and deletes, in one transaction. Check-in rows are written first and marked edited. Sessions go through the session model with the caller's statements. Afterwards the check-in sync and the approval reset run over every day a session left or landed on. A running session is never deleted: it counts in `skippedOpenSessions`. The whole save rolls back when any row fails.
+
+        Send at least one of the three lists. Needs `timesheets` update, plus the session and check-in statements for each row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                timesheetRecordsToSave:
+                  type: array
+                  maxItems: 200
+                  default: []
+                  description: Check-ins and sessions to create or update, by `id`.
+                  items:
+                    type: object
+                    required:
+                    - id
+                    - workerId
+                    - startDate
+                    - endDate
+                    - type
+                    - shopId
+                    - buildOrderId
+                    - stageId
+                    - overheadId
+                    - shiftWorkHours
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      workerId:
+                        type: string
+                        format: uuid
+                      startDate:
+                        type: string
+                        format: date-time
+                      endDate:
+                        type: string
+                        format: date-time
+                        nullable: true
+                        description: '`null` writes an open record.'
+                      type:
+                        type: string
+                        enum:
+                        - attendance
+                        - deliverable_work_session
+                      shopId:
+                        type: string
+                        format: uuid
+                      deliverableId:
+                        type: string
+                        format: uuid
+                        nullable: true
+                        description: The task. A session with none is refused.
+                      buildOrderId:
+                        type: string
+                        nullable: true
+                        description: Send `null`.
+                      stageId:
+                        type: string
+                        nullable: true
+                        description: Send `null`.
+                      overheadId:
+                        type: string
+                        nullable: true
+                        description: Send `null`.
+                      shiftWorkHours:
+                        type: object
+                        nullable: true
+                        description: The shift, as on a timesheet record. `null` when it has none.
+                      metadata:
+                        type: object
+                        nullable: true
+                      payTypes:
+                        type: object
+                        nullable: true
+                        description: Pay type code to seconds. Attendance only. Absent leaves the stored split alone; `null` clears it.
+                        additionalProperties:
+                          type: integer
+                      description:
+                        type: string
+                        nullable: true
+                        description: The session's note. Absent leaves the stored note alone; `null` or an empty text clears it. Sessions only.
+                sessionIdsToDelete:
+                  type: array
+                  maxItems: 200
+                  default: []
+                  items:
+                    type: string
+                    format: uuid
+                attendanceIdsToDelete:
+                  type: array
+                  maxItems: 200
+                  default: []
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: The counts of the save.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkSessionSaveDayResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/work-sessions/shift-work-hours:
+    get:
+      tags:
+      - Work sessions
+      summary: Preview the shift hours for a new session
+      description: |-
+        Read the shift hours a new session would take for a person, a department and a moment. It answers no session rows. `shiftWorkHours` is `null` when the day has none. A caller who reads sessions, check-ins or timesheets (any one) may call it.
+      parameters:
+      - name: workerId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: shopId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: date
+        in: query
+        required: true
+        description: The day and time with no offset, `YYYY-MM-DDTHH:mm`, read on the server's clock.
+        schema:
+          type: string
+          example: 2026-11-06T09:00
+      responses:
+        '200':
+          description: The shift hours.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  shiftWorkHours:
+                    type: object
+                    nullable: true
+                    description: The shift, as on a timesheet record.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -19998,6 +21077,10 @@ components:
           readOnly: true
           description: Original clock end preserved when that boundary is processed. Null means this boundary
             has not been processed; fall back to endDate.
+        description:
+          type: string
+          nullable: true
+          description: The note on why the time went where it did. `null` until somebody writes one. Send `null` or an empty text to clear it.
     DeliverableWorkSessionCreate:
       type: object
       description: |-
@@ -20109,6 +21192,10 @@ components:
           type: string
           format: date-time
           description: When the record last changed.
+        description:
+          type: string
+          nullable: true
+          description: The note on why the time went where it did. `null` until somebody writes one. Send `null` or an empty text to clear it.
     DeliverableWorkSessionUpdate:
       type: object
       description: Every field is optional. Only the fields you send are changed.
@@ -20200,6 +21287,10 @@ components:
             costCode: WELD-100
             unionCode: LOCAL-7
           additionalProperties: true
+        description:
+          type: string
+          nullable: true
+          description: The note on why the time went where it did. Send `null` or an empty text to clear it.
     DeliverableWorkSessionSingleResponse:
       type: object
       properties:
@@ -21837,6 +22928,23 @@ components:
           readOnly: true
           description: Original clock end preserved when that boundary is processed. Null means this boundary
             has not been processed; fall back to endDate.
+        description:
+          type: string
+          nullable: true
+          description: The session's note. Work sessions only; `null` on attendance and until somebody writes one.
+        overheadCategory:
+          type: string
+          nullable: true
+          description: The overhead category of a work session on an overhead. `null` on attendance and on a session on an order.
+        overheadCategoryId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The id of `overheadCategory`.
+        countsAsLabor:
+          type: boolean
+          nullable: true
+          description: '`true` on every work session unless its overhead category is marked otherwise (School, Absence and Absent by default).'
     TimesheetSingleResponse:
       type: object
       properties:
@@ -21863,6 +22971,61 @@ components:
         hasMore:
           type: boolean
           description: '`true` when another page is available.'
+    WorkerPerDiem:
+      type: object
+      description: One person's daily allowance on a date. A person may have several rows on one day.
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+          description: Your organization. Taken from the API key.
+        workerId:
+          type: string
+          format: uuid
+          description: The person.
+        date:
+          type: string
+          format: date
+          description: The day, `yyyy-MM-dd`.
+        code:
+          type: string
+          description: A per diem code. Referenced by value; a row keeps a code that was removed since.
+        amount:
+          type: number
+          description: Greater than zero.
+        description:
+          type: string
+        isApproved:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    WorkSessionSaveDayResult:
+      type: object
+      properties:
+        savedCheckIns:
+          type: integer
+        deletedCheckIns:
+          type: integer
+        updatedSessions:
+          type: integer
+        createdSessions:
+          type: integer
+        deletedSessions:
+          type: integer
+        skippedOpenSessions:
+          type: integer
+          description: Running sessions that were not deleted.
+        syncedAttendanceDays:
+          type: integer
+        resetApprovalDays:
+          type: integer
     Code:
       type: object
       description: |-

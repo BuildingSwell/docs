@@ -1,6 +1,6 @@
 ---
 title: "Deliverable work sessions"
-description: "Time one person logged against one deliverable."
+description: "Time one person logged against one deliverable, and the calls that save a board, stop sessions and edit a day's hours."
 ---
 
 A work session is time one person spent on one deliverable. A session with no
@@ -38,6 +38,7 @@ Every property the API returns for a work session.
 | `lastUpdatedBy` | UUID \| null | Who last changed the session. |
 | `shiftWorkHours` | object \| null | The shift the record was worked against. Break times are local wall-clock, not UTC. |
 | `breakTimeInSec` | integer \| null | Unpaid break seconds that fall inside this record's start/end window. The database derives it whenever the record is written, from `startDate`, `endDate`, and `shiftWorkHours`. Read-only: it cannot be written, and it is `0` while the record is still open. |
+| `description` | string \| null | The note on why the time went where it did. `null` until somebody writes one. Send `null` or an empty text to clear it. |
 | `externalSource` | string \| null | System the session came from, for example `quickbase`. |
 | `externalSync` | string | Sync state for the external system. Defaults to `not synced`. |
 | `metadata` | object | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. |
@@ -109,17 +110,19 @@ landed, the retry tells you so rather than double-counting the hours.
 the difference itself, so you send the desired end state rather than a list of
 changes.
 
-```http
-POST /deliverable/work-sessions/save
-
-{
-  "assignments": {
-    "<workerId>": ["<deliverableId1>", "<deliverableId2>"]
-  },
-  "shopId": "<uuid>",
-  "startDate": "2026-03-01T08:00:00.000Z",
-  "shouldStopEntireBatch": false
-}
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/save" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "assignments": { "<workerId>": ["<deliverableId1>", "<deliverableId2>"] },
+    "plannedAssignments": { "<workerId>": ["<deliverableId3>", { "id": "<deliverableId4>", "plannedOn": "2026-11-03" }] },
+    "plannedFrom": "2026-11-02",
+    "plannedThrough": "2026-11-08",
+    "shopId": "<shopId>",
+    "startDate": "2026-11-02T08:00:00.000Z",
+    "keepOpenSessions": true
+  }'
 ```
 
 `assignments` is keyed by person id, and each value is that person's full list of
@@ -129,7 +132,20 @@ defaults to now.
 The call compares your list against each person's currently open sessions: it
 starts sessions for deliverables you added and stops sessions for ones you dropped.
 Someone marked absent gets a saved plan instead of a live session, which starts
-when they check in. Responds `204` with no body.
+when they check in.
+
+- `plannedAssignments` queues tasks for a person without starting them, each task
+  alone or with a `plannedOn` day (`yyyy-MM-dd`). A person's list may be empty.
+- `plannedFrom` and `plannedThrough` are the shop days the save covers. Inside
+  them a planned person's queue is replaced. Outside them it is kept, so saving
+  next week leaves this week's queue alone. Without them the person's whole queue
+  for the department is replaced.
+- `keepOpenSessions: true` is the board's save. A person already working keeps
+  their sessions, and the requested tasks are queued first for the current day.
+
+It answers `200` with the people the save reached: `successWorkerIds`,
+`failedWorkerIds` and `keptWorkerIds`, each a list of person ids. It checks the
+caller's session statements on each row.
 
 ## Stop sessions
 
@@ -144,8 +160,8 @@ POST /deliverable/work-sessions/stop
 ```
 
 Send at least one of `deliverableIds` or `workerIds`. A request with neither is
-rejected: there is deliberately no way to stop every open session in one call.
-`endDate` defaults to now. Responds `204` with no body.
+rejected with `400 "Workers to be removed, worker, session or deliverable must be provided"`: there is deliberately no way to stop every open session in one call.
+`endDate` defaults to now. The end is cut to a whole minute. Responds `204` with no body.
 
 Two behaviors to know about when someone is on several deliverables at once:
 
@@ -165,6 +181,127 @@ overlap another session for the same person, or that run past the shift they bel
 to. It takes the same filters as the list endpoint, in the body, so you can check a
 whole pay period in one call before you trust the hours in it.
 
+## Edit a day's hours
+
+Four calls edit hours the way the day drawer does. Each needs `timesheets` update
+on top of the session statements. Each that changes a day's hours sets the approvals
+of the days it touched back to not approved, once the check-ins are synced.
+
+### Type hours by task and day
+
+`POST /deliverable/work-sessions/office-time` takes `entries` (up to 200, each
+`workerId`, `deliverableId`, `date` and `durationInSec` from 0 to 86400) and
+`dayTotals` (up to 50, a person's day total split over the listed `deliverableIds`,
+with `scope` `day` or `deliverables`). Send at least one of the two. The server
+derives start and end from the typed hours and writes closed sessions in one
+transaction. A day with no shift anywhere starts at 08:00 local. Several sessions
+in one cell share a typed total by their own hours, and zero clears the cell. It
+edits hours, so it needs session update, not delete.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/office-time" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "entries": [ { "workerId": "<workerId>", "deliverableId": "<stageId>", "date": "2026-11-02", "durationInSec": 14400 } ] }'
+```
+
+It answers `200` with `createdSessions`, `updatedSessions`, `deletedSessions`,
+`syncedAttendanceDays` and `resetApprovalDays`.
+
+```text
+400 "Nothing to apply"
+400 "<name> has a running session on <day> for \"<task>\". Stop it before editing the day."
+400 "<name> has a running session on <day> for \"<task>\" that these hours would run into. Stop it before editing the day."
+400 "A task in this change was not found, or you don't have access to it. Refresh the page and try again."
+400 "A person in this change was not found, or you don't have access to them. Refresh the page and try again."
+403 "Access denied: this session's hours may not be changed"
+```
+
+### Save a person's day
+
+`POST /deliverable/work-sessions/save-day` takes up to 200 each of
+`timesheetRecordsToSave`, `sessionIdsToDelete` and `attendanceIdsToDelete`, in one
+transaction. Check-in rows are written first and marked edited. Sessions go through
+the session model with your statements: update to edit, create to add, delete to
+remove. A record is `id`, `workerId`, `startDate`, `endDate`, `type`
+(`attendance` or `deliverable_work_session`), `shopId`, `buildOrderId`, `stageId`,
+`overheadId` and `shiftWorkHours`, with optional `deliverableId`, `metadata`,
+`payTypes` and `description`. Send `null` for `buildOrderId`, `stageId` and
+`overheadId`, and the task as `deliverableId`.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/save-day" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "timesheetRecordsToSave": [ {
+      "id": "<sessionId>", "workerId": "<workerId>", "type": "deliverable_work_session",
+      "startDate": "2026-11-02T12:00:00.000Z", "endDate": "2026-11-02T16:00:00.000Z",
+      "shopId": "<shopId>", "deliverableId": "<stageId>",
+      "buildOrderId": null, "stageId": null, "overheadId": null,
+      "shiftWorkHours": null, "description": "Workshop assembly"
+    } ],
+    "sessionIdsToDelete": [],
+    "attendanceIdsToDelete": []
+  }'
+```
+
+It answers `200` with the counts `savedCheckIns`, `deletedCheckIns`,
+`updatedSessions`, `createdSessions`, `deletedSessions`, `skippedOpenSessions`,
+`syncedAttendanceDays` and `resetApprovalDays`. A running session is never deleted:
+it counts in `skippedOpenSessions`. The whole save rolls back when any row fails.
+An empty `description` is stored as none.
+
+```text
+400 "Nothing to save"
+400 "A session has no task. Pick a task for it, then save."
+400 "A session in this save was not found, or you don't have access to it. Refresh the page and try again."
+400 "A task in this save was not found, or you don't have access to it. Refresh the page and try again."
+400 "A person in this save was not found, or you don't have access to them. Refresh the page and try again."
+400 "A department in this save was not found, or you don't have access to it. Refresh the page and try again."
+400 "This person is already checked in. Give this check-in a check-out time, then save."
+```
+
+The last refusal applies when the save writes an open check-in for a person who
+would then have more than one. Closing or deleting the old one in the same save is
+allowed, and a closed check-in is always allowed.
+
+### Delete sessions and keep the day in step
+
+`POST /deliverable/work-sessions/delete` takes `sessionIds` (1 to 200). Deleting the
+last session of a department also removes the check-in that was derived from it. A
+running session is skipped, never ended or deleted. It needs session delete on top
+of `timesheets` update.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/delete" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "sessionIds": ["<sessionId>"] }'
+```
+
+It answers `200` with `deletedSessions`, `skippedOpenSessions`,
+`syncedAttendanceDays` and `resetApprovalDays`.
+
+### Preview a new session's shift
+
+```bash
+curl "https://api.buildingswell.com/api/v2/deliverable/work-sessions/shift-work-hours?workerId=<workerId>&shopId=<shopId>&date=2026-11-06T09:00" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{ "shiftWorkHours": { "endTime": "17:00", "startTime": "09:00" } }
+```
+
+`date` is the day and time with no offset, `YYYY-MM-DDTHH:mm`. `shiftWorkHours` is
+`null` when the day has none.
+
+```text
+404 "Department not found."
+404 "Worker not found."
+```
+
 ## What you can write
 
 Everything else in the table above is set by BuildingSwell.
@@ -182,6 +319,7 @@ Everything else in the table above is set by BuildingSwell.
 | `externalSource` | Optional | Yes |
 | `externalSync` | Optional | Yes |
 | `metadata` | Optional | Yes |
+| `description` | Optional | Yes |
 
 ## Deleting
 
@@ -192,3 +330,22 @@ Everything else in the table above is set by BuildingSwell.
 </Warning>
 
 See [archiving and deleting](/guides/archiving-and-deleting) for the full picture across resources.
+
+## In the API
+
+The session statements are `deliverable_work_session` read, create, update and delete: the **Timesheets** module grants them, and **Build** grants them for the work it covers. `timesheets` update is the **Timesheets** module's.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| Save a board's assignments | `POST /deliverable/work-sessions/save` | The session statements on each row | None beyond the permission |
+| Stop sessions | `POST /deliverable/work-sessions/stop` | `deliverable_work_session` update | `400 "Workers to be removed, worker, session or deliverable must be provided"` |
+| Find problem sessions | `POST /deliverable/work-sessions/error-ids` | `deliverable_work_session` read | `400 "Error check exceeds 250000 sessions. Narrow the date range or filters."` |
+| Type hours by task and day | `POST /deliverable/work-sessions/office-time` | `timesheets` update, `deliverable_work_session` update | `400 "Nothing to apply"`; `400 "<name> has a running session on <day> for \"<task>\". Stop it before editing the day."`; `400 "<name> has a running session on <day> for \"<task>\" that these hours would run into. Stop it before editing the day."`; `400 "A task in this change was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A person in this change was not found, or you don't have access to them. Refresh the page and try again."`; `403 "Access denied: this session's hours may not be changed"` |
+| Delete sessions | `POST /deliverable/work-sessions/delete` | `timesheets` update, `deliverable_work_session` delete | `400` for none or more than 200 ids |
+| Save a person's day | `POST /deliverable/work-sessions/save-day` | `timesheets` update, the session and check-in statements | `400 "Nothing to save"`; `400 "A session has no task. Pick a task for it, then save."`; `400 "A session in this save was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A task in this save was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A person in this save was not found, or you don't have access to them. Refresh the page and try again."`; `400 "A department in this save was not found, or you don't have access to it. Refresh the page and try again."` |
+| Preview a new session's shift | `GET /deliverable/work-sessions/shift-work-hours` | `attendance`, `deliverable_work_session` or `timesheets` read | `404 "Department not found."`; `404 "Worker not found."` |
+
+## Related
+
+- [Timesheet](/resources/timesheet) reads sessions and check-ins together and approves a day.
+- [Attendance](/resources/attendance) checks people in and out.

@@ -91,6 +91,8 @@
               "resources/form-schedule",
               "resources/form-followup-rule",
               "resources/timesheet",
+              "resources/attendance",
+              "resources/worker-per-diem",
               "resources/codes",
               "resources/catalog-entry",
               "resources/worker",
@@ -275,6 +277,10 @@
             "openapi": "openapi.yaml",
             "pages": [
               "GET /deliverable/work-sessions",
+              "GET /deliverable/work-sessions/shift-work-hours",
+              "POST /deliverable/work-sessions/office-time",
+              "POST /deliverable/work-sessions/delete",
+              "POST /deliverable/work-sessions/save-day",
               "POST /deliverable/work-sessions",
               "GET /deliverable/work-sessions/{id}",
               "PATCH /deliverable/work-sessions/{id}",
@@ -464,7 +470,21 @@
               "GET /timesheet/count",
               "POST /timesheet/count",
               "POST /timesheet/query",
-              "POST /timesheet/group-and-count"
+              "POST /timesheet/group-and-count",
+              "POST /timesheet/day",
+              "POST /timesheet/approve-day",
+              "POST /timesheet/assign-task",
+              "POST /timesheet/remove-task",
+              "POST /timesheet/check-in-day-total",
+              "POST /attendance/check-in",
+              "POST /attendance/check-out",
+              "GET /worker-per-diem",
+              "GET /worker-per-diem/{id}",
+              "GET /worker-per-diem/count",
+              "POST /worker-per-diem/count",
+              "POST /worker-per-diem/query",
+              "POST /worker-per-diem/group-and-count",
+              "POST /worker-per-diem/save-day"
             ]
           },
           {
