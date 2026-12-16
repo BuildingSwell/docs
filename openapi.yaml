@@ -3456,7 +3456,7 @@ paths:
       tags:
       - QC
       summary: Create a QC inspection set
-      description: Create one QC inspection set, or several at once by sending an array.
+      description: Create one QC inspection set (an entry) and its first inspection, pinned to the template's latest published version, or several at once by sending an array. A template with nothing published, or an archived one, is refused. Needs **Form Entries** create.
       requestBody:
         required: true
         content:
@@ -3468,7 +3468,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/QCInspectionSetCreate'
       responses:
-        '200':
+        '201':
           description: The created QC inspection set. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -3756,9 +3756,9 @@ paths:
     delete:
       tags:
       - QC
-      summary: Delete a QC inspection set
+      summary: Delete or void a QC inspection set
       description: |-
-        **Destructive.** Permanently removes the set and the inspections under it, which is your QC record for that work. This cannot be undone and there is no archive for QC sets.
+        With Form entry numbering on for the organization this voids the set: it keeps its number and reads as voided. Without it, this removes the set and its inspections for good. An approved set, and one that carries approval signatures, is never deleted. Needs **Form Entries** delete.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -16630,6 +16630,67 @@ paths:
     get: {"tags":["Estimates"],"summary":"Read what the budget gives one deliverable","description":"`own` is on the deliverable, `subtree` with everything live under it. Material and amount come back only for a budget reader. Needs a read of the deliverable.","parameters":[{"name":"deliverableId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"own":{"type":"object","additionalProperties":true},"subtree":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /estimate/budget/deliverables:
     get: {"tags":["Estimates"],"summary":"Read linked hours for several deliverables","description":"Answers `{ own: { hours }, subtree: { hours } }` per deliverable id, hours only. An id the caller can't read has no key.","parameters":[{"in":"query","name":"ids","required":true,"description":"1 to 200 UUIDs, comma-separated or repeated.","schema":{"type":"string"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+  /qc-inspection-set/{entryId}/approval:
+    get: {"tags":["QC"],"summary":"Read an entry's approval","description":"What the entry screen needs: whether approval is required, the approval state, the lock, the mode, the slots with who holds them, the latest request, its decisions, the evaluation while open, and what the caller may do now. The four `can` answers are affordances; the server judges each again on the write. Needs **Form Entries** read. An entry the caller can't see answers `404`.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"responses":{"200":{"description":"The approval view.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/QCApprovalView"}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+  /qc-inspection-set/{entryId}/approval/request:
+    post: {"tags":["QC"],"summary":"Ask for approval","description":"Opens an approval request on the entry's latest inspection. Submits the inspection when it wasn't submitted. Takes the same optional `locationCapture` and `originInteractionId` as a finish. Needs **Form Entries** update.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"properties":{"locationCapture":{"type":"object","additionalProperties":true,"description":"Where the caller was. `status` is `captured`, `denied`, `skipped`, `timeout` or `unavailable`; `captured` needs `latitude`, `longitude` and `accuracyMeters`."},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The approval request.","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /qc-inspection-set/{entryId}/approval/decide:
+    post: {"tags":["QC"],"summary":"Decide an approval","description":"Records one signature on the open request. Only an approver the entry names, directly or through a role, can sign; an admin has no extra authority. A request that ends sets the entry's `approvalState`; an approval writes a Pass verdict and locks the entry. Needs **Form Entries** update.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["outcome"],"properties":{"outcome":{"type":"string","enum":["approved","failed","sent_back"]},"note":{"type":"string","minLength":1,"maxLength":4000,"description":"Required to send a form back."}}}}}},"responses":{"200":{"description":"The signature and where the request stands.","content":{"application/json":{"schema":{"type":"object","properties":{"decision":{"type":"object","additionalProperties":true},"evaluation":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /qc-inspection-set/{entryId}/approval/decision/{decisionId}:
+    patch: {"tags":["QC"],"summary":"Correct a send-back note","description":"Changes the note on a send-back decision. Only the person who wrote it can. Needs **Form Entries** update.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."},{"name":"decisionId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["note"],"properties":{"note":{"type":"string","minLength":1,"maxLength":4000}}}}}},"responses":{"200":{"description":"The decision.","content":{"application/json":{"schema":{"type":"object","properties":{"decision":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /qc-inspection-set/{entryId}/approval/reopen:
+    post: {"tags":["QC"],"summary":"Reopen an approved entry","description":"Unlocks an approved entry, clears its approval state and the inspection's Pass/Fail result and reviewer. Only an approver of the entry, or anyone who may update it when it has no approvers. Needs **Form Entries** update.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"responses":{"200":{"description":"Reopened.","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"type":"boolean"}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /qc-inspection-set/{entryId}/links:
+    get: {"tags":["QC"],"summary":"Read an entry's links","description":"The forms this one answers (`parents`) and the forms raised against it (`children`), oldest first, with counts of links the caller can't see. Needs **Form Entries** read and **Linked forms and closure** on for the organization.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"responses":{"200":{"description":"The entry's links.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/QCEntryLinks"}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    post: {"tags":["QC"],"summary":"Link an entry under another","description":"Links this entry as the child of `parentEntryId`: this form answers that one. Needs **Form Entries** update on this entry, read on the parent, and **Linked forms and closure** on. A locked or approved entry can be linked.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["parentEntryId","relationshipType"],"properties":{"parentEntryId":{"type":"string","format":"uuid"},"relationshipType":{"type":"string","enum":["corrective_action","reinspection","effectiveness_check"]}}}}}},"responses":{"201":{"description":"The link.","content":{"application/json":{"schema":{"type":"object","properties":{"link":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /qc-inspection-set/{entryId}/links/{linkId}:
+    delete: {"tags":["QC"],"summary":"Remove a link","description":"Removes a link that touches this entry, and works out both ends' chains again. Needs **Form Entries** update on this entry, read on the other end, and **Linked forms and closure** on.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."},{"name":"linkId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Removed.","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"type":"boolean"}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+  /qc-inspection:
+    get: {"tags":["QC"],"summary":"List an entry's inspections","description":"Reads the inspections of one entry, by `qcInspectionSetV2Id`. This replaces the standard list: it takes no other filters and answers every readable inspection of the entry. Needs **Form Entries** read.","parameters":[{"name":"qcInspectionSetV2Id","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The entry's inspections.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspections":{"type":"array","items":{"$ref":"#/components/schemas/QCInspection"}}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    post: {"tags":["QC"],"summary":"Add an inspection to an entry","description":"Adds another inspection to an entry. The caller must be able to see the entry. Needs **Form Entries** create.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["qcTemplateVersionId","quantity"],"properties":{"qcTemplateVersionId":{"type":"string","format":"uuid","description":"A published version of the entry's template."},"qcInspectionSetV2Id":{"type":"string","format":"uuid","description":"The entry the inspection belongs to."},"quantity":{"type":"number"}}}}}},"responses":{"201":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /qc-inspection/count:
+    get: {"tags":["QC"],"summary":"Count QC inspections","description":"Count the QC inspections matching your filters.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    post: {"tags":["QC"],"summary":"Count QC inspections (POST)","description":"Same as `GET /qc-inspection/count`, with the filters in the request body. Use this when your filter is too long for a URL.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+  /qc-inspection/query:
+    post: {"tags":["QC"],"summary":"Query QC inspections","description":"Same as `GET /qc-inspection`, with the query in the request body. Use this when your filter or `select` list is too long for a URL.","responses":{"200":{"description":"A page of QC inspections.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/QCInspectionListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+  /qc-inspection/group-and-count:
+    post: {"tags":["QC"],"summary":"Group and count QC inspections","description":"Group QC inspections by one or more fields and count each group. Accepts the same filters as the list endpoint.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+  /qc-inspection/{id}:
+    get: {"tags":["QC"],"summary":"Get a QC inspection","description":"Fetch one inspection by id. Needs **Form Entries** read.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    patch: {"tags":["QC"],"summary":"Save an inspection","description":"Saves answers, comment, quantity, a Pass/Fail result or a submit. A save carrying `passed` records the saving person as reviewer. A save carrying `submittedAt` records the time of the save. A recorded Pass/Fail can't be cleared. Needs **Form Entries** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"passed":{"type":"boolean"},"answers":{"type":"array","items":{"$ref":"#/components/schemas/QCAnswer"}},"comment":{"type":"string"},"qcTemplateVersionId":{"type":"string","format":"uuid"},"reason":{"type":"string","nullable":true},"quantity":{"type":"number"},"submittedAt":{"type":"string","format":"date-time","description":"Any datetime signals that the inspection is submitted now. The server stores the time of the save."},"locationCapture":{"type":"object","additionalProperties":true},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    delete: {"tags":["QC"],"summary":"Delete an inspection","description":"Deletes the inspection and gives its quantity back to the QC step's pending pool. Refused on an approved entry, on an entry waiting for approval and on an inspection that carries approval signatures. A recorded Pass/Fail result is deleted only by an approver of its entry. Needs **Form Entries** delete.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"204":{"description":"Deleted. The response has no body."},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /form-schedules:
+    get: {"tags":["QC"],"summary":"List form schedules","description":"List and filter form schedules. Supports pagination, sorting, field selection, search and filters.","parameters":[{"$ref":"#/components/parameters/page"},{"$ref":"#/components/parameters/pageSize"},{"$ref":"#/components/parameters/orderBy"},{"$ref":"#/components/parameters/select"},{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"A page of form schedules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"429":{"$ref":"#/components/responses/RateLimited"}}}
+    post: {"tags":["QC"],"summary":"Save a schedule","description":"Saves a schedule and works out its first date. Send the cadence only as a `preset`: the server derives the stored rule, the clock and the first date. Needs **Form Schedules** create and **Scheduled forms** on for the organization.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleBody"}}}},"responses":{"201":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+  /form-schedules/count:
+    get: {"tags":["QC"],"summary":"Count form schedules","description":"Count the form schedules matching your filters.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    post: {"tags":["QC"],"summary":"Count form schedules (POST)","description":"Same as `GET /form-schedules/count`, with the filters in the request body. Use this when your filter is too long for a URL.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+  /form-schedules/query:
+    post: {"tags":["QC"],"summary":"Query form schedules","description":"Same as `GET /form-schedules`, with the query in the request body. Use this when your filter or `select` list is too long for a URL.","responses":{"200":{"description":"A page of form schedules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+  /form-schedules/group-and-count:
+    post: {"tags":["QC"],"summary":"Group and count form schedules","description":"Group form schedules by one or more fields and count each group. Accepts the same filters as the list endpoint.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+  /form-schedules/{id}:
+    get: {"tags":["QC"],"summary":"Get a form schedule","description":"Fetch one schedule by id. Needs **Form Schedules** read.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    put: {"tags":["QC"],"summary":"Replace a schedule","description":"Replaces the whole configuration with the same body as the create. A save that keeps the cadence, start, clock and mode keeps the next date. Needs **Form Schedules** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleBody"}}}},"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    delete: {"tags":["QC"],"summary":"Delete a schedule","description":"Deletes the schedule. Forms it already raised stay. Needs **Form Schedules** delete.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The deleted schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+  /form-schedules/{id}/pause:
+    post: {"tags":["QC"],"summary":"Pause a schedule","description":"A paused schedule raises nothing and has no next date. `pausedReason` is `manual`. Needs **Form Schedules** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /form-schedules/{id}/resume:
+    post: {"tags":["QC"],"summary":"Resume a schedule","description":"Works out the next date afresh. Needs **Form Schedules** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /form-followup-rules:
+    get: {"tags":["QC"],"summary":"List form follow-up rules","description":"List and filter form follow-up rules. Supports pagination, sorting, field selection, search and filters.","parameters":[{"$ref":"#/components/parameters/page"},{"$ref":"#/components/parameters/pageSize"},{"$ref":"#/components/parameters/orderBy"},{"$ref":"#/components/parameters/select"},{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"A page of form follow-up rules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"429":{"$ref":"#/components/responses/RateLimited"}}}
+    post: {"tags":["QC"],"summary":"Save a follow-up rule","description":"Saves a rule: filling the source template raises the target template `offsetDays` after the form is finished. Needs **Form Follow-ups** create and **Scheduled forms** on for the organization.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleBody"}}}},"responses":{"201":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"409":{"$ref":"#/components/responses/Conflict"}}}
+  /form-followup-rules/count:
+    get: {"tags":["QC"],"summary":"Count form follow-up rules","description":"Count the form follow-up rules matching your filters.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    post: {"tags":["QC"],"summary":"Count form follow-up rules (POST)","description":"Same as `GET /form-followup-rules/count`, with the filters in the request body. Use this when your filter is too long for a URL.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+  /form-followup-rules/query:
+    post: {"tags":["QC"],"summary":"Query form follow-up rules","description":"Same as `GET /form-followup-rules`, with the query in the request body. Use this when your filter or `select` list is too long for a URL.","responses":{"200":{"description":"A page of form follow-up rules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+  /form-followup-rules/group-and-count:
+    post: {"tags":["QC"],"summary":"Group and count form follow-up rules","description":"Group form follow-up rules by one or more fields and count each group. Accepts the same filters as the list endpoint.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+  /form-followup-rules/{id}:
+    get: {"tags":["QC"],"summary":"Get a follow-up rule","description":"Fetch one rule by id. Needs **Form Follow-ups** read.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    put: {"tags":["QC"],"summary":"Replace a follow-up rule","description":"Replaces the rule with the same body as the create. Needs **Form Follow-ups** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleBody"}}}},"responses":{"200":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    delete: {"tags":["QC"],"summary":"Delete a follow-up rule","description":"Deletes the rule. A follow-up queued before the delete is dropped when its time comes. Needs **Form Follow-ups** delete.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The deleted rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -18645,7 +18706,7 @@ components:
         templateId:
           type: string
           format: uuid
-          description: QC template version the set was filled from.
+          description: The form template the set was started from. Its first inspection is on the template's latest published version.
         rootDeliverableId:
           type: string
           format: uuid
@@ -18672,18 +18733,18 @@ components:
           nullable: true
         assignees:
           type: array
-          description: People asked to fill the form. Defaults to empty.
+          description: People and roles asked to fill the form, as user ids and role ids. Defaults to empty.
           items:
             type: string
             format: uuid
-            description: Person id.
+            description: User id or role id.
         approvers:
           type: array
-          description: People who can approve the result. Defaults to empty.
+          description: People and roles who sign the form, as user ids and role ids. Each item is one slot. Defaults to empty.
           items:
             type: string
             format: uuid
-            description: Person id.
+            description: User id or role id.
         category:
           type: string
           description: Category captured on the set.
@@ -18704,6 +18765,12 @@ components:
           - deliverable.due_date_changed
           - deliverable.manual
           - deliverable.qc_step
+          - form.outcome.failed
+          - form.outcome.passed
+          - form.outcome.sent_back
+          - field_request.submitted
+          - schedule.recurring
+          - schedule.followup
           description: How the set came to exist. `null` on sets created before this field existed.
           nullable: true
         status:
@@ -18725,6 +18792,63 @@ components:
           format: uuid
           description: Who created the most recent inspection. Derived on read.
           nullable: true
+        identifier:
+          type: string
+          nullable: true
+          description: The entry number, such as `NCR-2026-0149`, minted when the entry is created with Form entry numbering on. `null` without it. Whatever you send is dropped.
+        approvalState:
+          type: string
+          enum: [none, requested, partly_approved, approved, failed, sent_back]
+          description: How the entry got its verdict. Not the same as `status`.
+        approverOverride:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: A list that stands in for `approvers` on this form. `null` means use `approvers`.
+        lockedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When an approval locked the entry. Set by an approval, cleared by a reopen.
+        lockedBy:
+          type: string
+          format: uuid
+          nullable: true
+          description: Who made the approval that locked the entry.
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the form is due. Set when the entry starts and never changed afterwards.
+        isOverdue:
+          type: boolean
+          description: "`true` when the due date is past and the form isn't done. Derived on read."
+        checkStatus:
+          type: string
+          enum: [blocks, warnings, clean]
+          nullable: true
+          description: The latest inspection's validation result. Derived on read.
+        isArchived:
+          type: boolean
+          description: "`true` when the entry was voided. A voided entry keeps its number and takes no change."
+        archivedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the entry was voided.
+        chainRootId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The oldest unanswered entry in the entry's chain of links. `null` when the entry has no links. Written only by the link calls.
+        hasLinkedRecords:
+          type: boolean
+          description: "`true` when the entry has links. Derived on read."
+        linkCount:
+          type: integer
+          description: How many links touch the entry, in both directions. Derived on read.
         createdAt:
           type: string
           format: date-time
@@ -18745,7 +18869,7 @@ components:
         templateId:
           type: string
           format: uuid
-          description: QC template version the set was filled from.
+          description: The form template the set was started from. Its first inspection is on the template's latest published version.
         rootDeliverableId:
           type: string
           format: uuid
@@ -18772,18 +18896,18 @@ components:
           nullable: true
         assignees:
           type: array
-          description: People asked to fill the form. Defaults to empty.
+          description: People and roles asked to fill the form, as user ids and role ids. Defaults to empty.
           items:
             type: string
             format: uuid
-            description: Person id.
+            description: User id or role id.
         approvers:
           type: array
-          description: People who can approve the result. Defaults to empty.
+          description: People and roles who sign the form, as user ids and role ids. Each item is one slot. Defaults to empty.
           items:
             type: string
             format: uuid
-            description: Person id.
+            description: User id or role id.
         category:
           type: string
           description: Category captured on the set.
@@ -18804,6 +18928,12 @@ components:
           - deliverable.due_date_changed
           - deliverable.manual
           - deliverable.qc_step
+          - form.outcome.failed
+          - form.outcome.passed
+          - form.outcome.sent_back
+          - field_request.submitted
+          - schedule.recurring
+          - schedule.followup
           description: How the set came to exist. `null` on sets created before this field existed.
           nullable: true
         createdAt:
@@ -18814,6 +18944,18 @@ components:
           type: string
           format: date-time
           description: When the record last changed.
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the form is due. Defaults to the template's offset in days from the day the entry starts. Needs Linked forms and closure or Scheduled forms on.
+        approverOverride:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: A list that stands in for `approvers` on this form. `null` means use `approvers`.
     QCInspectionSetUpdate:
       type: object
       description: Every field is optional. Only the fields you send are changed.
@@ -18821,7 +18963,7 @@ components:
         templateId:
           type: string
           format: uuid
-          description: QC template version the set was filled from.
+          description: The form template the set was started from. Its first inspection is on the template's latest published version.
         rootDeliverableId:
           type: string
           format: uuid
@@ -18848,18 +18990,18 @@ components:
           nullable: true
         assignees:
           type: array
-          description: People asked to fill the form. Defaults to empty.
+          description: People and roles asked to fill the form, as user ids and role ids. Defaults to empty.
           items:
             type: string
             format: uuid
-            description: Person id.
+            description: User id or role id.
         approvers:
           type: array
-          description: People who can approve the result. Defaults to empty.
+          description: People and roles who sign the form, as user ids and role ids. Each item is one slot. Defaults to empty.
           items:
             type: string
             format: uuid
-            description: Person id.
+            description: User id or role id.
         category:
           type: string
           description: Category captured on the set.
@@ -18880,8 +19022,24 @@ components:
           - deliverable.due_date_changed
           - deliverable.manual
           - deliverable.qc_step
+          - form.outcome.failed
+          - form.outcome.passed
+          - form.outcome.sent_back
+          - field_request.submitted
+          - schedule.recurring
+          - schedule.followup
           description: How the set came to exist. `null` on sets created before this field existed.
           nullable: true
+        isArchived:
+          type: boolean
+          description: Send `true` to void the entry. Needs Form entry numbering on. A voided entry can't be restored.
+        approverOverride:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: A list that stands in for `approvers` on this form. `null` means use `approvers`.
     QCInspectionSetSingleResponse:
       type: object
       properties:
@@ -18984,6 +19142,58 @@ components:
                     title:
                       type: string
                       description: Label for the choice.
+        requiresApproval:
+          type: boolean
+          description: "`true` when entries from this version are decided by signatures."
+        approvalMode:
+          type: string
+          enum: [any_one, all, ordered]
+          description: How signatures add up.
+        defaultApprovers:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: User ids and role ids new entries take as their approvers.
+        nudgeAfterHours:
+          type: integer
+          nullable: true
+          description: Hours before an unanswered request reminds its approvers. `null` never.
+        nudgeRepeats:
+          type: boolean
+          description: "`true` to repeat the reminder every `nudgeAfterHours`."
+        escalateAfterNudges:
+          type: integer
+          nullable: true
+          description: Reminders before the request escalates. `null` never.
+        escalationTarget:
+          type: string
+          format: uuid
+          nullable: true
+          description: Who an escalation goes to.
+        dueOffsetDays:
+          type: integer
+          nullable: true
+          description: Days after an entry starts that it is due. `null` for no due date.
+        reminderLeadDays:
+          type: array
+          items:
+            type: integer
+          description: Days before the due date that reminders go.
+        defaultAssignees:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: User ids and role ids new entries take as their assignees.
+        isFieldRequestForm:
+          type: boolean
+          description: "`true` when the version is a field request form."
+        documentControl:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: The override for the header the printed form shows. `null` uses the organization's.
         template:
           type: object
           description: |
@@ -18993,16 +19203,24 @@ components:
             id:
               type: string
               format: uuid
-            organizationId:
+            isArchived:
+              type: boolean
+            archivedAt:
+              type: string
+              format: date-time
+              nullable: true
+            archivedById:
               type: string
               format: uuid
-            createdAt:
+              nullable: true
+            defaultCategoryId:
               type: string
-              format: date-time
-            updatedAt:
+              format: uuid
+              nullable: true
+            defaultSubcategoryId:
               type: string
-              format: date-time
-          additionalProperties: true
+              format: uuid
+              nullable: true
         createdAt:
           type: string
           format: date-time
@@ -19037,6 +19255,18 @@ components:
         hasMore:
           type: boolean
           description: '`true` when another page is available.'
+    QCApprovalView: {"type":"object","description":"An entry's approval, as the entry screen reads it.","properties":{"requiresApproval":{"type":"boolean","description":"`true` when the version the entry is on asks for approval."},"approvalState":{"type":"string","enum":["none","requested","partly_approved","approved","failed","sent_back"],"description":"How the entry got its verdict."},"lockedAt":{"type":"string","format":"date-time","nullable":true,"description":"When an approval locked the entry."},"lockedBy":{"type":"string","format":"uuid","nullable":true,"description":"Who made the approval that locked it."},"mode":{"type":"string","enum":["any_one","all","ordered"],"description":"How signatures add up. An open request keeps the mode it was opened with."},"slots":{"type":"array","items":{"type":"object","properties":{"index":{"type":"integer"},"sourceId":{"type":"string","format":"uuid","description":"The user id or role id as stored."},"holderIds":{"type":"array","items":{"type":"string","format":"uuid"}}}},"description":"One slot per approver-list item that resolves to somebody, with who holds it now."},"request":{"type":"object","additionalProperties":true,"nullable":true,"description":"The latest approval request, or `null`."},"decisions":{"type":"array","items":{"type":"object","additionalProperties":true},"description":"The latest request's signatures."},"evaluation":{"type":"object","additionalProperties":true,"nullable":true,"description":"Where the open request stands, or `null` when none is open."},"canRequest":{"type":"boolean"},"canDecide":{"type":"boolean"},"canFail":{"type":"boolean","description":"`false` on a form that holds a field request in review."},"canReopen":{"type":"boolean"}}}
+    QCEntryLinks: {"type":"object","properties":{"parents":{"type":"array","items":{"$ref":"#/components/schemas/QCEntryLink"}},"children":{"type":"array","items":{"$ref":"#/components/schemas/QCEntryLink"}},"hiddenCount":{"type":"integer"},"hiddenParentCount":{"type":"integer"},"hiddenChildCount":{"type":"integer"},"chainRootId":{"type":"string","format":"uuid","nullable":true}}}
+    QCEntryLink: {"type":"object","properties":{"linkId":{"type":"string","format":"uuid"},"relationshipType":{"type":"string","enum":["corrective_action","reinspection","effectiveness_check"]},"createdAt":{"type":"string","format":"date-time"},"createdBy":{"type":"string","format":"uuid","nullable":true,"description":"`null` for a link a rule or a follow-up raised."},"entry":{"type":"object","description":"The other end.","properties":{"id":{"type":"string","format":"uuid"},"identifier":{"type":"string","nullable":true},"templateName":{"type":"string"},"status":{"type":"string"},"approvalState":{"type":"string"},"isArchived":{"type":"boolean"},"latestInspectionId":{"type":"string","format":"uuid","nullable":true}}}}}
+    QCAnswer: {"type":"object","required":["questionId","options","rows","images"],"properties":{"questionId":{"type":"string","format":"uuid"},"options":{"type":"array","items":{"type":"object","required":["optionId","value"],"properties":{"optionId":{"type":"string","format":"uuid"},"value":{"type":"string"}}}},"rows":{"type":"array","items":{"type":"array","items":{"type":"object","required":["optionId","value"],"properties":{"optionId":{"type":"string","format":"uuid"},"value":{"type":"string"}}}}},"images":{"type":"array","items":{"type":"object","required":["key","name"],"properties":{"key":{"type":"string"},"name":{"type":"string"},"uploadedAt":{"type":"string","format":"date-time"}}}},"signature":{"type":"object","nullable":true,"properties":{"key":{"type":"string"}}}}}
+    QCInspection: {"type":"object","description":"One filled-in copy of a template version inside an entry: the answers, the Pass/Fail result and who reviewed it.","properties":{"id":{"type":"string","format":"uuid"},"organizationId":{"type":"string","format":"uuid"},"qcInspectionSetV2Id":{"type":"string","format":"uuid","nullable":true,"description":"The entry the inspection belongs to."},"qcTemplateVersionId":{"type":"string","format":"uuid","description":"The template version it was filled on."},"answers":{"type":"array","items":{"$ref":"#/components/schemas/QCAnswer"},"description":"One answer per question."},"passed":{"type":"boolean","nullable":true,"description":"The Pass/Fail result. Once recorded it can be switched, never cleared."},"quantity":{"type":"number"},"comment":{"type":"string","nullable":true},"reason":{"type":"string","nullable":true},"appUserId":{"type":"string","format":"uuid"},"createdBy":{"type":"string","format":"uuid"},"reviewedBy":{"type":"string","format":"uuid","nullable":true},"reviewedAt":{"type":"string","format":"date-time","nullable":true},"submittedAt":{"type":"string","format":"date-time","nullable":true},"publicSubmittedAt":{"type":"string","format":"date-time","nullable":true},"identifier":{"type":"string","nullable":true,"description":"The inspection's number, under its entry's."},"sequence":{"type":"integer","nullable":true},"warningCount":{"type":"integer","nullable":true},"blockCount":{"type":"integer","nullable":true},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}}}
+    QCInspectionListResponse: {"type":"object","properties":{"values":{"type":"array","items":{"$ref":"#/components/schemas/QCInspection"}},"hasMore":{"type":"boolean","description":"`true` when another page is available."}}}
+    FormScheduleBody: {"type":"object","required":["templateId","name","preset","startsOn","timeOfDay"],"properties":{"templateId":{"type":"string","format":"uuid","description":"The form template to raise."},"name":{"type":"string","minLength":1,"maxLength":200,"description":"Trimmed first."},"preset":{"oneOf":[{"type":"object","required":["frequency","interval"],"properties":{"frequency":{"type":"string","enum":["daily"]},"interval":{"type":"integer","minimum":1,"maximum":365}}},{"type":"object","required":["frequency","interval","byWeekday"],"properties":{"frequency":{"type":"string","enum":["weekly"]},"interval":{"type":"integer","minimum":1,"maximum":365},"byWeekday":{"type":"array","minItems":1,"items":{"type":"string","enum":["MO","TU","WE","TH","FR","SA","SU"]}}}},{"type":"object","required":["frequency","interval","on"],"properties":{"frequency":{"type":"string","enum":["monthly"]},"interval":{"type":"integer","minimum":1,"maximum":365},"on":{"oneOf":[{"type":"object","required":["kind","day"],"properties":{"kind":{"type":"string","enum":["monthDay"]},"day":{"type":"integer","minimum":1,"maximum":31}}},{"type":"object","required":["kind","nth","weekday"],"properties":{"kind":{"type":"string","enum":["nthWeekday"]},"nth":{"type":"integer","enum":[1,2,3,4,-1],"description":"`-1` is the last."},"weekday":{"type":"string","enum":["MO","TU","WE","TH","FR","SA","SU"]}}}]}}},{"type":"object","required":["frequency","interval"],"properties":{"frequency":{"type":"string","enum":["yearly"]},"interval":{"type":"integer","minimum":1,"maximum":365}}}],"description":"The cadence, as the picker shows it."},"startsOn":{"type":"string","example":"2026-12-21","description":"`YYYY-MM-DD`, on the department's clock."},"timeOfDay":{"type":"string","example":"08:00","description":"`HH:mm`, 24 hours, on the department's clock."},"shopId":{"type":"string","format":"uuid","nullable":true,"description":"The department whose clock the schedule keeps. Without one, the organization's oldest active department, then UTC."},"recurrenceMode":{"type":"string","enum":["fixed","floating"],"default":"fixed"},"assignees":{"type":"array","items":{"type":"string","format":"uuid"},"default":[],"description":"User ids and role ids."}}}
+    FormSchedule: {"type":"object","description":"A template, a cadence and some people that raise a form each time it comes due.","properties":{"id":{"type":"string","format":"uuid"},"organizationId":{"type":"string","format":"uuid"},"templateId":{"type":"string","format":"uuid"},"name":{"type":"string"},"rrule":{"type":"string","description":"The stored rule, derived from `preset`. Read-only."},"dtstartLocal":{"type":"string","description":"The first date and time of day on the schedule's clock. Read-only."},"timezone":{"type":"string","description":"The clock's time zone, kept when the schedule was saved. Read-only."},"shopId":{"type":"string","format":"uuid","nullable":true},"recurrenceMode":{"type":"string","enum":["fixed","floating"]},"assignees":{"type":"array","items":{"type":"string","format":"uuid"}},"nextDueAt":{"type":"string","format":"date-time","nullable":true,"description":"When the next form is due. `null` while paused, and for a floating schedule while its last form is unfinished."},"lastEntryId":{"type":"string","format":"uuid","nullable":true},"pausedAt":{"type":"string","format":"date-time","nullable":true},"pausedBy":{"type":"string","format":"uuid","nullable":true},"pausedReason":{"type":"string","enum":["manual","template_archived","template_draft"],"nullable":true},"missedCount":{"type":"integer"},"lastMissedAt":{"type":"string","format":"date-time","nullable":true},"failedCount":{"type":"integer"},"lastFailedAt":{"type":"string","format":"date-time","nullable":true},"lastFailure":{"type":"string","enum":["no_live_version","no_live_assignees","create_failed"],"nullable":true},"createdBy":{"type":"string","format":"uuid","nullable":true},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}}}
+    FormScheduleListResponse: {"type":"object","properties":{"values":{"type":"array","items":{"$ref":"#/components/schemas/FormSchedule"}},"hasMore":{"type":"boolean","description":"`true` when another page is available."}}}
+    FormFollowupRuleBody: {"type":"object","required":["sourceTemplateId","targetTemplateId","offsetDays","relationshipType"],"properties":{"sourceTemplateId":{"type":"string","format":"uuid"},"targetTemplateId":{"type":"string","format":"uuid"},"offsetDays":{"type":"integer","minimum":0,"maximum":3650,"description":"`0` raises it as soon as the form is finished."},"relationshipType":{"type":"string","enum":["effectiveness_check","reinspection"]}}}
+    FormFollowupRule: {"type":"object","description":"Filling the source template raises the target template some days after the form is finished.","properties":{"id":{"type":"string","format":"uuid"},"organizationId":{"type":"string","format":"uuid"},"sourceTemplateId":{"type":"string","format":"uuid"},"targetTemplateId":{"type":"string","format":"uuid"},"offsetDays":{"type":"integer"},"relationshipType":{"type":"string","enum":["effectiveness_check","reinspection"]},"createdBy":{"type":"string","format":"uuid","nullable":true},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}}}
+    FormFollowupRuleListResponse: {"type":"object","properties":{"values":{"type":"array","items":{"$ref":"#/components/schemas/FormFollowupRule"}},"hasMore":{"type":"boolean","description":"`true` when another page is available."}}}
     Worker:
       type: object
       description: |-

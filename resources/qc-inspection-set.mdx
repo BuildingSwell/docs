@@ -1,83 +1,260 @@
 ---
 title: "QC inspection set"
-description: "Filled-out QC forms and how they came out."
+description: "Filled-out QC forms: their inspections, approval, links to other forms, and how they came out."
 ---
 
-An inspection set is one filled-out QC form: which template version it came from,
-what it was inspected against, and the outcome.
+An inspection set (**Form** or **Entry** in the app, type `qc-inspection-set`) is one form someone fills in, raised from a form template. It holds one or more inspections (type `qc-inspection`): the answers, the Pass/Fail result and who reviewed it. This page lists the set's fields and the calls on it: the set itself, its approval, its links to other forms and its inspections.
 
-Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints).
+Standard CRUD applies to the set. See [standard endpoints](/guides/standard-endpoints). Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`; a call without the permission it needs answers `403` with `missingPermissions`.
+
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `data.templateId` | Template | The form template the set was started from. The first inspection is on the template's latest published version. |
+| `data.status` | Pending, Passed, Failed, Information, Reworked | What the set reads as. Computed on every read and the only status. |
+| `data.approvalState` | Awaiting approval, Partly approved, Approved, Failed, Sent back | How the set got its verdict: `none`, `requested`, `partly_approved`, `approved`, `failed` or `sent_back`. Not the same as `status`. |
+| `data.identifier` | ID | The entry number, such as `NCR-2026-0149`, once Form entry numbering is on. |
+| `data.isArchived` | Voided | `true` when a numbered set was retired. It keeps its number. |
+| `data.assignees` | Assigned to | User ids and role ids named to fill the set in. |
+| `data.approvers` | Approvers | User ids and role ids named to sign. Each item is one slot: a named person, or whoever holds that role now. |
+| `mode` on `GET /qc-inspection-set/<id>/approval` | Any one of them, All of them, in any order, In the order listed | How signatures add up: `any_one`, `all` or `ordered`. |
+| `data.lockedAt` | Locked | Set when an approval froze the set. |
+| `data.dueDate` | Due | When the set is due. |
+| `data.isOverdue` | Overdue | `true` when the due date is past and the set isn't done. |
+| `data.chainRootId` | Linked forms | The oldest unanswered set in the set's chain of links. `null` when it has no links. |
+| `data.triggerKey` | not shown | What started the set. |
+| `relationshipType` on a link | Corrective action, Re-inspection, Effectiveness check | `corrective_action`, `reinspection` or `effectiveness_check`. |
+| `data.checkStatus` | Checks | The latest inspection's validation result: `blocks`, `warnings` or `clean`. Returned by the list and read, not a stored field. |
 
 ## Fields
 
 Every property the API returns for a QC inspection set.
 
 | Field | Type | Notes |
-| ----- | ---- | ----- |
+| --- | --- | --- |
 | `id` | UUID | Unique id. Generated on create unless you supply one. Server-managed. |
 | `organizationId` | UUID | Your organization. Taken from the API key, never from the request body. Read-only. |
-| `templateId` | UUID | QC template version the set was filled from. **Required on create.** |
+| `templateId` | UUID | The form template the set was started from. **Required on create.** |
 | `rootDeliverableId` | UUID \| null | Root order the set belongs to. Set to `null` if that order is ever deleted. |
 | `deliverableId` | UUID \| null | Deliverable the set was inspected against. Set to `null` if that node is ever deleted. |
 | `stageId` | UUID \| null | Station the set was inspected at. Set to `null` if that station is ever deleted. |
 | `projectId` | UUID \| null | Project the set belongs to. Set to `null` if that project is ever deleted. |
 | `phase` | string \| null | Phase name captured when the set was created. |
-| `assignees` | UUID[] | People asked to fill the form. Defaults to empty. |
-| `approvers` | UUID[] | People who can approve the result. Defaults to empty. |
+| `assignees` | UUID[] | User ids and role ids. Defaults to the template's default assignees when Linked forms and closure is on, else empty. |
+| `approvers` | UUID[] | User ids and role ids. Defaults to the template's default approvers when its version asks for approval. |
+| `approverOverride` | UUID[] \| null | A list that stands in for `approvers` on this set. `null` means use `approvers`. |
 | `category` | string \| null | Category captured on the set. |
 | `subcategory` | string \| null | Subcategory captured on the set. |
 | `isReworked` | boolean | `true` when the set was detached by a rework. Defaults to `false`. |
-| `triggerKey` | enum \| null | How the set came to exist. `null` on sets created before this field existed. One of `deliverable.reworked` \| `deliverable.put_on_hold` \| `deliverable.due_date_changed` \| `deliverable.manual` \| `deliverable.qc_step`. |
-| `status` | enum | Outcome, derived on every read from the set's inspections. Read-only, and filterable. One of `pending` \| `passed` \| `failed` \| `information` \| `reworked`. |
+| `triggerKey` | enum \| null | What started the set. `null` on sets created before this field existed. One of `deliverable.reworked`, `deliverable.put_on_hold`, `deliverable.due_date_changed`, `deliverable.manual`, `deliverable.qc_step`, `form.outcome.failed`, `form.outcome.passed`, `form.outcome.sent_back`, `field_request.submitted`, `schedule.recurring` or `schedule.followup`. |
+| `status` | enum | `pending`, `passed`, `failed`, `information` or `reworked`. Derived on every read. Read-only, and filterable. |
+| `approvalState` | enum | `none`, `requested`, `partly_approved`, `approved`, `failed` or `sent_back`. Set by the approval calls. |
+| `lockedAt` | date-time \| null | When an approval locked the set. |
+| `lockedBy` | UUID \| null | Who made the approval that locked it. |
+| `identifier` | string \| null | The entry number. `null` without Form entry numbering. Whatever you send is dropped: only the counter writes it, and it never changes. |
+| `dueDate` | date-time \| null | When the set is due. Set when the set starts and never changed afterwards. |
+| `isOverdue` | boolean | Derived on read. Filterable. |
+| `checkStatus` | enum \| null | `blocks`, `warnings` or `clean`. Derived on read. Filterable. |
+| `isArchived` | boolean | `true` once a numbered set was voided. |
+| `archivedAt` | date-time \| null | When it was voided. |
+| `chainRootId` | UUID \| null | Written only by the link calls. |
+| `hasLinkedRecords` | boolean | `true` when the set has links. Derived on read. |
+| `linkCount` | number | How many links touch the set, both directions. Derived on read. |
 | `latestReviewedBy` | UUID \| null | Who reviewed the most recent inspection. Derived on read. Read-only. |
 | `latestCreatedBy` | UUID \| null | Who created the most recent inspection. Derived on read. Read-only. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
 | `updatedAt` | date-time | When the record last changed. Server-managed. |
 
-## Status is derived, and filterable
+A list read also answers the joins `template` (`name`), `project`, `deliverable`, `rootDeliverable`, `stage` and `inspections`. A list whose `select` names only plain fields leaves `inspections`, `project` and `rootDeliverable` out of each row, and a `select` can't name `inspections`.
 
-`status` is computed on every read from the inspections underneath the set, so you
-cannot write it. The precedence is worth knowing:
+A real answer from `GET /qc-inspection-set?pageSize=1`, with the joins and the answers left out:
 
-1. A set detached by rework always reads `reworked`.
-2. Otherwise the most recently touched inspection decides: `failed` if anything
-   failed, `passed` if it passed, `information` for a questions-only record.
-3. An empty set stays `pending`.
+```json
+{
+  "values": [
+    {
+      "id": "<entryId>",
+      "rootDeliverableId": "<deliverableId>",
+      "deliverableId": "<deliverableId>",
+      "projectId": "<projectId>",
+      "templateId": "<templateId>",
+      "approvers": [],
+      "assignees": ["<userId>"],
+      "isReworked": false,
+      "triggerKey": null,
+      "identifier": "ENT-00010",
+      "isArchived": false,
+      "approverOverride": null,
+      "approvalState": "none",
+      "lockedAt": null,
+      "lockedBy": null,
+      "dueDate": null,
+      "chainRootId": null,
+      "status": "failed",
+      "checkStatus": "clean",
+      "hasLinkedRecords": false,
+      "isOverdue": false,
+      "linkCount": 0
+    }
+  ],
+  "hasMore": true
+}
+```
 
-Because it is a computed column rather than a stored one, you can still filter and
-group on it:
+## Rules
+
+### Status is derived, and filterable
+
+`status` is computed on every read, so you can't write it. A set marked reworked reads `reworked`. Otherwise it follows the most recently touched inspection:
+
+| Latest inspection | `status` |
+| --- | --- |
+| Failed | `failed` |
+| Passed | `passed` |
+| No verdict on a version with no Pass/Fail, when the set was raised by On Hold or Due date change, or its inspection was submitted | `information` |
+| Anything else, or no inspection | `pending` |
+
+The list's filters use the same expression, so a filter and a badge never disagree.
 
 ```http
 GET /qc-inspection-set?status=failed
 ```
 
-## Where a set came from
+### A set starts on a template's latest published version
 
-`triggerKey` tells you why the set exists, which matters when you are separating
-inspections someone chose to run from ones the system opened automatically:
+`POST /qc-inspection-set` creates the set and its first inspection, pinned to the template's highest-numbered published version. A draft is never pinned. The set keeps that version when newer ones publish. `POST /qc-inspection` adds an inspection afterwards, on the version you send.
 
-| Value | Meaning |
-| ----- | ------- |
-| `deliverable.qc_step` | The routine QC step in a process. |
-| `deliverable.manual` | Someone started the form by hand. |
-| `deliverable.reworked` | Opened automatically when a deliverable was reworked. |
-| `deliverable.put_on_hold` | Opened automatically when a deliverable went on hold. |
-| `deliverable.due_date_changed` | Opened automatically when a due date changed. |
+```text
+400 "This form template has no published version yet. Publish it before creating entries from it."
+400 "That template is archived. Restore it, or pick another template."
+```
 
-`null` means the set predates the field.
+### A set is filed by its deliverable
 
-## Links that survive deletion
+A set may name a deliverable, its root and a project. The server fills the stage and phase from the deliverable. A set with no deliverable keeps the stage its creator sent and has no phase. A `stageId` must be a UUID.
 
-`rootDeliverableId`, `deliverableId`, `stageId`, and `projectId` are all set to
-`null` if what they point at is ever deleted. The QC record itself is kept, because
-losing the inspection history along with the work is worse than losing the link.
+```text
+400 "That stage isn't the stage of this entry's deliverable."
+```
+
+### The due date is set at the start
+
+A set's `dueDate` is set when it starts: the value you send, or the pinned version's offset in days from the day it starts, or `null` when you send `null`. A `PATCH` that names `dueDate` is refused. Naming a due date on create needs Linked forms and closure or Scheduled forms on, and a key that is present, `null` included, counts as naming one.
+
+```text
+400 "A form's due date is set when it is started and can't be changed afterwards."
+403 "Linked forms and closure is not enabled for this organization."
+```
+
+### The entry number is minted once
+
+With Form entry numbering on, a set gets its `identifier` the moment it is created, from its template's format or the company-wide one. A draft has one too, so an abandoned draft leaves a gap. Without the setting, `identifier` is `null`.
+
+### Deleting voids a numbered set
+
+With Form entry numbering on for the organization, `DELETE /qc-inspection-set/<id>` voids the set: it keeps its number and reads as voided. With it off, the call deletes the set for good and detaches its links. A voided set refuses every change and takes no new inspection, and voiding is one way. A `PATCH` that sets `isArchived` true voids it the same way, and needs the same setting.
+
+```text
+409 "This entry was voided, so it can't be changed."
+409 "A voided entry cannot be restored."
+400 "Voiding form entries is not enabled for this organization."
+```
+
+An approved set is never deleted, whatever the numbering setting, and neither is one that carries signatures.
+
+```text
+409 "This form was approved, so it can't be deleted."
+409 "This form carries approval signatures, so it can't be deleted."
+```
+
+<Note>
+A form with approval is decided by signatures, never by someone marking Pass or Fail, and an approved form is locked and can't be deleted. Most ERP systems let an administrator edit or delete a signed record.
+</Note>
+
+### Only assignees fill a set
+
+With Linked forms and closure on, only a set's assignees and an admin may fill it in: a person named in `assignees`, or one holding a role named there. A set with nobody assigned is an admin's alone. With it off, nobody is held to assignment. The check runs on a `PATCH` of the set, on an answer, comment, photo or verdict save on its inspections, and a change of quantity alone is not filling. Starting a form, linking it and deciding an approval are not filling it.
+
+```text
+403 "Only this form's assignees and an admin can fill it in."
+403 "Only an admin can change who a form is assigned to."
+```
+
+### An approver signs, and an admin doesn't sign on authority
+
+Only the people a set names as approvers, directly or through a role, can approve, fail or send it back. A role is read when the request opens and when it is judged. An approver list that resolves to nobody is open: anyone who can update the set may decide it.
+
+```text
+403 "You are not allowed to approve or fail this form."
+403 "Admins no longer sign on admin authority. Add yourself to this form's approvers to sign it."
+409 "It is not your turn to sign this form yet."
+```
+
+### Three modes fold signatures into a decision
+
+`any_one` is approved by the first approval from any slot. `all` is approved when every slot has an approval. `ordered` is approved when every slot has one, taken in list order, and only the first slot not yet signed may sign. The first Fail or Send back ends the request whatever the mode. A request keeps the mode, approvers and reminder settings it was opened with.
+
+### An approved set is locked
+
+An approved set can't be edited, and neither can its inspections. It refuses every change except voiding, moving with its deliverable, the reworked flag and the approval fields. `PATCH /qc-inspection/<id>`, `POST /qc-inspection` and `PATCH /qc-inspection-set/<id>` all refuse it. An approver reopens it with `POST /qc-inspection-set/<id>/approval/reopen`.
+
+```text
+409 "This form was approved and is locked. An approver has to reopen it first."
+```
+
+### Waiting for approval freezes the content
+
+While a request is open, the answers, title, photos, signatures and inspections are frozen, and no inspection can be added. Send back is the way back to editing.
+
+```text
+409 "This form is waiting for approval, so it can't be changed. An approver can send it back if something needs fixing."
+409 "This form is waiting for approval, so it can't take another inspection until it is decided or sent back."
+```
+
+### On an approval form the verdict is the approval
+
+On a form whose version asks for approval, `passed` is written only by a decision. A `PATCH /qc-inspection/<id>` carrying `passed` is refused. A form filled before approval was turned on keeps its result.
+
+```text
+409 "This form is approved rather than marked Pass or Fail directly. Send it for approval, and the approver's decision records the verdict."
+```
+
+### A link never loops or repeats
+
+A link says one set answers another: the child is the form raised, the parent is the form it answers. `POST /qc-inspection-set/<id>/links` refuses a link that would put a form under itself, close a loop or repeat a link, and a chain holds at most 1,000 sets. The same pair with a different type is a second link. A locked or approved set can be linked and unlinked.
+
+```text
+409 "A form can't be linked to itself."
+409 "That link would make a loop: the form you're linking to already answers this one."
+409 "These two forms are already linked that way."
+409 "A chain of linked forms holds at most 1,000 forms, and this link would take it past that."
+```
+
+Only the three `/links` calls need Linked forms and closure on: otherwise `403 "Linked forms and closure is not enabled for this organization."`, reads included. The setting guards those three calls, not the rest of `/qc-inspection-set`.
+
+### An inspection is deleted under guards
+
+`DELETE /qc-inspection/<id>` gives the inspection's quantity back to the QC step's pending pool. A recorded Pass/Fail result is deleted only by an approver of its set. A recorded result can't be cleared by a `PATCH`, only switched.
+
+```text
+409 "This form was approved, so it can't be deleted."
+409 "This form is waiting for approval, so it can't be deleted until it is decided or sent back."
+409 "This inspection carries approval signatures, so it can't be deleted."
+403 "A recorded Pass/Fail result can only be deleted by an approver."
+409 "A recorded Pass/Fail result can't be cleared."
+```
+
+### An entry you can't see is not found
+
+The approval calls and the three link calls answer `404 "No form entry with that id."` for a set the caller can't read, and never `403`. A link id that belongs to another chain answers `404 "Link not found"`.
 
 ## What you can write
 
-Everything else in the table above is set by BuildingSwell.
+Everything else in the fields table is set by BuildingSwell.
 
 | Field | On create | On update |
-| ----- | --------- | --------- |
+| --- | --- | --- |
 | `templateId` | Required | Yes |
 | `rootDeliverableId` | Optional | Yes |
 | `deliverableId` | Optional | Yes |
@@ -86,17 +263,217 @@ Everything else in the table above is set by BuildingSwell.
 | `phase` | Optional | Yes |
 | `assignees` | Optional | Yes |
 | `approvers` | Optional | Yes |
+| `approverOverride` | Optional | Yes |
 | `category` | Optional | Yes |
 | `subcategory` | Optional | Yes |
 | `isReworked` | Optional | Yes |
 | `triggerKey` | Optional | Yes |
+| `dueDate` | Optional | Refused |
+| `isArchived` | Optional | Yes, to void |
 
-## Deleting
+## Common tasks
 
-<Warning>
-  **`DELETE /qc-inspection-set/{id}` is destructive.**
+### Read a set's approval
 
-  Permanently removes the set and the inspections under it, which is your QC record for that work. This cannot be undone and there is no archive for QC sets.
-</Warning>
+```bash
+curl "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
 
-See [archiving and deleting](/guides/archiving-and-deleting) for the full picture across resources.
+A real answer for a set whose version doesn't ask for approval:
+
+```json
+{
+  "requiresApproval": false,
+  "approvalState": "none",
+  "lockedAt": null,
+  "lockedBy": null,
+  "mode": "any_one",
+  "slots": [],
+  "request": null,
+  "decisions": [],
+  "evaluation": null,
+  "canRequest": false,
+  "canDecide": false,
+  "canFail": true,
+  "canReopen": false
+}
+```
+
+The four `can` answers are affordances for a screen. The server judges each again on the write. `canRequest` is `true` when approval is required, the set isn't locked, no request is open, and the caller is an assignee or an approver, or the set has nobody assigned and the caller may update it.
+
+### Ask for approval
+
+The call opens a request on the set's latest inspection and submits the inspection when it wasn't submitted. The body is optional: `locationCapture` and `originInteractionId`, as a finish takes.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/request" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+It answers `200` with the request itself, not wrapped: among its fields are `id`, `entryId`, `inspectionId`, `requestedBy`, `status` (`open` or `closed`), `mode` and `approverIds`. The set the examples read doesn't ask for approval, so the page shows no real answer. When the set has assignees, an assignee or an approver sends it.
+
+### Decide an approval
+
+`outcome` is `approved`, `failed` or `sent_back`. A send-back needs a `note` of up to 4,000 characters.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/decide" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "outcome": "sent_back", "note": "The weld photos are missing." }'
+```
+
+It answers `200` with `{ "decision": ..., "evaluation": ... }`: the signature and where the request stands. A request that ends sets `approvalState`. Approved writes a Pass verdict on the inspection and locks the set. Failed writes a Fail verdict and leaves it unlocked. Sent back writes no verdict and leaves it unlocked.
+
+### Correct a send-back note
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/decision/<decisionId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "note": "The weld photos and the torque reading are missing." }'
+```
+
+It answers `200` with `{ "decision": ... }`.
+
+### Reopen an approved set
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/reopen" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `200` with `{ "ok": true }`. The set is unlocked, its approval state is cleared, and the inspection's Pass/Fail result and reviewer are cleared.
+
+### Read a set's links
+
+```bash
+curl "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/links" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+A real answer for a set with no links:
+
+```json
+{
+  "parents": [],
+  "children": [],
+  "hiddenCount": 0,
+  "hiddenParentCount": 0,
+  "hiddenChildCount": 0,
+  "chainRootId": null
+}
+```
+
+Each item of `parents` (the forms this one answers) and `children` (the forms raised against it) is `{ linkId, relationshipType, createdAt, createdBy, entry }`, oldest first. `entry` summarizes the other end: `id`, `identifier`, `templateName`, `status`, `approvalState`, `isArchived` and `latestInspectionId`. A link to a set the caller can't read is counted in the hidden figures and never listed.
+
+### Link a set under another
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/links" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "parentEntryId": "<parentEntryId>", "relationshipType": "corrective_action" }'
+```
+
+It answers `201` with `{ "link": ... }`, the new link. A link made by a person records them in `createdBy`.
+
+### Remove a link
+
+```bash
+curl -X DELETE "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/links/<linkId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `200` with `{ "ok": true }`. Both ends' chains are worked out again.
+
+### Add an inspection to a set
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "qcTemplateVersionId": "<versionId>", "qcInspectionSetV2Id": "<entryId>", "quantity": 1 }'
+```
+
+It answers `201` with `{ "qcInspection": ... }`, the inspection. Its fields are in the table below.
+
+### Save an inspection
+
+`PATCH /qc-inspection/<id>` saves any of `answers`, `comment`, `quantity`, `passed`, `qcTemplateVersionId`, `reason` and `submittedAt`. A save carrying `passed` records the saving person as reviewer, with the time. A save carrying `submittedAt` records the time of the save, not the value sent. A field the schema doesn't list is dropped.
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/qc-inspection/<inspectionId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "answers": [{ "questionId": "<questionId>", "options": [{ "optionId": "<optionId>", "value": "Square" }], "rows": [], "images": [] }],
+    "comment": "Checked at the bench."
+  }'
+```
+
+It answers `200` with `{ "qcInspection": ... }`.
+
+### Read an entry's inspections
+
+```bash
+curl "https://api.buildingswell.com/api/v2/qc-inspection?qcInspectionSetV2Id=<entryId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `200` with `{ "qcInspections": [...] }`. The key that checks these examples lacks **Form Entries** read on inspections, so this answer is unchecked.
+
+### The inspection's fields
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | UUID | Unique id. |
+| `qcInspectionSetV2Id` | UUID \| null | The set the inspection belongs to. |
+| `qcTemplateVersionId` | UUID | The template version it was filled on. |
+| `answers` | object[] | One per question: `questionId`, `options` (each `optionId` and `value`), `rows`, `images` (each `key`, `name` and an optional `uploadedAt`) and `signature` (`{ key }`). Who uploaded a photo comes from the session. |
+| `passed` | boolean \| null | The Pass/Fail result. Once recorded it can be switched, never cleared. |
+| `quantity` | number | How many units were inspected. |
+| `comment`, `reason` | string \| null | Free text. |
+| `reviewedBy`, `reviewedAt` | UUID, date-time \| null | Set by a save carrying `passed`. |
+| `submittedAt` | date-time \| null | When it was submitted. |
+| `identifier` | string \| null | The inspection's number, under its set's. |
+| `warningCount`, `blockCount` | number \| null | Validation results on the answers. |
+| `createdBy`, `appUserId`, `createdAt`, `updatedAt` | | Server-managed. |
+
+## In the API
+
+Entry reads need **Form Entries** read, which includes read on templates, template versions, projects, departments, categories and stages.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| List, read, count, query or group sets | `GET /qc-inspection-set`, `GET /qc-inspection-set/<id>`, `GET /qc-inspection-set/count`, `POST /qc-inspection-set/count`, `POST /qc-inspection-set/query`, `POST /qc-inspection-set/group-and-count` | **Form Entries** (`qc_inspection_set_v2` read) | `400` for a filter value that does not fit its field |
+| Start a set | `POST /qc-inspection-set` | **Form Entries** (`qc_inspection_set_v2` create) | `400 "That template is archived. Restore it, or pick another template."`, `400 "This form template has no published version yet. Publish it before creating entries from it."`, `403 "Linked forms and closure is not enabled for this organization."` |
+| Change a set, void it with `isArchived` true, or try to restore it with `isArchived` false | `PATCH /qc-inspection-set/<id>` | **Form Entries** (`qc_inspection_set_v2` update); delete as well to void | `400 "A form's due date is set when it is started and can't be changed afterwards."`, `403 "Only this form's assignees and an admin can fill it in."`, `403 "Only an admin can change who a form is assigned to."`, `409` for a locked or waiting set, `409 "This entry was voided, so it can't be changed."`, `400 "Voiding form entries is not enabled for this organization."`, `409 "A voided entry cannot be restored."` |
+| Void or delete a set | `DELETE /qc-inspection-set/<id>` | **Form Entries** (`qc_inspection_set_v2` delete) | `409 "This form was approved, so it can't be deleted."`, `409 "This form carries approval signatures, so it can't be deleted."` |
+| Read a set's approval | `GET /qc-inspection-set/<id>/approval` | **Form Entries** (`qc_inspection_set_v2` read) | `404 "No form entry with that id."` for a set the caller can't see |
+| Ask for approval | `POST /qc-inspection-set/<id>/approval/request` | **Form Entries** (`qc_inspection_set_v2` update) | `400 "This form's template does not use approvals."`, `400 "This form has nothing to approve yet."`, `409 "This form is approved and locked. Reopen it before asking again."`, `409 "This form is already waiting for approval."`, `403 "Only somebody this form is assigned to, or one of its approvers, can send it for approval."`, `404` as the read |
+| Decide an approval | `POST /qc-inspection-set/<id>/approval/decide` | **Form Entries** (`qc_inspection_set_v2` update), and being an approver of the set | `400 "Say what needs fixing when you send a form back."`, `409 "No approval is pending on this form."`, `409 "This approval has already been decided."`, `409 "It is not your turn to sign this form yet."`, `403 "You are not allowed to approve or fail this form."`, `404` as the read |
+| Correct a send-back note | `PATCH /qc-inspection-set/<id>/approval/decision/<decisionId>` | **Form Entries** (`qc_inspection_set_v2` update), and being the note's author | `403 "You can only edit a note you wrote."`, `400 "Only the note on a send-back can be changed."`, `404 "No decision with that id."` |
+| Reopen an approved set | `POST /qc-inspection-set/<id>/approval/reopen` | **Form Entries** (`qc_inspection_set_v2` update), and being an approver of the set | `409 "This form is not locked."`, `403 "Only an approver can reopen this form."`, `404` as the read |
+| Read a set's links | `GET /qc-inspection-set/<id>/links` | **Form Entries** (`qc_inspection_set_v2` read) | `403 "Linked forms and closure is not enabled for this organization."`, `404` for a set the caller can't see |
+| Link a set under another | `POST /qc-inspection-set/<id>/links` | **Form Entries** (`qc_inspection_set_v2` update) on the set, read on the parent | `409 "A form can't be linked to itself."`, `409 "That link would make a loop: the form you're linking to already answers this one."`, `409 "These two forms are already linked that way."`, `409` for a chain past 1,000, `404 "Form entry not found"`, `403 "Linked forms and closure is not enabled for this organization."` |
+| Remove a link | `DELETE /qc-inspection-set/<id>/links/<linkId>` | **Form Entries** (`qc_inspection_set_v2` update) on the set, read on the other end | `404 "Link not found"`, `403 "Linked forms and closure is not enabled for this organization."` |
+| Read an entry's inspections | `GET /qc-inspection?qcInspectionSetV2Id=<id>` | **Form Entries** (`qc_inspection` read) | `400` for a missing or bad `qcInspectionSetV2Id` |
+| Read, count, query or group inspections | `GET /qc-inspection/<id>`, `GET /qc-inspection/count`, `POST /qc-inspection/count`, `POST /qc-inspection/query`, `POST /qc-inspection/group-and-count` | **Form Entries** (`qc_inspection` read) | none of its own |
+| Add an inspection to a set | `POST /qc-inspection` | **Form Entries** (`qc_inspection` create) | `409` for a voided set or one waiting for approval |
+| Save answers, a comment, a quantity, Pass/Fail or a submit | `PATCH /qc-inspection/<id>` | **Form Entries** (`qc_inspection` update) | `409 "A recorded Pass/Fail result can't be cleared."`, `409` for a locked, waiting or voided set, `403 "Only this form's assignees and an admin can fill it in."`, `409` when approval owns the verdict |
+| Delete an inspection | `DELETE /qc-inspection/<id>` | **Form Entries** (`qc_inspection` delete) | `404 "QC Inspection not found"`, `409 "This form was approved, so it can't be deleted."`, `409 "This form is waiting for approval, so it can't be deleted until it is decided or sent back."`, `409 "This inspection carries approval signatures, so it can't be deleted."`, `403 "A recorded Pass/Fail result can only be deleted by an approver."` |
+
+## Not in this API
+
+There is no call that deletes many sets at once. The spreadsheet and archive exports of sets, the no-login links that let someone fill a form without signing in, and the PDF and ZIP downloads are left out of this reference.
+
+## Related
+
+- [QC template](/resources/qc-template) lists the template versions a set is filled from.
+- [Form schedules](/resources/form-schedule) raise a set on a cadence.
+- [Form follow-up rules](/resources/form-followup-rule) raise a set after another is finished.
+- [Archiving and deleting](/guides/archiving-and-deleting) compares deletes across resources.

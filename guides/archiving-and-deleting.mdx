@@ -97,7 +97,7 @@ POST /deliverable/restore/batch
 ```
 
 <Note>
-  Not every resource is archivable. Work sessions and QC records have no `isArchived` field. Documents do support archive and restore through `isArchived`; the Hub archived view uses `archived=true`.
+  Not every resource is archivable. Work sessions have no `isArchived` field. A QC inspection set carries `isArchived` to mean voided, which only a delete or a patch with `isArchived` true sets, and only with Form entry numbering on. Documents do support archive and restore through `isArchived`; the Hub archived view uses `archived=true`.
 </Note>
 
 ## What each delete actually does
@@ -113,8 +113,8 @@ first, some are refused outright.
 | [Work session](/resources/deliverable-work-sessions) | Removes the session and its hours. No archive exists for sessions. |
 | [Dependency](/resources/deliverable-dependencies) | Removes the link and re-rolls the successor's dates. Both deliverables stay. |
 | [Document](/resources/document) | Permanently removes the document. PATCH `isArchived` to retain it instead. |
-| [QC inspection set](/resources/qc-inspection-set) | Removes the set and the inspections under it, which is your QC record for that work. |
-| [QC template](/resources/qc-template) | Fails with `409` while any inspection set still references the version. |
+| [QC inspection set](/resources/qc-inspection-set) | With Form entry numbering on, voids the set: it keeps its number and reads as voided. Without it, removes the set and the inspections under it for good. Refused with `409` for an approved set and for one that carries approval signatures. |
+| [QC template](/resources/qc-template) | No delete call. Read only. |
 | [Person](/resources/worker) | Always fails with `403`. People are archived, never deleted. |
 | [Role](/resources/role) | Removes the role. Users assigned to it are left without permissions. |
 | [User](/resources/organization-member) | Removes the membership and cuts the person's access. Deactivate instead. |
@@ -179,10 +179,9 @@ you are deleting, and the database is protecting it:
 }
 ```
 
-The three you will actually hit are projects, which always own a Jobsite, stations
-that a team or route step is still assigned to, and QC template versions that
-inspection sets still reference. In every case the answer is to archive, or to
-remove the referencing records first.
+The two you will actually hit are projects, which always own a Jobsite, and stations
+that a team or route step is still assigned to. In every case the answer is to
+archive, or to remove the referencing records first.
 
 ## Picking between them
 
