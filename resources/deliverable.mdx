@@ -276,7 +276,7 @@ Add `?returnLeftovers=false` to keep the order's reservations when it turns `don
 
 `set-percentage` is not allowed on `qcstep` nodes.
 
-Responds `200` with `{ "kickedWorkers": [...] }`, the ids of anyone whose open work
+Responds `200` with `{ "kickedWorkers": [...], ... }`, among them `bypassedRequiredQcSteps` (the required QC steps that were passed over, each `{ id, name }`) and, when the call returned leftovers or recorded work, their fields. `kickedWorkers` holds the ids of anyone whose open work
 sessions and daily-plan assignments were stopped because their deliverable reached
 `done`. It does not return the updated node, so re-read it if you need the new
 `progress`.
@@ -350,7 +350,7 @@ X-API-Key: <your key>
 { "projectId": "<projectId>", "reservations": "keep" }
 ```
 
-Send `projectId: null` to take the order out of its project. `reservations` is `keep` (the default) or `return`. Answers `200` with `{ "value": { "fromProjectId", "returned": [{ "itemId", "quantity" }] } }`. Needs `deliverable` update, with `projectId` writable for your role. Refusals: `404 "Order not found."`, `404 "Project not found."`, `400 "Only an order can move to another project."`, `400 "That project is archived. Restore it or pick another project."`, `403 "Your role can't change this order's project, so nothing changed."`. With `reservations: "return"` and an archived current project, `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`.
+Send `projectId: null` to take the order out of its project. `reservations` is `keep` (the default) or `return`. Answers `200` with `{ "value": { "fromProjectId", "returned": [{ "itemId", "quantity" }] } }`. Needs `deliverable` update, with `projectId` writable for your role. Refusals: `404 "Order not found."`, `404 "Project not found."`, `400 "Only an order can move to another project."`, `400 "That project is archived. Restore it or pick another project."`, `403 "Your role can't change this order's project, so nothing changed."`, and, when `deliverable` update is refused, `403 "Action 'update' not allowed on deliverable"` or, for an order outside your `deliverable` update rows, `403 "Access denied: 'update' not permitted on this deliverable"`. With `reservations: "return"` and an archived current project, `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`.
 
 ### Change a node's route
 
