@@ -61,7 +61,12 @@ A line linked to a purchase order line (`purchaseOrderLineId` not `null`, or set
 - Raising `quantityExpected` (lowering it is allowed): `"Schedule more of a purchase order line from the purchase order."`
 - Restoring an archived line with `isArchived` `false`: `"Schedule this purchase order line again from the purchase order."`
 
-On a line with no purchase order line, the standard create and edit can set an owner. The count fields (`quantityCounted`, `quantityDamaged`, `quantityHeld`, `quantityRefused`) are written by receiving and reconcile calls only.
+On a line with no purchase order line, the standard create and edit can set an owner (`projectId`, `orderDeliverableId`), with two refusals when the call changes it:
+
+- On an outbound or transfer delivery, an order owner is refused: `400 "Material shipped on a delivery is for a project, not an order."` A project or no owner is allowed.
+- On an inbound delivery, once the line has received something (`quantityActual` above zero), any owner change is refused: `400 "This line has already been received, so its owner can't change."`
+
+The standard create and edit also guard `quantityActual`. On an inbound line, a call that changes it is refused: `400 "What was received is recorded by receiving. Count the delivery, or correct it in the reconcile queue."` Receiving and the reconcile queue write it together with the stock they post. On an outbound or transfer line, a `quantityActual` above `quantityExpected` is refused: `400 "Delivered quantity must be between 0 and {quantityExpected}."`, with the line's own `quantityExpected` in place of the placeholder. The count fields (`quantityCounted`, `quantityDamaged`, `quantityHeld`, `quantityRefused`) are written by receiving and reconcile calls only.
 
 `loadedAt` and `unloadedAt` are checklist timestamps; `quantityActual` is the delivered/received quantity. Receiving and completion actions update quantities and stock. A terminal or cancelled delivery locks its manifest against further writes. DELETE archives a line; it does not reverse posted stock.
 
