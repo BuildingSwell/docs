@@ -389,6 +389,7 @@
               "PUT /qc-inspection-set/bulk",
               "GET /qc-template",
               "GET /qc-template/{id}",
+              "GET /qc-template/by-template",
               "GET /qc-template/count",
               "POST /qc-template/count",
               "POST /qc-template/query",

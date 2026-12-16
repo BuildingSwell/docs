@@ -92,8 +92,34 @@ Each entry of a question's `rules` is a validation rule, checked against the fil
 </Warning>
 
 Available endpoints: `GET /qc-template`, `GET /qc-template/{id}`,
-`GET /qc-template/count`, `POST /qc-template/count`, `POST /qc-template/query`,
+`GET /qc-template/by-template`, `GET /qc-template/count`, `POST /qc-template/count`, `POST /qc-template/query`,
 `POST /qc-template/group-and-count`.
+
+## One row per template
+
+`GET /qc-template/by-template` answers one row per template: its latest published version, searchable by name with `search` and filterable by the version's fields. A template with no published version is left out, and archived templates are left out unless you send `includeArchived=true`. `select` may name columns only: an aggregate answers `400 "by-template selects columns only."`. It needs the same **Form Templates** read as the list.
+
+```bash
+curl "https://api.buildingswell.com/api/v2/qc-template/by-template?select=id,qcTemplateId,name&pageSize=2" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+A real answer, with the template's id fields left out of `template`:
+
+```json
+{
+  "values": [
+    {
+      "id": "<versionId>",
+      "qcTemplateId": "<templateId>",
+      "name": "Daily safety check",
+      "versionNumber": 1,
+      "template": { "id": "<templateId>", "isArchived": false }
+    }
+  ],
+  "hasMore": true
+}
+```
 
 ## Pass/fail versus questions-only
 

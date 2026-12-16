@@ -4214,6 +4214,40 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /qc-template/by-template:
+    get:
+      tags:
+      - QC
+      summary: List QC templates, latest published version of each
+      description: |-
+        One row per template: its latest published version. A template with no published version is left out, and so is an archived one unless `includeArchived=true`. Supports pagination, `search` on `name`, and filters on the version's fields. `select` may name columns only, otherwise `400 "by-template selects columns only."`.
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/filter'
+      - name: includeArchived
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Set `true` to include archived templates.
+      responses:
+        '200':
+          description: A page of QC template versions, one per template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QCTemplateVersionListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /qc-template/count:
     get:
       tags:

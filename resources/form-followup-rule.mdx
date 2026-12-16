@@ -54,6 +54,8 @@ Each time a form on the source template is finished, every rule on that template
 
 ### A template is never its own follow-up
 
+`POST /form-followup-rules` and `PUT /form-followup-rules/<id>` both refuse a rule whose source and target template are the same. The body is checked before anything else, so the refusal comes ahead of the template checks.
+
 ```text
 400 "A form can't be its own follow-up."
 ```
@@ -100,6 +102,8 @@ curl "https://api.buildingswell.com/api/v2/form-followup-rules?pageSize=1" \
 ```json
 { "values": [], "hasMore": false }
 ```
+
+That is the real answer on the test environment, which holds no rules, so the shape of a rule row isn't shown here.
 
 ### Save a rule
 
@@ -152,10 +156,12 @@ Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is 
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| List, read, count, query or group rules | `GET /form-followup-rules`, `GET /form-followup-rules/<id>`, `GET /form-followup-rules/count`, `POST /form-followup-rules/count`, `POST /form-followup-rules/query`, `POST /form-followup-rules/group-and-count` | **Form Follow-ups** (`form_followup_rule` read) | `403 "Scheduled forms is not enabled for this organization."`; `404` for an id the caller can't read |
+| List, read, count, query or group rules | `GET /form-followup-rules`, `GET /form-followup-rules/<id>`, `GET /form-followup-rules/count`, `POST /form-followup-rules/count`, `POST /form-followup-rules/query`, `POST /form-followup-rules/group-and-count` | **Form Follow-ups** (`form_followup_rule` read) | `403 "Scheduled forms is not enabled for this organization."`; `404 "No form_followup_rule with that id."` for an id that doesn't exist or the caller can't read |
 | Save a rule | `POST /form-followup-rules` | **Form Follow-ups** (`form_followup_rule` create) | `400 "A form can't be its own follow-up."`, `409 "This template already has a follow-up rule for that target."`, `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "Selected QC template must have a live version."`, `403 "Scheduled forms is not enabled for this organization."` |
 | Replace a rule | `PUT /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` update) | `404 "Follow-up rule not found."`, and the refusals of the save |
 | Delete a rule | `DELETE /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` delete) | `403 "Scheduled forms is not enabled for this organization."` |
+
+{/* api-check: code 404 "No form_followup_rule with that id." -- packages/server/src/platform/api/factory/index.ts */}
 
 ## Related
 

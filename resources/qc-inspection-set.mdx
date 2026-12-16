@@ -11,21 +11,21 @@ Standard CRUD applies to the set. See [standard endpoints](/guides/standard-endp
 
 | API name | Label in the app | What it means |
 | --- | --- | --- |
-| `data.templateId` | Template | The form template the set was started from. The first inspection is on the template's latest published version. |
-| `data.status` | Pending, Passed, Failed, Information, Reworked | What the set reads as. Computed on every read and the only status. |
-| `data.approvalState` | Awaiting approval, Partly approved, Approved, Failed, Sent back | How the set got its verdict: `none`, `requested`, `partly_approved`, `approved`, `failed` or `sent_back`. Not the same as `status`. |
-| `data.identifier` | ID | The entry number, such as `NCR-2026-0149`, once Form entry numbering is on. |
-| `data.isArchived` | Voided | `true` when a numbered set was retired. It keeps its number. |
-| `data.assignees` | Assigned to | User ids and role ids named to fill the set in. |
-| `data.approvers` | Approvers | User ids and role ids named to sign. Each item is one slot: a named person, or whoever holds that role now. |
+| `templateId` | Template | The form template the set was started from. The first inspection is on the template's latest published version. |
+| `status` | Pending, Passed, Failed, Information, Reworked | What the set reads as. Computed on every read and the only status. |
+| `approvalState` | Awaiting approval, Partly approved, Approved, Failed, Sent back | How the set got its verdict: `none`, `requested`, `partly_approved`, `approved`, `failed` or `sent_back`. Not the same as `status`. |
+| `identifier` | ID | The entry number, such as `NCR-2026-0149`, once Form entry numbering is on. |
+| `isArchived` | Voided | `true` when a numbered set was retired. It keeps its number. |
+| `assignees` | Assigned to | User ids and role ids named to fill the set in. |
+| `approvers` | Approvers | User ids and role ids named to sign. Each item is one slot: a named person, or whoever holds that role now. |
 | `mode` on `GET /qc-inspection-set/<id>/approval` | Any one of them, All of them, in any order, In the order listed | How signatures add up: `any_one`, `all` or `ordered`. |
-| `data.lockedAt` | Locked | Set when an approval froze the set. |
-| `data.dueDate` | Due | When the set is due. |
-| `data.isOverdue` | Overdue | `true` when the due date is past and the set isn't done. |
-| `data.chainRootId` | Linked forms | The oldest unanswered set in the set's chain of links. `null` when it has no links. |
-| `data.triggerKey` | not shown | What started the set. |
+| `lockedAt` | Locked | Set when an approval froze the set. |
+| `dueDate` | Due | When the set is due. |
+| `isOverdue` | Overdue | `true` when the due date is past and the set isn't done. |
+| `chainRootId` | Linked forms | The oldest unanswered set in the set's chain of links. `null` when it has no links. |
+| `triggerKey` | not shown | What started the set. |
 | `relationshipType` on a link | Corrective action, Re-inspection, Effectiveness check | `corrective_action`, `reinspection` or `effectiveness_check`. |
-| `data.checkStatus` | Checks | The latest inspection's validation result: `blocks`, `warnings` or `clean`. Returned by the list and read, not a stored field. |
+| `checkStatus` | Checks | The latest inspection's validation result: `blocks`, `warnings` or `clean`. Returned by the list and read, not a stored field. |
 
 ## Fields
 
@@ -140,7 +140,7 @@ A set may name a deliverable, its root and a project. The server fills the stage
 
 ### The due date is set at the start
 
-A set's `dueDate` is set when it starts: the value you send, or the pinned version's offset in days from the day it starts, or `null` when you send `null`. A `PATCH` that names `dueDate` is refused. Naming a due date on create needs Linked forms and closure or Scheduled forms on, and a key that is present, `null` included, counts as naming one.
+A set's `dueDate` is set when it starts: the value you send, or `null` when you send `null`. When you send none, the pinned version's offset in days from the day it starts applies, but only with Linked forms and closure on; with it off the set gets no date. A `PATCH` that names `dueDate` is refused. Naming a due date on create needs Linked forms and closure or Scheduled forms on, and a key that is present, `null` included, counts as naming one.
 
 ```text
 400 "A form's due date is set when it is started and can't be changed afterwards."
@@ -153,15 +153,18 @@ With Form entry numbering on, a set gets its `identifier` the moment it is creat
 
 ### Deleting voids a numbered set
 
-With Form entry numbering on for the organization, `DELETE /qc-inspection-set/<id>` voids the set: it keeps its number and reads as voided. With it off, the call deletes the set for good and detaches its links. A voided set refuses every change and takes no new inspection, and voiding is one way. A `PATCH` that sets `isArchived` true voids it the same way, and needs the same setting.
+With Form entry numbering on for the organization, `DELETE /qc-inspection-set/<id>` voids the set: it keeps its number and reads as voided. With it off, the call deletes the set for good and detaches its links. A voided set takes no new inspection and none of its inspections can be saved, and voiding is one way. A `PATCH` that sets `isArchived` true voids it the same way, and needs the same setting.
 
 ```text
 409 "This entry was voided, so it can't be changed."
+409 "This entry was voided, so it can't take another inspection."
 409 "A voided entry cannot be restored."
 400 "Voiding form entries is not enabled for this organization."
 ```
 
-An approved set is never deleted, whatever the numbering setting, and neither is one that carries signatures.
+`PATCH /qc-inspection/<id>` raises the first refusal for an inspection of a voided set, and `POST /qc-inspection` raises the second. `PATCH /qc-inspection-set/<id>` raises neither.
+
+With Form entry numbering off, `DELETE /qc-inspection-set/<id>` deletes the set for good, and then an approved set is never deleted, and neither is one that carries signatures. With numbering on, the same call voids the set instead, answers `204`, and these two refusals don't apply.
 
 ```text
 409 "This form was approved, so it can't be deleted."
@@ -169,7 +172,7 @@ An approved set is never deleted, whatever the numbering setting, and neither is
 ```
 
 <Note>
-A form with approval is decided by signatures, never by someone marking Pass or Fail, and an approved form is locked and can't be deleted. Most ERP systems let an administrator edit or delete a signed record.
+A form with approval is decided by signatures, never by someone marking Pass or Fail, and an approved form is locked. With Form entry numbering off it can't be deleted either. Most ERP systems let an administrator edit or delete a signed record.
 </Note>
 
 ### Only assignees fill a set
@@ -235,15 +238,17 @@ Only the three `/links` calls need Linked forms and closure on: otherwise `403 "
 
 ### An inspection is deleted under guards
 
-`DELETE /qc-inspection/<id>` gives the inspection's quantity back to the QC step's pending pool. A recorded Pass/Fail result is deleted only by an approver of its set. A recorded result can't be cleared by a `PATCH`, only switched.
+`DELETE /qc-inspection/<id>` gives the inspection's quantity back to the QC step's pending pool. A recorded Pass/Fail result is deleted only by an approver of its set. `passed` takes only `true` or `false` on `PATCH /qc-inspection/<id>`, so a recorded result can be switched but never cleared: `null` answers `400`.
 
 ```text
 409 "This form was approved, so it can't be deleted."
 409 "This form is waiting for approval, so it can't be deleted until it is decided or sent back."
 409 "This inspection carries approval signatures, so it can't be deleted."
 403 "A recorded Pass/Fail result can only be deleted by an approver."
-409 "A recorded Pass/Fail result can't be cleared."
 ```
+
+{/* api-check: skip 409 "This entry was voided, so it can't be changed." -- PATCH /qc-inspection-set never raises it: only PATCH /qc-inspection/<id> does (inspection-writes.ts), and the set's own update has no such check */}
+{/* api-check: skip 409 "A recorded Pass/Fail result can't be cleared." -- the body schema takes only true or false for `passed`, so a null answers 400 before the service can raise it */}
 
 ### An entry you can't see is not found
 
@@ -267,9 +272,9 @@ Everything else in the fields table is set by BuildingSwell.
 | `category` | Optional | Yes |
 | `subcategory` | Optional | Yes |
 | `isReworked` | Optional | Yes |
-| `triggerKey` | Optional | Yes |
+| `triggerKey` | Optional | Dropped |
 | `dueDate` | Optional | Refused |
-| `isArchived` | Optional | Yes, to void |
+| `isArchived` | Dropped | Yes, to void |
 
 ## Common tasks
 
@@ -434,7 +439,7 @@ It answers `200` with `{ "qcInspections": [...] }`. The key that checks these ex
 | `qcInspectionSetV2Id` | UUID \| null | The set the inspection belongs to. |
 | `qcTemplateVersionId` | UUID | The template version it was filled on. |
 | `answers` | object[] | One per question: `questionId`, `options` (each `optionId` and `value`), `rows`, `images` (each `key`, `name` and an optional `uploadedAt`) and `signature` (`{ key }`). Who uploaded a photo comes from the session. |
-| `passed` | boolean \| null | The Pass/Fail result. Once recorded it can be switched, never cleared. |
+| `passed` | boolean \| null | The Pass/Fail result. Once recorded it can be switched, never cleared: a write takes only `true` or `false`. |
 | `quantity` | number | How many units were inspected. |
 | `comment`, `reason` | string \| null | Free text. |
 | `reviewedBy`, `reviewedAt` | UUID, date-time \| null | Set by a save carrying `passed`. |
@@ -451,11 +456,11 @@ Entry reads need **Form Entries** read, which includes read on templates, templa
 | --- | --- | --- | --- |
 | List, read, count, query or group sets | `GET /qc-inspection-set`, `GET /qc-inspection-set/<id>`, `GET /qc-inspection-set/count`, `POST /qc-inspection-set/count`, `POST /qc-inspection-set/query`, `POST /qc-inspection-set/group-and-count` | **Form Entries** (`qc_inspection_set_v2` read) | `400` for a filter value that does not fit its field |
 | Start a set | `POST /qc-inspection-set` | **Form Entries** (`qc_inspection_set_v2` create) | `400 "That template is archived. Restore it, or pick another template."`, `400 "This form template has no published version yet. Publish it before creating entries from it."`, `403 "Linked forms and closure is not enabled for this organization."` |
-| Change a set, void it with `isArchived` true, or try to restore it with `isArchived` false | `PATCH /qc-inspection-set/<id>` | **Form Entries** (`qc_inspection_set_v2` update); delete as well to void | `400 "A form's due date is set when it is started and can't be changed afterwards."`, `403 "Only this form's assignees and an admin can fill it in."`, `403 "Only an admin can change who a form is assigned to."`, `409` for a locked or waiting set, `409 "This entry was voided, so it can't be changed."`, `400 "Voiding form entries is not enabled for this organization."`, `409 "A voided entry cannot be restored."` |
-| Void or delete a set | `DELETE /qc-inspection-set/<id>` | **Form Entries** (`qc_inspection_set_v2` delete) | `409 "This form was approved, so it can't be deleted."`, `409 "This form carries approval signatures, so it can't be deleted."` |
+| Change a set, void it with `isArchived` true, or try to restore it with `isArchived` false | `PATCH /qc-inspection-set/<id>` | **Form Entries** (`qc_inspection_set_v2` update); delete as well to void | `400 "A form's due date is set when it is started and can't be changed afterwards."`, `403 "Only this form's assignees and an admin can fill it in."`, `403 "Only an admin can change who a form is assigned to."`, `409` for a locked or waiting set, `400 "Voiding form entries is not enabled for this organization."`, `409 "A voided entry cannot be restored."` |
+| Void or delete a set | `DELETE /qc-inspection-set/<id>` | **Form Entries** (`qc_inspection_set_v2` delete) | With numbering off: `409 "This form was approved, so it can't be deleted."`, `409 "This form carries approval signatures, so it can't be deleted."`. With numbering on the call voids the set, answers `204` and gives neither |
 | Read a set's approval | `GET /qc-inspection-set/<id>/approval` | **Form Entries** (`qc_inspection_set_v2` read) | `404 "No form entry with that id."` for a set the caller can't see |
 | Ask for approval | `POST /qc-inspection-set/<id>/approval/request` | **Form Entries** (`qc_inspection_set_v2` update) | `400 "This form's template does not use approvals."`, `400 "This form has nothing to approve yet."`, `409 "This form is approved and locked. Reopen it before asking again."`, `409 "This form is already waiting for approval."`, `403 "Only somebody this form is assigned to, or one of its approvers, can send it for approval."`, `404` as the read |
-| Decide an approval | `POST /qc-inspection-set/<id>/approval/decide` | **Form Entries** (`qc_inspection_set_v2` update), and being an approver of the set | `400 "Say what needs fixing when you send a form back."`, `409 "No approval is pending on this form."`, `409 "This approval has already been decided."`, `409 "It is not your turn to sign this form yet."`, `403 "You are not allowed to approve or fail this form."`, `404` as the read |
+| Decide an approval | `POST /qc-inspection-set/<id>/approval/decide` | **Form Entries** (`qc_inspection_set_v2` update), and being an approver of the set | `400 "Say what needs fixing when you send a form back."`, `409 "No approval is pending on this form."`, `409 "This approval has already been decided."`, `409 "It is not your turn to sign this form yet."`, `403 "You are not allowed to approve or fail this form."`, `403 "Admins no longer sign on admin authority. Add yourself to this form's approvers to sign it."` for an admin who isn't an approver, `404` as the read |
 | Correct a send-back note | `PATCH /qc-inspection-set/<id>/approval/decision/<decisionId>` | **Form Entries** (`qc_inspection_set_v2` update), and being the note's author | `403 "You can only edit a note you wrote."`, `400 "Only the note on a send-back can be changed."`, `404 "No decision with that id."` |
 | Reopen an approved set | `POST /qc-inspection-set/<id>/approval/reopen` | **Form Entries** (`qc_inspection_set_v2` update), and being an approver of the set | `409 "This form is not locked."`, `403 "Only an approver can reopen this form."`, `404` as the read |
 | Read a set's links | `GET /qc-inspection-set/<id>/links` | **Form Entries** (`qc_inspection_set_v2` read) | `403 "Linked forms and closure is not enabled for this organization."`, `404` for a set the caller can't see |
@@ -463,8 +468,8 @@ Entry reads need **Form Entries** read, which includes read on templates, templa
 | Remove a link | `DELETE /qc-inspection-set/<id>/links/<linkId>` | **Form Entries** (`qc_inspection_set_v2` update) on the set, read on the other end | `404 "Link not found"`, `403 "Linked forms and closure is not enabled for this organization."` |
 | Read an entry's inspections | `GET /qc-inspection?qcInspectionSetV2Id=<id>` | **Form Entries** (`qc_inspection` read) | `400` for a missing or bad `qcInspectionSetV2Id` |
 | Read, count, query or group inspections | `GET /qc-inspection/<id>`, `GET /qc-inspection/count`, `POST /qc-inspection/count`, `POST /qc-inspection/query`, `POST /qc-inspection/group-and-count` | **Form Entries** (`qc_inspection` read) | none of its own |
-| Add an inspection to a set | `POST /qc-inspection` | **Form Entries** (`qc_inspection` create) | `409` for a voided set or one waiting for approval |
-| Save answers, a comment, a quantity, Pass/Fail or a submit | `PATCH /qc-inspection/<id>` | **Form Entries** (`qc_inspection` update) | `409 "A recorded Pass/Fail result can't be cleared."`, `409` for a locked, waiting or voided set, `403 "Only this form's assignees and an admin can fill it in."`, `409` when approval owns the verdict |
+| Add an inspection to a set | `POST /qc-inspection` | **Form Entries** (`qc_inspection` create) | `409 "This entry was voided, so it can't take another inspection."`, `409` for a locked set, `409 "This form is waiting for approval, so it can't take another inspection until it is decided or sent back."` |
+| Save answers, a comment, a quantity, Pass/Fail or a submit | `PATCH /qc-inspection/<id>` | **Form Entries** (`qc_inspection` update) | `400` for a `passed` that isn't `true` or `false`, `409 "This entry was voided, so it can't be changed."`, `409` for a locked or waiting set, `403 "Only this form's assignees and an admin can fill it in."`, `409` when approval owns the verdict |
 | Delete an inspection | `DELETE /qc-inspection/<id>` | **Form Entries** (`qc_inspection` delete) | `404 "QC Inspection not found"`, `409 "This form was approved, so it can't be deleted."`, `409 "This form is waiting for approval, so it can't be deleted until it is decided or sent back."`, `409 "This inspection carries approval signatures, so it can't be deleted."`, `403 "A recorded Pass/Fail result can only be deleted by an approver."` |
 
 ## Not in this API

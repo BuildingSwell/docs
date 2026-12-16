@@ -369,6 +369,8 @@ your answer:
 Progress on a node of an order is `POST /deliverable/root/{rootId}/progress/{id}`.
 See [order](/concepts/order).
 
+{/* api-check: skip permission `project_v2` update -- archive/batch archives deliverables only, and never edits a project record */}
+{/* api-check: skip permission `item` update -- archive/batch archives deliverables only, and never edits an item */}
 {/* api-check: skip 400 "Cannot change the type of a deliverable" -- an archive PATCH sends only isArchived */}
 {/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- an archive PATCH sends no quantity */}
 {/* api-check: skip 400 "Changing stageId on deliverable update is not supported" -- an archive PATCH sends no stageId */}

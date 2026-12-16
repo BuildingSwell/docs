@@ -140,6 +140,8 @@ curl "https://api.buildingswell.com/api/v2/form-schedules?pageSize=1" \
 { "values": [], "hasMore": false }
 ```
 
+That is the real answer on the test environment, which holds no schedules, so the shape of a schedule row isn't shown here.
+
 ### Save a schedule
 
 This raises one form from the template every other Monday and Friday at 08:00 on the department's clock.
@@ -214,12 +216,14 @@ Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is 
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| List, read, count, query or group schedules | `GET /form-schedules`, `GET /form-schedules/<id>`, `GET /form-schedules/count`, `POST /form-schedules/count`, `POST /form-schedules/query`, `POST /form-schedules/group-and-count` | **Form Schedules** (`form_schedule` read) | `403 "Scheduled forms is not enabled for this organization."`; `404` for an id the caller can't read |
+| List, read, count, query or group schedules | `GET /form-schedules`, `GET /form-schedules/<id>`, `GET /form-schedules/count`, `POST /form-schedules/count`, `POST /form-schedules/query`, `POST /form-schedules/group-and-count` | **Form Schedules** (`form_schedule` read) | `403 "Scheduled forms is not enabled for this organization."`; `404 "No form_schedule with that id."` for an id that doesn't exist or the caller can't read |
 | Save a schedule | `POST /form-schedules` | **Form Schedules** (`form_schedule` create) | `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "That recurrence can't be computed."`, `400 "That recurrence has no upcoming date. Check the start date and rule."`, `404 "That department no longer exists."`, `403 "Scheduled forms is not enabled for this organization."` |
 | Replace a schedule | `PUT /form-schedules/<id>` | **Form Schedules** (`form_schedule` update) | `404 "Schedule not found."`, `400 "That template has no live version yet. Publish it first."`, and the refusals of the save |
 | Pause a schedule | `POST /form-schedules/<id>/pause` | **Form Schedules** (`form_schedule` update) | `404 "Schedule not found."`, `409 "That schedule is already paused."` |
 | Resume a schedule | `POST /form-schedules/<id>/resume` | **Form Schedules** (`form_schedule` update) | `404 "Schedule not found."`, `409 "That schedule is not paused."`, `409 "That template is archived. Restore it before resuming the schedule."`, `409 "That schedule starts when its template goes live. Publish the template to start it."` |
 | Delete a schedule | `DELETE /form-schedules/<id>` | **Form Schedules** (`form_schedule` delete) | `403 "Scheduled forms is not enabled for this organization."` |
+
+{/* api-check: code 404 "No form_schedule with that id." -- packages/server/src/platform/api/factory/index.ts */}
 
 ## Related
 
