@@ -114,6 +114,14 @@
             ]
           },
           {
+            "group": "Requests and estimates",
+            "icon": "inbox",
+            "pages": [
+              "resources/field-request",
+              "resources/estimate"
+            ]
+          },
+          {
             "group": "Delivery",
             "icon": "truck",
             "pages": [
@@ -687,6 +695,58 @@
               "POST /purchase-order-line-link/group-and-count",
               "PATCH /purchase-order-line-link/bulk",
               "PUT /purchase-order-line-link/bulk"
+            ]
+          },
+          {
+            "group": "Field requests",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "GET /field-request/settings",
+              "PUT /field-request/settings",
+              "GET /field-request/links",
+              "POST /field-request/links",
+              "PATCH /field-request/links/{id}",
+              "POST /field-request/links/{id}/rotate",
+              "POST /field-request/links/{id}/revoke",
+              "GET /field-request/{id}/review",
+              "POST /field-request/{id}/approve",
+              "POST /field-request/{id}/request-changes",
+              "POST /field-request/{id}/decline",
+              "POST /field-request/decline",
+              "PATCH /field-request/{id}/request",
+              "POST /field-request/{id}/revoke-requester-access",
+              "POST /field-request/{id}/send-requester-link",
+              "POST /field-request/{id}/requester-link",
+              "GET /field-request/{id}/requester-files",
+              "POST /field-request/{id}/requester-files",
+              "GET /field-request/mine",
+              "GET /field-request/mine/{id}",
+              "PATCH /field-request/mine/{id}",
+              "POST /field-request/mine/{id}/submit-changes",
+              "POST /field-request/mine/{id}/cancel",
+              "POST /field-request/mine/{id}/documents"
+            ]
+          },
+          {
+            "group": "Estimates",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "POST /estimate",
+              "GET /estimate/{id}/summary",
+              "POST /estimate/{id}/status",
+              "PUT /estimate/{id}/estimator",
+              "POST /estimate/{id}/won",
+              "GET /estimate/{id}/budget",
+              "GET /estimate/{id}/budget/work",
+              "POST /estimate/{id}/budget/lines",
+              "PATCH /estimate/{id}/budget/lines/{lineId}",
+              "POST /estimate/{id}/budget/lines/delete",
+              "POST /estimate/{id}/budget/links",
+              "PATCH /estimate/{id}/budget/links/{linkId}",
+              "DELETE /estimate/{id}/budget/links/{linkId}",
+              "GET /estimate/budget/totals",
+              "GET /estimate/budget/deliverable/{deliverableId}",
+              "GET /estimate/budget/deliverables"
             ]
           },
           {
