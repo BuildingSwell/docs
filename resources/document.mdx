@@ -3,11 +3,11 @@ title: "Document"
 description: "Files, shared references, and version history."
 ---
 
-A document can be attached to an order or deliverable, or exist independently in Documents Hub. Hub links let several deliverables reference the same document and version history.
+A document is a file in Documents Hub. Links tie it to the records it belongs to: a deliverable, a delivery, a project, a phase or a purchase order (a link's `entityType` is `deliverable`, `delivery`, `project`, `phase` or `purchase_order`). One document can be linked to several records and keeps one version history.
 
 The generic endpoint supports reads, permanent DELETE, and archive/restore through
 `PATCH { "isArchived": true | false }`. Direct POST and PUT requests return
-`405`; create documents through Documents Hub or the deliverable tab.
+`405`; create documents through Documents Hub, a purchase order's or delivery's paperwork, or a build's Documents tab.
 
 ## Fields
 
@@ -17,7 +17,6 @@ Every property the API returns for a document.
 | ----- | ---- | ----- |
 | `id` | UUID | Unique id. Generated on create unless you supply one. Server-managed. |
 | `organizationId` | UUID | Your organization. Taken from the API key, never from the request body. Read-only. |
-| `orderId` | UUID \| null | Optional legacy order/deliverable attachment. Hub documents can exist without an order. |
 | `name` | string | File name shown to readers. **Required on create.** |
 | `title` | string \| null | Display title, separate from the filename. |
 | `documentNumber` | string \| null | Document number. |
@@ -26,30 +25,20 @@ Every property the API returns for a document.
 | `isArchived` | boolean | Archive state. |
 | `metadata` | object | Document metadata. |
 | `appUserId` | UUID \| null | Who uploaded the document. |
-| `documentUrl` | string \| null | Time-limited download link, generated on read. Do not store it. |
-| `documentKey` | string \| null | Storage key for the file. |
 | `deliverableDocument` | boolean | `true` when the document is scoped to a specific deliverable rather than the whole order. |
-| `copyWithDeliverable` | boolean | `true` to copy the document along when its deliverable is copied. |
 | `lastModifiedAt` | date-time \| null | When the underlying file last changed. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
 | `updatedAt` | date-time | When the record last changed. Server-managed. |
 
 ## Scoping and copying
 
-`copyMode` controls propagation: `none` leaves the document in place, `copy` creates an independent copy, and `reference` links to the same document so revisions remain shared. When both are supplied, `copyMode` takes precedence over the legacy boolean.
+`copyMode` controls propagation: `none` leaves the document in place, `copy` creates an independent copy, and `reference` links to the same document so revisions remain shared.
 
-The legacy fields are:
-
-- `deliverableDocument` marks the file as belonging to one deliverable rather than
-  the whole order.
-- `copyWithDeliverable` carries the file along when its deliverable is copied, for
-  example when a route is applied and its structure is instantiated.
+`deliverableDocument` marks the file as a build document, so the Documents tab lists it.
 
 ## Download links
 
-`documentKey` is the durable storage key. `documentUrl` is a time-limited link
-generated when you read the record, so it expires: store `documentKey` and re-read the
-document when you need a fresh link.
+A document no longer carries `documentKey` or `documentUrl`. The storage key and the time-limited download link are on its versions: read them from `GET /document/{id}/hub-detail`. Links expire, so store the `documentKey` and re-read the document when you need a fresh link.
 
 ## Generic writes
 
@@ -101,3 +90,28 @@ Creating a version requires `name` and at least one of `documentKey` or `documen
 Versions include `id`, `documentId`, `versionLabel`, `name`, `documentKey`, `documentUrl`, `mimeType`, `lastModifiedAt`, `metadata`, `isArchived`, `appUserId`, and standard organization/timestamp fields. Re-read download URLs when needed; they can expire.
 
 `POST /document/counts-by-deliverable` accepts `{ "deliverableIds": ["<uuid>"] }` (maximum 1,000 IDs). It returns `{ "values": [{ "groupId": "<deliverable-id>", "count": 2 }] }`, works with or without Documents Hub, and counts only accessible deliverables.
+
+## Purchase order and delivery paperwork
+
+Paperwork is a document linked to a purchase order (`entityType` `purchase_order`) or a delivery (`entityType` `delivery`): the vendor's PO PDF, a packing slip, a bill of lading. The record's own access decides who may read or add it, not the `document` permissions, and it does not need Documents Hub turned on.
+
+| What you want | Call | Permission | Answer and refusals |
+| --- | --- | --- | --- |
+| List the paperwork | `GET /document/entity/<entityType>/<entityId>` | The record's read (`purchase_order` also needs purchasing turned on) | `200 { values }`, newest first. `403 "This feature is not enabled for your organization."`; `404 "Purchase order not found"`; `404 "Delivery not found"` |
+| Add paperwork | `POST /document/entity/<entityType>/<entityId>` | The record's update | `201 { values }`, each with `alreadyRecorded` and `recordedOn`. The same refusals, and `400 "Upload a file, or give the paperwork's type and number."`, `400 "That file belongs to another document. Upload it again."`, `400 "<number> is listed twice. Send each document once."` |
+| Detach a purchase order's paperwork | `DELETE /document/entity/purchase_order/<entityId>/links/<linkId>` | `purchase_order` update, with purchasing turned on | `204`, no body. `404 "Attachment not found"` |
+
+A delivery's files detach through `DELETE /document/links/<linkId>`. Archived records keep their files readable, but only live records take new ones.
+
+The add call takes an array of 1 to 20 entries:
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/document/entity/delivery/<deliveryId>" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '[{ "name": "Packing slip 4471", "documentNumber": "4471",
+        "metadata": { "paperworkType": "packing_slip", "issuer": "Acme Steel" } }]'
+```
+
+An entry needs a file (`documentKey` of a file already in storage) or both a `metadata.paperworkType` (`packing_slip`, `advance_ship_notice`, `bill_of_lading`, `proof_of_delivery` or `acknowledgment`) and a `documentNumber`. The same paper (type, issuer without regard to capital letters, and number) already recorded in your organization is reused: it is linked here and answers `alreadyRecorded` `true`, with `recordedOn` naming the other records you can read. A match needs an issuer. The call answers `201` with `values`, one entry per paper, each with `alreadyRecorded` and `recordedOn` among its fields.
+
+`GET /document/entity/delivery/<deliveryId>` answered `{ "values": [] }` for a delivery with no paperwork on main's BTS environment.

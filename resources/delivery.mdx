@@ -7,7 +7,7 @@ Base path: `/delivery` (relative to your instance’s `/api/v2`).
 
 The [standard endpoints](/guides/standard-endpoints) provide reads and writes, subject to the constraints below.
 
-**Search columns:** `name`, `identifier`, `poNumber`
+**Search columns:** `name`, `identifier`, `poNumber`, `purchaseOrderNumbers`, `searchReferences`, `fromVendorName`
 
 ## Fields
 
@@ -34,10 +34,18 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `plannedEndAt` | date-time \| null | Read-only. |
 | `cargoItemCount` | integer | Read-only. |
 | `cargoDeliveredCount` | integer | Read-only. |
+| `cargoUnitCount` | integer | Units on the trip. Read-only. |
+| `cargoDeliveredUnitCount` | integer | Units delivered. Read-only. |
 | `actualStartAt` | date-time \| null | Optional on create; see constraints below. |
 | `actualEndAt` | date-time \| null | Optional on create; see constraints below. |
 | `poNumber` | string \| null | Optional on create; see constraints below. |
 | `expectedDate` | date-time \| null | Optional on create; see constraints below. |
+| `confirmedShipDate` | date-time \| null | Inbound: the date the vendor confirmed it will ship. Optional on create. A day is sent as `YYYY-MM-DD`. |
+| `confirmedArrivalDate` | date-time \| null | Inbound: the date the vendor confirmed it will arrive. Optional on create. A day is sent as `YYYY-MM-DD`. |
+| `signedByName` | string \| null | Who signed for the delivery. Optional on create. |
+| `signedAt` | date-time \| null | When it was signed for. Optional on create. |
+| `cancelReason` | string \| null | `cancelled` or `no_show`: why a canceled delivery ended. Written by the cancel call only. Read-only. |
+| `startedByMotion` | boolean | `true` when `POST /delivery/{id}/start` put the trip in transit, so clearing a stop mark does not revert it. Written by that call only. Read-only. |
 | `truckId` | uuid \| null | Optional on create; see constraints below. |
 | `truck` | string \| null | Optional on create; see constraints below. |
 | `truckName` | string \| null | Read-only. |
@@ -51,6 +59,20 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `confirmationTemplateId` | uuid \| null | Optional on create; see constraints below. |
 | `data` | object | Optional on create; see constraints below. |
 | `isLate` | boolean | Read-only. |
+| `lineCount` | integer | Live manifest lines. Read-only. |
+| `purchaseOrderNumbers` | string \| null | The purchase order numbers of the manifest lines, joined with `, `. Read-only. |
+| `searchReferences` | string \| null | Release numbers and the requisition numbers and notes of the lines' purchase orders, for search. Read-only. |
+| `fromVendorName` | string \| null | The origin vendor's name. Read-only. |
+| `poLabel` | string \| null | The purchase order label shown in lists. Read-only. |
+| `arrivalAt` | date-time \| null | When the delivery arrives. Read-only. |
+| `arrivalDay` | string \| null | The day the delivery arrives, as `YYYY-MM-DD`. Read-only. |
+| `awaitingCount` | boolean | Arrived, and nothing is counted yet. Read-only. |
+| `partlyCounted` | boolean | Open, with some lines counted and some not. Read-only. |
+| `counted` | boolean | Open, with every line counted. A short line keeps it open. Read-only. |
+| `atDock` | boolean | A line is counted or an unload stop has arrived. Read-only. |
+| `dueToday` | boolean | Due today in the shop's day. Kept for older clients. Read-only. |
+
+The computed fields above come back on every read. Decimal quantities on a delivery line, such as `quantityExpected`, come back as strings (`"75.0000"`).
 
 ## Choose the creation workflow
 
@@ -66,22 +88,41 @@ is not a stored status.
 ## Receiving and lifecycle
 
 ```http
-POST /delivery/<id>/receive
+POST /delivery/<deliveryId>/receive
 Content-Type: application/json
+X-API-Key: <key>
 
-{ "defaultLocationId": "<uuid>", "lines": [
-  { "lineId": "<uuid>", "quantityActual": 12, "locationId": "<uuid>" }
+{ "defaultLocationId": "<locationId>", "lines": [
+  { "lineId": "<lineId>", "quantityCounted": 12, "quantityDamaged": 1, "locationId": "<locationId>" }
 ] }
 ```
 
-Receiving posts inventory receipts and updates the manifest. It requires item update permission. Use `POST /delivery/{id}/start`, `/complete`, or `/cancel` for outbound lifecycle transitions so cargo and the paired group stay synchronized.
+Receiving records each counted line's `quantityCounted`, `quantityDamaged` and location, posts receipts for what the count settles, and completes the delivery when every line is counted and none is short. A line you leave out stays uncounted. Send `"close": true` to complete the delivery with lines short or uncounted; uncounted lines get the `not_counted` reason. `quantityActual` still works as an older name for `quantityCounted`. Send `signedByName` and `signedAt` to record who signed. It requires `item` update permission and answers `200 { value }` with the delivery.
+
+### Suggest receiving locations
+
+`GET /delivery/<deliveryId>/receive-suggestions` answers where each material line would land if you received it with no location chosen, by your company's location rules. It is read only, it needs `item` update permission (the same as receiving), and it answers `200` with one entry per line that has an item. `locationId` is `null` when no rule picks one.
+
+```json
+{ "value": [ { "lineId": "<lineId>", "locationId": "<locationId>" } ] }
+```
+
+An archived or missing delivery answers `404 "Delivery not found."`. A caller without `item` update gets `403 "Action 'update' not allowed on item"`.
+
+### Cancel and no-show
+
+`POST /delivery/<deliveryId>/cancel` takes an optional `{ "reason": "no_show" }` or `{ "reason": "cancelled" }` and stores it in `cancelReason`. `no_show` is for an inbound delivery that has not arrived. Anything else answers `400 "Only an inbound delivery can be marked as a no-show."`, or, once the trip has started or arrived, `400 "This delivery has already arrived. Receive what came, or Post and close to finish it short."`.
+
+### Other lifecycle calls
+
+Use `POST /delivery/{id}/start`, `/complete`, or `/cancel` for lifecycle transitions so cargo and the paired group stay synchronized.
 
 Use `POST /delivery/{id}/archive` and `/restore` for archival. Both require
 delivery delete permission, and only a received, delivered, or cancelled trip
 can be archived. Generic PATCH rejects `isArchived` and `archivedAt`.
 `plannedStartAt` and `plannedEndAt` are paired-group schedule projections; edit
-them through `PATCH /delivery/{id}/outbound`. `publicToken`,
-`deliverableGroupId`, `truckName`, cargo counts, and `isLate` are read-only.
+them through `PATCH /delivery/{id}/outbound`, which also takes the inbound header fields `fromVendorId`, `poNumber`, `expectedDate`, `confirmedShipDate` and `confirmedArrivalDate`. `POST /delivery/outbound` takes `poNumber`. `publicToken`,
+`deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, cargo counts, and `isLate` are read-only: a create or edit that sends `cancelReason`, `startedByMotion` or `publicToken` is refused.
 
 <Warning>
   `DELETE /delivery/{id}` permanently removes the delivery and cascades to its

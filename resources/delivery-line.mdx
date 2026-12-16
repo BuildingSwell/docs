@@ -7,7 +7,7 @@ Base path: `/delivery-line` (relative to your instance’s `/api/v2`).
 
 The [standard endpoints](/guides/standard-endpoints) provide reads and writes, subject to the constraints below.
 
-**Search columns:** `rawDescription`, `notes`
+**Search columns:** `rawDescription`, `notes`, `releaseNumber`
 
 ## Fields
 
@@ -33,8 +33,37 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `unloadedAt` | date-time \| null | Optional on create; see constraints below. |
 | `rawDescription` | string \| null | Optional on create; see constraints below. |
 | `notes` | string \| null | Optional on create; see constraints below. |
+| `notInInventory` | boolean | An item not in inventory: recorded, never stock. Optional on create. |
+| `purchaseOrderLineId` | uuid \| null | The purchase order line this line receives against. Optional on create; see constraints below. |
+| `projectId` | uuid \| null | The project the line is for. Optional on create; see constraints below. |
+| `orderDeliverableId` | uuid \| null | The order (`type` `order` deliverable) the line is for. Optional on create; see constraints below. |
+| `releaseNumber` | string \| null | The buyer's release number this line was scheduled under. Trimmed, at most 100 characters. Optional on create. |
+| `quantityCounted` | number \| null | What the truck count found, in base units. `null` means not counted yet. Read-only. |
+| `quantityDamaged` | number | Counted damaged, in base units. Read-only. |
+| `quantityHeld` | number | Held, in base units. Read-only. |
+| `quantityRefused` | number | Refused, in base units. Read-only. |
+| `quantityActualBase` | number \| null | `quantityActual` in the item's base unit, frozen at each acceptance. Read-only. |
+| `quantitySlip` | number \| null | What the packing slip says shipped, in the line's unit. Read-only. |
+| `countedById` | uuid \| null | Who counted the line. Read-only. |
+| `countedAt` | date-time \| null | When it was counted. Read-only. |
+| `reconciledAt` | date-time \| null | Set by any reconcile action. Read-only. |
+| `reconcileReasons` | array | Why the line is waiting to be reconciled: `damaged`, `not_counted`, `over`, `short`, `substitute`, `unattributed`, `unmatched`. An empty array means it is not. Read-only. |
+| `purchaseOrderId` | uuid \| null | The purchase order of the line's purchase order line. Read-only. |
+| `purchaseOrderNumber` | string \| null | That purchase order's number. Read-only. |
+| `purchaseOrderLineNumber` | string \| null | The purchase order's own line number, so two lines of one item can be told apart. Read-only. |
+| `ownerLabel` | string \| null | Who the line is for: the order, the project, or Stock. `null` for a line with no purchase order and no owner. Read-only. |
+
+Decimal quantities come back as strings, for example `"75.0000"`.
 
 Supply `deliveryId` and at least one of `itemId` or a nonempty `rawDescription`. Quantities must be nonnegative; zero expected quantity is valid for an outbound extra. `loadStopId` and `unloadStopId` place a line on the itinerary; null means the whole trip.
+
+A line linked to a purchase order line (`purchaseOrderLineId` not `null`, or set in the same call) is scheduled from the purchase order, so the standard create and edit refuse these changes with `400`:
+
+- Changing `purchaseOrderLineId`, `projectId`, `orderDeliverableId` or `releaseNumber`: `"Schedule and assign purchase order lines from the purchase order, not the delivery line."`
+- Raising `quantityExpected` (lowering it is allowed): `"Schedule more of a purchase order line from the purchase order."`
+- Restoring an archived line with `isArchived` `false`: `"Schedule this purchase order line again from the purchase order."`
+
+On a line with no purchase order line, the standard create and edit can set an owner. The count fields (`quantityCounted`, `quantityDamaged`, `quantityHeld`, `quantityRefused`) are written by receiving and reconcile calls only.
 
 `loadedAt` and `unloadedAt` are checklist timestamps; `quantityActual` is the delivered/received quantity. Receiving and completion actions update quantities and stock. A terminal or cancelled delivery locks its manifest against further writes. DELETE archives a line; it does not reverse posted stock.
 

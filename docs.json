@@ -337,6 +337,9 @@
               "POST /document/{id}/versions/{versionId}/set-current",
               "POST /document/{id}/links",
               "DELETE /document/links/{linkId}",
+              "GET /document/entity/{entityType}/{entityId}",
+              "POST /document/entity/{entityType}/{entityId}",
+              "DELETE /document/entity/purchase_order/{entityId}/links/{linkId}",
               "POST /document/{id}/copy-mode",
               "POST /document/counts-by-deliverable"
             ]
@@ -907,6 +910,7 @@
               "POST /delivery/outbound",
               "PATCH /delivery/{id}/outbound",
               "POST /delivery/{id}/receive",
+              "GET /delivery/{id}/receive-suggestions",
               "POST /delivery/{id}/start",
               "POST /delivery/{id}/cancel",
               "POST /delivery/{id}/archive",

@@ -71,9 +71,19 @@ curl -X POST "https://app.buildingswell.com/api/v2/project" \
 
 - Every field inside it is optional, so a partial address is fine.
 - `country` accepts `US` and `CA`.
-- `PATCH`, `PUT`, and the bulk routes ignore the field rather than rejecting it.
+- `PATCH` refuses it with `400 "Unrecognized key(s) in object: 'jobsiteAddress'"`. `PUT` drops it.
 - It never comes back in a project response. Send the object with all fields
   blank, or leave it out, and the Jobsite is created without an address.
+
+Pass `jobsiteCoordinates` on create to place the Jobsite on the map:
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/project" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "name": "Warehouse A", "jobsiteCoordinates": { "latitude": 41.6528, "longitude": -83.5379 } }'
+```
+
+`jobsiteCoordinates` is create-only too. It needs both `latitude` (-90 to 90) and `longitude` (-180 to 180), or neither. `PATCH` refuses it with `400 "Unrecognized key(s) in object: 'jobsiteCoordinates'"`, `PUT` drops it, and it never comes back in a project response. A create answers `201 { value }` with the project.
 
 ## What you can write
 
@@ -89,6 +99,7 @@ Everything else in the table above is set by BuildingSwell.
 | `actualEndDate` | Optional | Yes |
 | `costCode` | Optional | Yes |
 | `jobsiteAddress` | Optional | No, create only |
+| `jobsiteCoordinates` | Optional | No, create only |
 
 ## Archive and restore
 

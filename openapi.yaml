@@ -18999,6 +18999,9 @@ paths:
             schema:
               type: object
               properties:
+                poNumber:
+                  type: string
+                  nullable: true
                 name:
                   type: string
                 truckId:
@@ -19178,6 +19181,25 @@ paths:
                   type: string
                   format: date-time
                   nullable: true
+                fromVendorId:
+                  type: string
+                  format: uuid
+                  nullable: true
+                poNumber:
+                  type: string
+                  nullable: true
+                expectedDate:
+                  type: string
+                  format: date-time
+                  nullable: true
+                confirmedShipDate:
+                  type: string
+                  format: date-time
+                  nullable: true
+                confirmedArrivalDate:
+                  type: string
+                  format: date-time
+                  nullable: true
   /delivery/{id}/receive:
     post:
       tags:
@@ -19210,7 +19232,7 @@ paths:
         schema:
           type: string
           format: uuid
-      description: Posts receipts and updates manifest quantities. Requires item update permission.
+      description: Records each counted line's count, damage and location, posts the receipts for what the count settles, and completes the delivery when every line is counted and none is short, or when `close` is true. Requires `item` update permission.
       requestBody:
         required: true
         content:
@@ -19222,25 +19244,110 @@ paths:
                   type: string
                   format: uuid
                   nullable: true
+                  description: Where a line lands when it names no location. Without it, the company's location rules choose (see `GET /delivery/{id}/receive-suggestions`).
                 lines:
                   type: array
+                  description: What the truck count settled, one entry per line. A line left out stays uncounted.
                   items:
                     type: object
                     properties:
                       lineId:
                         type: string
                         format: uuid
+                      quantityCounted:
+                        type: number
+                        description: What was counted. Required unless you send `quantityActual`.
                       quantityActual:
                         type: number
+                        description: Older name for `quantityCounted`.
+                      quantityDamaged:
+                        type: number
+                        minimum: 0
                       locationId:
                         type: string
                         format: uuid
                         nullable: true
                       notes:
                         type: string
+                        nullable: true
+                      notAsOrdered:
+                        type: boolean
                     required:
                     - lineId
-                    - quantityActual
+                itemTotals:
+                  type: array
+                  description: One total for an item that is on several lines.
+                  items:
+                    type: object
+                    properties:
+                      itemId:
+                        type: string
+                        format: uuid
+                      quantityCounted:
+                        type: number
+                        minimum: 0
+                      quantityDamaged:
+                        type: number
+                        minimum: 0
+                      locationId:
+                        type: string
+                        format: uuid
+                        nullable: true
+                    required:
+                    - itemId
+                    - quantityCounted
+                signedByName:
+                  type: string
+                  nullable: true
+                  description: Who signed the bill of lading or proof of delivery.
+                signedAt:
+                  type: string
+                  format: date-time
+                  nullable: true
+                close:
+                  type: boolean
+                  description: Complete the delivery even if lines are short or uncounted. Uncounted lines get the `not_counted` reason.
+  /delivery/{id}/receive-suggestions:
+    get:
+      tags:
+      - Deliveries
+      summary: Suggest receiving locations
+      description: For each material line, the location it would land in if you received it with no location chosen, by the company's location rules. Read only. Needs `item` update permission, the same as receiving.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: One entry per material line (a line with an item). `locationId` is `null` when no rule picks a location.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        lineId:
+                          type: string
+                          format: uuid
+                        locationId:
+                          type: string
+                          format: uuid
+                          nullable: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /delivery/{id}/start:
     post:
       tags:
@@ -19309,6 +19416,19 @@ paths:
           type: string
           format: uuid
       description: Uses the delivery lifecycle command, including paired-group rules.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  enum:
+                  - cancelled
+                  - no_show
+                  description: '`no_show` applies to inbound deliveries only, and only before the trip has arrived.'
   /delivery/{id}/archive:
     post:
       tags:
@@ -19859,6 +19979,160 @@ paths:
               required:
               - entityType
               - entityId
+  /document/entity/{entityType}/{entityId}:
+    get:
+      tags:
+      - Documents
+      summary: List a purchase order's or delivery's paperwork
+      description: The documents linked to a purchase order or an inbound delivery, newest first. The record's own read permission decides, not the `document` statements. Archived records keep their files readable. A purchase order needs the purchasing feature turned on.
+      parameters:
+      - name: entityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - purchase_order
+          - delivery
+      - name: entityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The linked documents.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - Documents
+      summary: Add paperwork to a purchase order or delivery
+      description: Adds 1 to 20 entries. An entry with no file needs `metadata.paperworkType` and `documentNumber`. The same paper already recorded in your organization is reused, with `alreadyRecorded` true. Needs update on the record, which must not be archived.
+      parameters:
+      - name: entityType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - purchase_order
+          - delivery
+      - name: entityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  documentKey:
+                    type: string
+                    description: Storage key of an uploaded file.
+                  lastModifiedAt:
+                    type: string
+                    format: date-time
+                  documentNumber:
+                    type: string
+                    nullable: true
+                  metadata:
+                    type: object
+                    properties:
+                      paperworkType:
+                        type: string
+                        enum:
+                        - packing_slip
+                        - advance_ship_notice
+                        - bill_of_lading
+                        - proof_of_delivery
+                        - acknowledgment
+                      issuer:
+                        type: string
+                        nullable: true
+                    additionalProperties: false
+                required:
+                - name
+      responses:
+        '201':
+          description: One entry per paper, each with `alreadyRecorded` and `recordedOn`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /document/entity/purchase_order/{entityId}/links/{linkId}:
+    delete:
+      tags:
+      - Documents
+      summary: Detach paperwork from a purchase order
+      description: Removes the link between a document and a purchase order. A delivery's files detach through `DELETE /document/links/{linkId}`. Needs `purchase_order` update, with purchasing turned on.
+      parameters:
+      - name: entityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: linkId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Detached. No body.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /document/links/{linkId}:
     delete:
       tags:
@@ -21113,7 +21387,7 @@ components:
           description: |-
             Address for the Jobsite that BuildingSwell creates alongside the project. Every field is optional, so a partial address is fine. Send the object with all fields blank, or leave it out, and the Jobsite is created without an address.
 
-            Accepted on `POST /project` only. `PATCH`, `PUT`, and the bulk routes ignore it, and it is never returned in a project response: read it back from the project's Jobsite.
+            Accepted on `POST /project` only. `PATCH` refuses it with `400 "Unrecognized key(s) in object: 'jobsiteAddress'"`, `PUT` drops it, and it is never returned in a project response: read it back from the project's Jobsite.
           properties:
             addressLine1:
               type: string
@@ -21142,6 +21416,27 @@ components:
               - CA
               description: Country. Only `US` and `CA` are accepted.
               nullable: true
+          additionalProperties: false
+        jobsiteCoordinates:
+          type: object
+          description: |-
+            Latitude and longitude for the Jobsite that BuildingSwell creates alongside the project. Send both or neither: a lone coordinate is refused.
+
+            Accepted on `POST /project` only. `PATCH` refuses it with `400 "Unrecognized key(s) in object: 'jobsiteCoordinates'"`, `PUT` drops it, and it is never returned in a project response: read it back from the project's Jobsite.
+          properties:
+            latitude:
+              type: number
+              minimum: -90
+              maximum: 90
+              description: Latitude in degrees.
+            longitude:
+              type: number
+              minimum: -180
+              maximum: 180
+              description: Longitude in degrees.
+          required:
+          - latitude
+          - longitude
           additionalProperties: false
     ProjectUpdate:
       type: object
@@ -22830,7 +23125,7 @@ components:
           description: '`true` when another page is available.'
     Document:
       type: object
-      description: A file attached to an order or one of its deliverables.
+      description: A file in the document hub, linked to the records it belongs to.
       properties:
         id:
           type: string
@@ -22840,11 +23135,6 @@ components:
           type: string
           format: uuid
           description: Your organization. Taken from the API key, never from the request body.
-        orderId:
-          type: string
-          format: uuid
-          description: Optional legacy order/deliverable attachment. Hub documents can exist without an order.
-          nullable: true
         name:
           type: string
           description: File name shown to readers.
@@ -22853,21 +23143,10 @@ components:
           format: uuid
           description: Who uploaded the document.
           nullable: true
-        documentUrl:
-          type: string
-          description: Time-limited download link, generated on read. Do not store it.
-          nullable: true
-        documentKey:
-          type: string
-          description: Storage key for the file.
-          nullable: true
         deliverableDocument:
           type: boolean
           description: |-
             `true` when the document is scoped to a specific deliverable rather than the whole order.
-        copyWithDeliverable:
-          type: boolean
-          description: '`true` to copy the document along when its deliverable is copied.'
         lastModifiedAt:
           type: string
           format: date-time
@@ -28032,6 +28311,100 @@ components:
         isLate:
           type: boolean
           readOnly: true
+        confirmedShipDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Inbound: the date the vendor confirmed it will ship.'
+        confirmedArrivalDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Inbound: the date the vendor confirmed it will arrive.'
+        signedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the delivery was signed for.
+        signedByName:
+          type: string
+          nullable: true
+          description: Who signed for the delivery.
+        cancelReason:
+          type: string
+          enum:
+          - cancelled
+          - no_show
+          nullable: true
+          readOnly: true
+          description: Why a canceled delivery ended. Written by the cancel call only.
+        startedByMotion:
+          type: boolean
+          readOnly: true
+          description: True when `POST /delivery/{id}/start` put the trip in transit. Written by that call only.
+        cargoUnitCount:
+          type: number
+          readOnly: true
+          description: Units on the trip.
+        cargoDeliveredUnitCount:
+          type: number
+          readOnly: true
+          description: Units delivered.
+        lineCount:
+          type: number
+          readOnly: true
+          description: Live manifest lines.
+        purchaseOrderNumbers:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The purchase order numbers of the manifest lines, joined with `, `.
+        searchReferences:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Release numbers, requisition numbers and notes of the lines' purchase orders, for search.
+        fromVendorName:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The origin vendor's name.
+        poLabel:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The purchase order label shown in lists.
+        arrivalDay:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The day the delivery arrives, as `YYYY-MM-DD`.
+        arrivalAt:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: When the delivery arrives.
+        awaitingCount:
+          type: boolean
+          readOnly: true
+          description: Arrived, and nothing counted yet.
+        partlyCounted:
+          type: boolean
+          readOnly: true
+          description: Open, with some lines counted and some not.
+        counted:
+          type: boolean
+          readOnly: true
+          description: Open, with every line counted.
+        atDock:
+          type: boolean
+          readOnly: true
+          description: A line is counted or an unload stop has arrived.
+        dueToday:
+          type: boolean
+          readOnly: true
+          description: Due today in the shop's day. Kept for older clients.
     DeliveryCreate:
       type: object
       properties:
@@ -28125,6 +28498,21 @@ components:
         data:
           type: object
           additionalProperties: true
+        confirmedShipDate:
+          type: string
+          format: date-time
+          nullable: true
+        confirmedArrivalDate:
+          type: string
+          format: date-time
+          nullable: true
+        signedAt:
+          type: string
+          format: date-time
+          nullable: true
+        signedByName:
+          type: string
+          nullable: true
       required:
       - name
     DeliveryUpdate:
@@ -28206,6 +28594,21 @@ components:
         data:
           type: object
           additionalProperties: true
+        confirmedShipDate:
+          type: string
+          format: date-time
+          nullable: true
+        confirmedArrivalDate:
+          type: string
+          format: date-time
+          nullable: true
+        signedAt:
+          type: string
+          format: date-time
+          nullable: true
+        signedByName:
+          type: string
+          nullable: true
     DeliveryLine:
       type: object
       properties:
@@ -28283,6 +28686,101 @@ components:
         notes:
           type: string
           nullable: true
+        notInInventory:
+          type: boolean
+          description: 'An item not in inventory: recorded, never stock.'
+        purchaseOrderLineId:
+          type: string
+          format: uuid
+          nullable: true
+        projectId:
+          type: string
+          format: uuid
+          nullable: true
+        orderDeliverableId:
+          type: string
+          format: uuid
+          nullable: true
+        countedById:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        releaseNumber:
+          type: string
+          nullable: true
+          description: The buyer's release number this line was scheduled under.
+        quantityCounted:
+          type: number
+          nullable: true
+          readOnly: true
+          description: Counted at the truck, in base units. `null` means not counted yet.
+        quantityActualBase:
+          type: number
+          nullable: true
+          readOnly: true
+          description: '`quantityActual` in the item''s base unit, frozen at each acceptance.'
+        quantitySlip:
+          type: number
+          nullable: true
+          readOnly: true
+          description: What the packing slip says shipped, in the line's unit.
+        quantityDamaged:
+          type: number
+          readOnly: true
+          description: Base units.
+        quantityHeld:
+          type: number
+          readOnly: true
+          description: Base units.
+        quantityRefused:
+          type: number
+          readOnly: true
+          description: Base units.
+        countedAt:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        reconciledAt:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: Set by any reconcile action.
+        reconcileReasons:
+          type: array
+          readOnly: true
+          description: Not empty means the line is waiting to be reconciled.
+          items:
+            type: string
+            enum:
+            - damaged
+            - not_counted
+            - over
+            - short
+            - substitute
+            - unattributed
+            - unmatched
+        purchaseOrderId:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        purchaseOrderNumber:
+          type: string
+          nullable: true
+          readOnly: true
+        purchaseOrderLineNumber:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The purchase order's own line number.
+        ownerLabel:
+          type: string
+          nullable: true
+          readOnly: true
+          description: 'Who the line is for: the order, the project, or Stock.'
     DeliveryLineCreate:
       type: object
       properties:
@@ -28342,6 +28840,23 @@ components:
         notes:
           type: string
           nullable: true
+        notInInventory:
+          type: boolean
+        purchaseOrderLineId:
+          type: string
+          format: uuid
+          nullable: true
+        projectId:
+          type: string
+          format: uuid
+          nullable: true
+        orderDeliverableId:
+          type: string
+          format: uuid
+          nullable: true
+        releaseNumber:
+          type: string
+          nullable: true
       required:
       - deliveryId
       description: Supply itemId or a nonempty rawDescription. The parent trip must accept manifest changes.
@@ -28398,6 +28913,23 @@ components:
           format: date-time
           nullable: true
         notes:
+          type: string
+          nullable: true
+        notInInventory:
+          type: boolean
+        purchaseOrderLineId:
+          type: string
+          format: uuid
+          nullable: true
+        projectId:
+          type: string
+          format: uuid
+          nullable: true
+        orderDeliverableId:
+          type: string
+          format: uuid
+          nullable: true
+        releaseNumber:
           type: string
           nullable: true
     Truck:
@@ -29569,6 +30101,7 @@ components:
           - delivery
           - project
           - phase
+          - purchase_order
         entityId:
           type: string
           format: uuid
@@ -29576,8 +30109,6 @@ components:
           type: string
           format: uuid
           nullable: true
-        copyWithDeliverable:
-          type: boolean
         copyMode:
           type: string
           enum:
