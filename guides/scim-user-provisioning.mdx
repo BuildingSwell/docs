@@ -103,7 +103,7 @@ GET /Users?filter=userName eq "ada@example.com"
 Authorization: Bearer <scimToken>
 ```
 
-`filter` takes `eq` on `userName`, `externalId` or the work email (`emails.value` or `emails[type eq "work"].value`). Join clauses with `and`. The value may be quoted or bare. Anything else answers `400 "Only eq filters on userName, externalId, and work email joined by and are supported."` with `scimType` `invalidFilter`. A filter given twice answers `400 "The filter parameter must be given once, as a string."`.
+`filter` takes `eq` on `userName`, `externalId` or the work email (`emails.value` or `emails[type eq "work"].value`). Join clauses with `and`. The value may be quoted or bare. Anything else answers `400 "Only eq filters on userName, externalId, and work email joined by and are supported."` with `scimType` `invalidFilter`. A quoted value with a bad escape sequence answers `400 "The SCIM filter is invalid."` with `scimType` `invalidFilter`. A filter given twice answers `400 "The filter parameter must be given once, as a string."`.
 
 `startIndex` starts at 1 and `count` is 100 by default and at most 200. A start past the end is an empty page. A value that is not a number answers `400 "Pagination values must be numbers."`.
 

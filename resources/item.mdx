@@ -61,6 +61,10 @@ An item with `isConsumable`, `shipLoose`, or `trackedOnly` set does not reserve 
 
 `overReserved` and `reservedMoreThanOnHand` flag a count that came in under what is reserved. The reservation is flagged, never capped.
 
+## Shop availability
+
+`GET /item/shop-availability?shopId=<uuid>` returns `{ "value": [...] }` with `itemId`, `onHand`, `reserved`, `available`, and `isShort` per item for that department.
+
 ## Own parts
 
 An item with an `ownerDeliverableId` is an own part: its SKU is unique only on that route or order, other orders never see it, and the shared item lists leave it out. Its stock stays on its order and out of storage and location totals, which `isLocal` on [inventory stock](/resources/inventory-stock) shows. A catalog item has no owner. Create an own part with `ownerDeliverableId` on `POST /item`, or share it to the catalog by sending `"ownerDeliverableId": null` on `PATCH /item/{id}`. The owner can be cleared, never set or moved afterward.
@@ -73,8 +77,6 @@ An item with an `ownerDeliverableId` is an own part: its SKU is unique only on t
 ```
 
 The last one is also given as `{sku} is already in the Parts catalog.` for a part.
-
-`GET /item/shop-availability?shopId=<uuid>` returns `{ "value": [...] }` with `itemId`, `onHand`, `reserved`, `available`, and `isShort` per item for that department.
 
 ## Archive and restore
 

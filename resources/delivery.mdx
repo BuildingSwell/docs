@@ -72,7 +72,7 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `atDock` | boolean | A line is counted or an unload stop has arrived. Read-only. |
 | `dueToday` | boolean | Due today in the shop's day. Kept for older clients. Read-only. |
 
-The computed fields above come back on every read. Decimal quantities on a delivery line, such as `quantityExpected`, come back as strings (`"75.0000"`).
+The computed fields above come back on every read.
 
 ## Choose the creation workflow
 
@@ -101,7 +101,7 @@ Receiving records each counted line's `quantityCounted`, `quantityDamaged` and l
 
 ### Cancel and no-show
 
-`POST /delivery/<deliveryId>/cancel` takes an optional `{ "reason": "no_show" }` or `{ "reason": "cancelled" }` (the default) and stores it in `cancelReason`. It needs `delivery` update permission and answers `200 { value }` with the delivery; without the permission it answers `403 "Action 'update' not allowed on delivery"`. `no_show` is for an inbound delivery that has not arrived.
+`POST /delivery/<deliveryId>/cancel` takes an optional `{ "reason": "no_show" }` or `{ "reason": "cancelled" }` (the default) and stores it in `cancelReason`. It needs `delivery` update permission and answers `200 { value }` with the delivery; without the permission it answers `403 "Action 'update' not allowed on delivery"`. An id that is missing or outside your `delivery` update rows answers as the lifecycle calls below say. `no_show` is for an inbound delivery that has not arrived.
 
 ```text
 400 "This delivery is already {status}."
@@ -118,6 +118,8 @@ Receiving records each counted line's `quantityCounted`, `quantityDamaged` and l
 ### Other lifecycle calls
 
 Use `POST /delivery/{id}/start`, `/complete`, or `/cancel` for lifecycle transitions so cargo and the paired group stay synchronized.
+
+`/start`, `/complete` and `/cancel` need `delivery` update permission and answer `403 "Action 'update' not allowed on delivery"` without it. When the caller's `delivery` update is limited by row filters, an id that is missing or outside those rows answers `403 "Access denied: 'update' not permitted on this delivery"`. When the caller's update has no row filter, a missing id answers `404 "Delivery not found."`. `/start` and `/complete` also answer `400 "This action applies to outbound/transfer deliveries; inbound deliveries are received instead."` for an inbound delivery.
 
 Use `POST /delivery/{id}/archive` and `/restore` for archival. Both require
 delivery delete permission, and only a received, delivered, or cancelled trip

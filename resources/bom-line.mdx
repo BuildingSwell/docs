@@ -75,7 +75,7 @@ The calls for an order, a route and a project all answer `200` with `{ "value": 
 | --- | --- | --- |
 | `POST /bom-line/order/{id}/lines` | **BOM line** create and **Production output** create; **BOM line placement** update for a `used` line at a stage; **Production output placement** update for a `made` line at a stage or a `processed` line | `400 "Each line needs either an itemId or a newItem."`, `400 "That order can't be found."` |
 | `POST /bom-line/route/{id}/lines` | The same | `400 "That route can't be found."`, `400 "A route has no order level to move from."` for `source` `order_level` |
-| `POST /bom-line/project/{id}/lines` | **BOM line** create | `404 "Project not found."`, `400 "This project is archived. Restore it before changing its estimate."`, `400 "A project's estimate lists the materials it uses, at the project level."` |
+| `POST /bom-line/project/{id}/lines` | **BOM line** create for an item with no estimate line yet; **BOM line** update when the project already has an estimate line for the item, which the call adds the quantity to | `404 "Project not found."`, `400 "This project is archived. Restore it before changing its estimate."`, `400 "A project's estimate lists the materials it uses, at the project level."` |
 
 ## Change a line's item
 
