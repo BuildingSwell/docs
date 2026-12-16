@@ -94,6 +94,7 @@
               "resources/codes",
               "resources/catalog-entry",
               "resources/worker",
+              "resources/crew-link",
               "resources/role",
               "resources/organization-member",
               "resources/custom-property"
@@ -428,7 +429,30 @@
               "POST /worker/query",
               "POST /worker/group-and-count",
               "PATCH /worker/bulk",
-              "PUT /worker/bulk"
+              "PUT /worker/bulk",
+              "GET /worker/{id}/history",
+              "POST /worker/presence",
+              "GET /worker-relations",
+              "GET /worker-relations/{id}",
+              "GET /worker-relations/count",
+              "POST /worker-relations/count",
+              "POST /worker-relations/query",
+              "POST /worker-relations/group-and-count"
+            ]
+          },
+          {
+            "group": "Crew link",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "GET /crew-link/me",
+              "PUT /crew-link/me",
+              "POST /crew-link/me",
+              "GET /crew-link/candidates",
+              "GET /crew-link/users",
+              "GET /crew-link/users/{appUserId}/match",
+              "GET /crew-link/proposals",
+              "POST /crew-link/batch",
+              "PUT /crew-link/workers/{workerId}/user"
             ]
           },
           {

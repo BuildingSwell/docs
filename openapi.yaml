@@ -44,6 +44,8 @@ tags:
   description: QC templates and the inspection sets filled from them.
 - name: People (Workers)
   description: Your workforce roster. Called People in the app and `worker` in the API.
+- name: Crew link
+  description: The link between a company login and a person in People. Called the crew link in the app.
 - name: Timesheets
   description: Read-only view over attendance and work sessions.
 - name: Codes
@@ -6656,7 +6658,7 @@ paths:
             schema:
               type: array
               items:
-                $ref: '#/components/schemas/OrganizationMemberCreate'
+                $ref: '#/components/schemas/OrganizationMemberUpsert'
       responses:
         '200':
           description: The upserted users.
@@ -6746,7 +6748,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OrganizationMemberCreate'
+              $ref: '#/components/schemas/OrganizationMemberUpsert'
       responses:
         '200':
           description: The upserted user.
@@ -17712,6 +17714,597 @@ paths:
     get: {"tags":["QC"],"summary":"Get a follow-up rule","description":"Fetch one rule by id. Needs **Form Follow-ups** read.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
     put: {"tags":["QC"],"summary":"Replace a follow-up rule","description":"Replaces the rule with the same body as the create. Needs **Form Follow-ups** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleBody"}}}},"responses":{"200":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
     delete: {"tags":["QC"],"summary":"Delete a follow-up rule","description":"Deletes the rule. A follow-up queued before the delete is dropped when its time comes. Needs **Form Follow-ups** delete.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The deleted rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+  /worker/{id}/history:
+    get:
+      tags:
+      - People (Workers)
+      summary: Read a person's history
+      description: |-
+        Who changed the person, their skills or their shifts, newest first, one entry per request. Needs `worker` read; a person the caller can't read answers `404`. An archived person's history reads too. Fields the caller's property rules hide on the person are left out.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: pageSize
+        in: query
+        description: 1 to 100. 25 when not sent.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: A page of history entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerHistoryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker/presence:
+    post:
+      tags:
+      - People (Workers)
+      summary: Read presence
+      description: |-
+        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide."`. A body with any other key is refused with `400`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkerPresenceBody'
+      responses:
+        '200':
+          description: One row per person.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkerPresenceRow'
+                required:
+                - values
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-relations:
+    get:
+      tags:
+      - People (Workers)
+      summary: List people with their relations
+      description: |-
+        A read-only list of people with their `skillIds`, `shiftIds`, `shopIds` and the names that go with them. Archived people are filtered out unless you pass `isArchived=true`. `skillIds`, `shiftIds` and `shopIds` filter with "includes one of". Needs `worker` read: a role reads here the people it reads at `GET /worker`. Full-text `search` covers `name`, `customerIdentifier`.
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/orderBy'
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: A page of people.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkerRelations'
+                  hasMore:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-relations/count:
+    get:
+      tags:
+      - People (Workers)
+      summary: Count people with their relations
+      description: |-
+        Needs `worker` read.
+      parameters:
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - People (Workers)
+      summary: Count people with their relations with a request body
+      description: |-
+        Needs `worker` read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-relations/query:
+    post:
+      tags:
+      - People (Workers)
+      summary: Query people with their relations
+      description: |-
+        Needs `worker` read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+      responses:
+        '200':
+          description: A page of people.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkerRelations'
+                  hasMore:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-relations/group-and-count:
+    post:
+      tags:
+      - People (Workers)
+      summary: Group and count people with their relations
+      description: |-
+        Needs `worker` read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupAndCountBody'
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupAndCountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /worker-relations/{id}:
+    get:
+      tags:
+      - People (Workers)
+      summary: Get a person with their relations
+      description: |-
+        Needs `worker` read. An archived person, or one the caller can't read, answers `404`.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/select'
+      responses:
+        '200':
+          description: The person.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/WorkerRelations'
+                required:
+                - value
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/me:
+    get:
+      tags:
+      - Crew link
+      summary: Read your own crew link
+      description: |-
+        Whether the signed-in login is linked to a person, and the prompt state. Needs only a signed-in login. `link` is `{ workerId, workerName }` or `null`. `match` is `null` once linked or when the prompt doesn't apply.
+      responses:
+        '200':
+          description: Your link and prompt state.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/MyCrewLink'
+                required:
+                - value
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    put:
+      tags:
+      - Crew link
+      summary: Link yourself to a person
+      description: |-
+        Links the caller's own login to the person `workerId`. Needs no People permission and names no other login. A relink keeps the login's auto-assign setting. Refused with `403 "Linking yourself to a crew member is turned off for this company."` while the company setting is off, `404 "User is not an active member of this organization."`, `404 "Crew member not found."`, `400 "Archived crew members cannot be linked."`, `400 "Terminated crew members cannot be linked."`, `409 "<Login> is already linked to <Person>."` when the caller holds a person, `409 "<Person> is already linked to <Login>."` and `409 "<Person> was just linked to someone else."`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - workerId
+              properties:
+                workerId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/CrewLink'
+                required:
+                - value
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - Crew link
+      summary: Add yourself to People
+      description: |-
+        Adds the caller as a person named for their login (empty `customerIdentifier`, `active`, not optional assignment, with the department's default shift, else its hours shift, none if neither or archived) and links them. Needs `worker` create. Refused with `400 "<name> is an email address, not a name, so it can't be added to People."`, `400 "A name is required to create a crew member."`, `409 "Someone named <name> is already in People. Link to them instead."`, `409 "Someone named <name> is already in People, maybe archived."`, `404 "Department not found."`, `403 "Forbidden"` without People create, and the company-setting and already-linked refusals of `PUT /crew-link/me`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shopId:
+                  type: string
+                  format: uuid
+                  nullable: true
+                  description: The department whose default shift the new person gets. Left out, the person has no shift.
+      responses:
+        '201':
+          description: The new person and the link.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/CrewLink'
+                required:
+                - value
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/candidates:
+    get:
+      tags:
+      - Crew link
+      summary: Search people to link
+      description: |-
+        Up to 20 claimable people whose name contains `q`, by name; an empty `q` gives the first 20. With `self=1` it is the claim search for the caller's own login, which sees every claimable person whatever the caller's People access and is refused with `403 "Linking yourself to a crew member is turned off for this company."` while the company setting is off. Without `self` it lists the claimable people the caller can see in People, and is empty for a caller without `worker` read.
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 200
+      - name: self
+        in: query
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200':
+          description: The people.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CrewMember'
+                required:
+                - values
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/users:
+    get:
+      tags:
+      - Crew link
+      summary: List logins with their person
+      description: |-
+        Every active human member by name, with the person each is linked to. A link to a person the caller can't see in People reads as no link. Needs **Users** read or `worker` read, otherwise `403 "Forbidden"`.
+      responses:
+        '200':
+          description: The logins.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CrewLinkUser'
+                required:
+                - values
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/users/{appUserId}/match:
+    get:
+      tags:
+      - Crew link
+      summary: Match a login to a person
+      description: |-
+        The match outcome for one login, by name. Needs **Users** read or `worker` read, otherwise `403 "Forbidden"`. An unknown member answers `404 "User is not an active member of this organization."`.
+      parameters:
+      - name: appUserId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The outcome.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/CrewMatch'
+                required:
+                - value
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/proposals:
+    get:
+      tags:
+      - Crew link
+      summary: Propose a person for every unlinked login
+      description: |-
+        One row per unlinked active login, matched by name against a shrinking pool: the first login to match a person takes them and a second login with the same name reads `taken`. Needs **Users** edit. People are limited to what the caller sees in People.
+      responses:
+        '200':
+          description: The proposals.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CrewLinkProposal'
+                required:
+                - values
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/batch:
+    post:
+      tags:
+      - Crew link
+      summary: Link or add many logins
+      description: |-
+        Applies 1 to 100 items in order, each in its own transaction, so a failing row doesn't stop the others. It only fills missing links: a login that has one is a `conflict`. Needs **Users** edit, and `worker` create when any item creates. Refused whole with `400 "A user appears more than once in the batch."`, `403 "Creating crew members needs People create."` and `404 "Shift not found."`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrewLinkBatchBody'
+      responses:
+        '200':
+          description: One row per item, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CrewLinkBatchRow'
+                required:
+                - values
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/workers/{workerId}/user:
+    put:
+      tags:
+      - Crew link
+      summary: Set a person's login
+      description: |-
+        Links the login `appUserId` to the person, moving the login off any person it held and taking the person from any login that held them, with no "already linked" refusal. `null` unlinks every login holding the person and answers `200` with `value: null`. Needs `worker` update. Refused with `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them."`, `404 "User is not an active member of this organization."`, and the archived, terminated and unknown-person refusals of `PUT /crew-link/me`.
+      parameters:
+      - name: workerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - appUserId
+              properties:
+                appUserId:
+                  type: string
+                  format: uuid
+                  nullable: true
+      responses:
+        '200':
+          description: The link, or `null` after an unlink.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    nullable: true
+                    $ref: '#/components/schemas/CrewLink'
+                required:
+                - value
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -20502,6 +21095,346 @@ components:
     FormFollowupRuleBody: {"type":"object","required":["sourceTemplateId","targetTemplateId","offsetDays","relationshipType"],"properties":{"sourceTemplateId":{"type":"string","format":"uuid"},"targetTemplateId":{"type":"string","format":"uuid"},"offsetDays":{"type":"integer","minimum":0,"maximum":3650,"description":"`0` raises it as soon as the form is finished."},"relationshipType":{"type":"string","enum":["effectiveness_check","reinspection"]}}}
     FormFollowupRule: {"type":"object","description":"Filling the source template raises the target template some days after the form is finished.","properties":{"id":{"type":"string","format":"uuid"},"organizationId":{"type":"string","format":"uuid"},"sourceTemplateId":{"type":"string","format":"uuid"},"targetTemplateId":{"type":"string","format":"uuid"},"offsetDays":{"type":"integer"},"relationshipType":{"type":"string","enum":["effectiveness_check","reinspection"]},"createdBy":{"type":"string","format":"uuid","nullable":true},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}}}
     FormFollowupRuleListResponse: {"type":"object","properties":{"values":{"type":"array","items":{"$ref":"#/components/schemas/FormFollowupRule"}},"hasMore":{"type":"boolean","description":"`true` when another page is available."}}}
+    WorkerHistoryResponse:
+      type: object
+      properties:
+        values:
+          type: array
+          items:
+            type: object
+            properties:
+              requestId:
+                type: string
+                format: uuid
+              createdAt:
+                type: string
+                format: date-time
+              userId:
+                type: string
+                format: uuid
+                nullable: true
+              userName:
+                type: string
+                nullable: true
+              changes:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                      - create
+                      - update
+                      - delete
+                    entityTable:
+                      type: string
+                      enum:
+                      - worker
+                      - worker_skill
+                      - worker_shift
+                    fields:
+                      type: object
+                      description: 'Each changed field as `{ old, new }`. For `worker`: `name`, `customerIdentifier`, `teamId`, `status`, `workerClass`, `exemptFromAssignments`, `isArchived`. For `worker_skill`: `skillId`. For `worker_shift`: `shiftId`, `shopId`.'
+                      additionalProperties:
+                        type: object
+                        properties:
+                          old: {}
+                          new: {}
+        hasMore:
+          type: boolean
+          description: '`true` when an older entry exists.'
+    WorkerPresenceBody:
+      type: object
+      additionalProperties: false
+      required:
+      - include
+      description: 'Send exactly one of `shopId` or `orgWide`.'
+      properties:
+        shopId:
+          type: string
+          format: uuid
+          description: 'Keeps the people with a shift in this department, archived shifts counted.'
+        orgWide:
+          type: boolean
+          enum:
+          - true
+          description: Keeps everyone.
+        workerIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Narrows either to these people.
+        includeWithoutShift:
+          type: boolean
+          description: 'With `shopId`, `true` keeps everyone instead of only people with a shift there.'
+        isArchived:
+          type: boolean
+          description: 'Left out, live and archived people are read. `true` reads archived only, `false` live only.'
+        include:
+          type: array
+          items:
+            type: string
+            enum:
+            - team
+            - skills
+            - attendance
+            - sessions
+            - plan
+            - shifts
+          description: What to add to each row.
+        fields:
+          type: array
+          items:
+            type: string
+          description: Only these person fields, plus `id`. Each is a field of `Worker`.
+    WorkerPresenceRow:
+      type: object
+      description: The person's fields (or only `fields`, plus `id`) and `shiftIds`, with what `include` adds.
+      properties:
+        id:
+          type: string
+          format: uuid
+        shiftIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        team:
+          type: object
+          description: The person's live team with `leadIds`. Absent when the person has no live team.
+        workerSkills:
+          type: array
+          items:
+            type: object
+        latestOpenAttendance:
+          type: object
+          nullable: true
+        latestClosedAttendance:
+          type: object
+          nullable: true
+        openWorkSessions:
+          type: array
+          items:
+            type: object
+        workerPlan:
+          type: object
+          nullable: true
+        shifts:
+          type: array
+          items:
+            type: object
+    WorkerRelations:
+      description: A person with their skills, shifts and departments.
+      allOf:
+      - $ref: '#/components/schemas/Worker'
+      - type: object
+        properties:
+          skillIds:
+            type: array
+            items:
+              type: string
+              format: uuid
+          shiftIds:
+            type: array
+            items:
+              type: string
+              format: uuid
+          shopIds:
+            type: array
+            items:
+              type: string
+              format: uuid
+            description: The departments the person's shifts are in.
+          teamName:
+            type: string
+            nullable: true
+          skillNames:
+            type: array
+            items:
+              type: string
+            description: Sorted by name, not aligned with `skillIds`.
+          shiftNames:
+            type: array
+            items:
+              type: string
+            description: Sorted by name, not aligned with `shiftIds`.
+    CrewLink:
+      type: object
+      properties:
+        workerId:
+          type: string
+          format: uuid
+        workerName:
+          type: string
+    CrewMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        teamName:
+          type: string
+          nullable: true
+    CrewMatch:
+      type: object
+      description: '`match` has exactly one claimable person, `ambiguous` has several, `taken` means the name exists but nobody with it can be claimed, `none` means nobody has the name. It never picks between two.'
+      properties:
+        kind:
+          type: string
+          enum:
+          - match
+          - ambiguous
+          - taken
+          - none
+        worker:
+          $ref: '#/components/schemas/CrewMember'
+      required:
+      - kind
+    MyCrewLink:
+      type: object
+      properties:
+        link:
+          allOf:
+          - $ref: '#/components/schemas/CrewLink'
+          nullable: true
+        match:
+          allOf:
+          - $ref: '#/components/schemas/CrewMatch'
+          nullable: true
+        settingEnabled:
+          type: boolean
+          description: The company setting "Ask users to link themselves to a crew member".
+        promptEnabled:
+          type: boolean
+          description: The setting is on and the login is an active member.
+        promptDismissed:
+          type: boolean
+          description: The login chose "Don't show again".
+        canCreate:
+          type: boolean
+          description: The login has `worker` create and a name that can be a person's name.
+    CrewLinkUser:
+      type: object
+      properties:
+        appUserId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        workerId:
+          type: string
+          format: uuid
+          nullable: true
+        workerName:
+          type: string
+          nullable: true
+    CrewLinkProposal:
+      type: object
+      properties:
+        appUserId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        match:
+          $ref: '#/components/schemas/CrewMatch'
+    CrewLinkBatchBody:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+              - appUserId
+              - workerId
+              properties:
+                appUserId:
+                  type: string
+                  format: uuid
+                workerId:
+                  type: string
+                  format: uuid
+            - type: object
+              additionalProperties: false
+              required:
+              - appUserId
+              - create
+              properties:
+                appUserId:
+                  type: string
+                  format: uuid
+                create:
+                  type: boolean
+                  enum:
+                  - true
+                  description: Adds the person and links them.
+        shiftId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The shift every added person gets.
+    CrewLinkBatchRow:
+      type: object
+      properties:
+        appUserId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - linked
+          - created
+          - conflict
+          - forbidden
+          - failed
+        workerId:
+          type: string
+          format: uuid
+          nullable: true
+        workerName:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+          description: Why the row did not apply. `null` when it did.
+    OrganizationMemberUpsert:
+      type: object
+      required:
+      - appUserId
+      description: A column the body leaves out keeps the existing row's value; there are no defaults here, and a new row takes `custom` and `active`.
+      properties:
+        id:
+          type: string
+          format: uuid
+        appUserId:
+          type: string
+          format: uuid
+        roleId:
+          type: string
+          format: uuid
+          nullable: true
+        roleType:
+          type: string
+          enum:
+          - admin
+          - custom
+        status:
+          type: string
+          enum:
+          - active
+          - deactivated
     Worker:
       type: object
       description: |-
@@ -20555,6 +21488,14 @@ components:
           type: string
           description: QuickBase badge link, used by that integration.
           nullable: true
+        workerClass:
+          type: string
+          enum:
+          - hourly
+          - salary
+          - temporary
+          description: How payroll counts the person. Only changes which people are included in payroll exports.
+          default: hourly
         createdAt:
           type: string
           format: date-time
@@ -20619,6 +21560,26 @@ components:
           type: string
           description: QuickBase badge link, used by that integration.
           nullable: true
+        workerClass:
+          type: string
+          enum:
+          - hourly
+          - salary
+          - temporary
+          description: How payroll counts the person. Only changes which people are included in payroll exports.
+          default: hourly
+        skillIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found."`). Read them from `/worker-relations`.'
+        shiftIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: 'Write-only. The person''s shifts as a whole list, at most one per department. Read them from `/worker-relations`. Archive or restore a person on their own, without these lists.'
         createdAt:
           type: string
           format: date-time
@@ -20671,6 +21632,26 @@ components:
           type: string
           description: QuickBase badge link, used by that integration.
           nullable: true
+        workerClass:
+          type: string
+          enum:
+          - hourly
+          - salary
+          - temporary
+          description: How payroll counts the person. Only changes which people are included in payroll exports.
+          default: hourly
+        skillIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found."`). Read them from `/worker-relations`.'
+        shiftIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: 'Write-only. The person''s shifts as a whole list, at most one per department. Read them from `/worker-relations`. Archive or restore a person on their own, without these lists.'
     WorkerSingleResponse:
       type: object
       properties:
@@ -21088,7 +22069,7 @@ components:
             description: Legacy permission string.
         permissionsV2:
           type: array
-          description: Fine-grained permission statements. This is the form the app writes today.
+          description: 'Fine-grained permission statements. This is the form the app writes today. A statement may not name `user_notification` or `scim_configuration`: that is refused with `400` and the message "Only an admin can hold this permission." on `permissionsV2.<n>.subject`.'
           items:
             type: object
             description: One fine-grained permission statement.
@@ -21154,7 +22135,7 @@ components:
             description: Legacy permission string.
         permissionsV2:
           type: array
-          description: Fine-grained permission statements. This is the form the app writes today.
+          description: 'Fine-grained permission statements. This is the form the app writes today. A statement may not name `user_notification` or `scim_configuration`: that is refused with `400` and the message "Only an admin can hold this permission." on `permissionsV2.<n>.subject`.'
           items:
             type: object
             description: One fine-grained permission statement.
@@ -21274,6 +22255,25 @@ components:
             isApiKey:
               type: boolean
               description: '`true` for the synthetic account behind an API key.'
+        appUserWorker:
+          type: object
+          nullable: true
+          description: 'The crew link, the person this login is linked to, if any.'
+          properties:
+            workerId:
+              type: string
+              format: uuid
+        worker:
+          type: object
+          nullable: true
+          description: The linked person, read-only here. A link to an archived or terminated person counts as no link in the Users filters.
+          properties:
+            name:
+              type: string
+            isArchived:
+              type: boolean
+            status:
+              type: string
         createdAt:
           type: string
           format: date-time
