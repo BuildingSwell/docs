@@ -5,7 +5,7 @@ description: "Versions of form templates: their questions, approval settings and
 
 A QC template version (**Template** and **Version** in the app, type `qc-template`) is the set of questions an inspection set gets filled from, with the settings that go with them: approval, due dates and who is assigned. Templates are versioned, so this resource lists versions rather than templates: `qcTemplateId` is the template, and `versionNumber` is the revision. A published version never changes. Editing a live template starts a new draft version, and a new entry starts on the highest-numbered published version.
 
-Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`; a call without the permission it needs answers `403` with `missingPermissions`. Reads need **Form Templates** read (`qc_template_version` read).
+Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`; a call without the permission it needs answers `403` with `missingPermissions`. Reads need `qc_template_version` read. **Form Templates** grants it, and so do **Form Entries**, **Form Triggers**, **Form Schedules**, **Form Follow-ups**, **Orders**, **View requests**, **Manage estimates** and **View budgets**.
 
 **Search columns:** `name`
 

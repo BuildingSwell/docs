@@ -5,7 +5,9 @@ description: "The calls that review a request, set who reviews, manage share lin
 
 A request (**Request** in the app, `type` `field_request`) is work someone asked for through a share link, waiting for review. The calls on this page live under `/field-request`. They review a request, set the reviewer defaults, manage share links and send a requester a new link. The concept is on [Request](/concepts/request). You read the request record itself with `GET /deliverable`.
 
-Base path: `/field-request` (relative to your instance's `/api/v2`). Every call needs a signed-in caller and **Planning: Requests** turned on for your organization. When it is off, every `/field-request` call answers `403 "Field requests is not enabled for this organization."`. The setting guards `/field-request` only, never `/deliverable`. Every call authenticates with the `X-API-Key` header.
+Base path: `/field-request` (relative to your instance's `/api/v2`). A caller whose only read of requests is **View requests** reaches a request while its root is a `field_request`. Once a request is approved the root is an `order`, which **View requests** doesn't read, so the review calls that read the root with the caller's read, `GET /field-request/<id>/review` among them, answer `404 "Request not found."` for that caller. Orders read, **Manage estimates** or **View budgets** read keeps it reachable.
+
+Every call needs a signed-in caller and **Planning: Requests** turned on for your organization. When it is off, every `/field-request` call answers `403 "Field requests is not enabled for this organization."`. The setting guards `/field-request` only, never `/deliverable`. Every call authenticates with the `X-API-Key` header.
 
 A refusal is `{ error: { code, message, requestId } }`. A call without the permission it needs answers `403 "Forbidden"` with `missingPermissions`. A body or query of the wrong shape answers `400` with the failed checks' messages.
 
@@ -178,6 +180,66 @@ curl -X POST "https://api.buildingswell.com/api/v2/field-request/links" \
 
 It answers `201` with `{ "value": <link> }` when this call made the link, and `200` with the existing link as it is. The link has `id`, `templateId`, `projectId`, `routeTemplateId`, `path`, `status`, `expiresAt`, `revokedAt`, `revokeReason`, `rotatedFromId`, `createdById`, `createdAt` and `lastUsedAt`. `routeTemplateId` and `expiresAt` apply only to a link this call makes.
 
+### Send a request back
+
+Send the `revision` you read from the review. `message` is an optional note the requester reads.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/field-request/<requestId>/request-changes" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "revision": 1, "message": "Add the site address." }'
+```
+
+It answers `200` with `{ "value": <review> }`, the same shape `GET /field-request/<requestId>/review` answers:
+
+```json
+{
+  "value": {
+    "status": "pending_approval",
+    "revision": 1,
+    "roster": [{ "userId": "<userId>", "name": "<name>" }],
+    "adminFallback": false,
+    "requester": { "kind": "user", "name": "<name>", "email": "<email>" },
+    "submittedAt": "<timestamp>",
+    "lastSubmittedAt": "<timestamp>",
+    "decision": null,
+    "entryId": "<entryId>",
+    "templateVersionId": "<templateVersionId>",
+    "accessRevokedAt": null,
+    "newLinkSentAt": null,
+    "linksExpireAt": null,
+    "canDecide": false,
+    "canDecline": false,
+    "isOverride": false
+  }
+}
+```
+
+That answer is what the review read returned for a request still in review; the write returns the review as it stands after the call.
+
+### Edit a request as a reviewer
+
+Send the `revision` you read, and under `fields` at least one of `name`, `neededBy`, `properties` (an object of the form's details by key) and `routeTemplateId`. Any other key under `fields` is a `400`. `timeZone` is optional.
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/field-request/<requestId>/request" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "revision": 1, "fields": { "name": "Floor framing, level 2" } }'
+```
+
+It answers `200` with `{ "value": <review> }`, the review shape shown above.
+
+### Rotate a share link
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/field-request/links/<linkId>/rotate" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `201` with `{ "value": <link> }`: the replacement link, with its new `path`, in the shape `POST /field-request/links` answers. The old link is turned off. No share link is readable with the docs key, so the page shows no real answer.
+
 ## In the API
 
 Every call needs a signed-in caller and **Planning: Requests** on, and so refuses `403 "Field requests is not enabled for this organization."`. The permission column names the module that grants it. **View requests** and **Review requests** include **Projects** read and **Departments** read, which the request reads need.
@@ -191,16 +253,16 @@ Every call needs a signed-in caller and **Planning: Requests** on, and so refuse
 | Change a link's expiry or default route | `PATCH /field-request/links/<id>` | **Intake settings** (`intake_settings` update) | `400 "Send an expiry date or a default route to change."`, `404 "Share link not found."`, `400 "This link is turned off. Create a new link instead."`, `400 "Choose a route from this company. It can't be archived."`, and the form refusals of the create |
 | Rotate a link | `POST /field-request/links/<id>/rotate` | **Intake settings** (`intake_settings` update) | `404 "Share link not found."`, `400 "This link is turned off, so there is no address to replace. Create a new link instead."`, `400 "This link has expired. Set a new expiry date first, or turn it off and create a new link."`, and the form refusals of the create |
 | Revoke a link | `POST /field-request/links/<id>/revoke` | **Intake settings** (`intake_settings` update) | `404 "Share link not found."` |
-| Read a request for review | `GET /field-request/<id>/review` | **View requests** (`view_requests` read), and a read of the request root | `404 "Request not found."`, also for an order that never was a request and for a request outside the caller's read |
+| Read a request for review | `GET /field-request/<id>/review` | **View requests** (`view_requests` read), and a read of the request root | `404 "Request not found."`, also for an order that never was a request, for a request outside the caller's read, and for an approved request when **View requests** is the caller's only read of it (its root is then an `order`, which **View requests** doesn't reach) |
 | Approve a request | `POST /field-request/<id>/approve` | **View requests** (`view_requests` read); a place on the roster, or **Review requests** (`review_requests` update) as an override | `403 "Only the reviewers on this request can decide it."`, `404 "Request not found."`, `409 "Changes were requested on this request. It can be approved once the requester sends them in."`, `409 "This request is already approved."`, `409 "This request was canceled, so it can't be approved."`, `409 "This request was declined, so it can't be approved."`, `409 "This request changed since you opened it. Review it again before approving."` |
-| Send a request back | `POST /field-request/<id>/request-changes` | as Approve | `403` and `404` as Approve, `409 "Changes were already requested. The requester hasn't sent them in yet."`, `409 "This request was approved, so changes can't be requested."`, `409 "This request was canceled, so it can't be sent back."`, `409 "This request was declined, so it can't be sent back."`, `409 "This request changed since you opened it. Review it again before asking for changes."`, `400` for a note past 5,000 characters |
+| Send a request back | `POST /field-request/<id>/request-changes` | as Approve | `403` and `404` as Approve, `409 "Changes were already requested. The requester hasn't sent them in yet."`, `409 "This request was approved, so changes can't be requested."`, `409 "This request was canceled, so it can't be sent back."`, `409 "This request was declined, so it can't be sent back."`, `409 "This request changed since you opened it. Review it again before asking for changes."`, `400` for a note past 5,000 characters; the body is `{ "revision": <n>, "message": "<note>" }`, and `message` is optional |
 | Decline a request | `POST /field-request/<id>/decline` | as Approve | `400 "Say why you're declining it. The requester reads this."`, `400` for a reason past 2,000 characters, `403` and `404` as Approve, `409 "This request was approved, so it can't be declined."`, `409 "The requester canceled this request, so it can't be declined."`, `409 "This request was already declined."`, `409 "This request changed since you opened it. Review it again before declining."` |
 | Decline several requests | `POST /field-request/decline` | **View requests** (`view_requests` read); for each request, the roster or **Review requests** (`review_requests` update) | `400 "Say why you're declining it. The requester reads this."` before any is touched |
 | Edit a request as a reviewer | `PATCH /field-request/<id>/request` | as Approve | `400 "Send a name, a needed-by day, details or a route to change."`, `400 "Choose a route from this company. It can't be archived."`, `403` and `404` as Approve, `409 "The requester has this request to change. You can edit it again once they send it back."`, `409 "This request was approved, so it can't be changed here."`, `409 "This request was canceled and can't be changed."`, `409 "This request was declined and can't be changed."`, `409 "This request changed since you opened it. Reload it to see the latest, then try again."` |
 | Revoke the requester's access | `POST /field-request/<id>/revoke-requester-access` | **View requests** (`view_requests` read), then **Review requests** (`review_requests` update) or **Intake settings** (`intake_settings` update); a read of the request | `403 "Forbidden"`, `404 "Request not found."` |
 | Send the requester a new link | `POST /field-request/<id>/send-requester-link` | as Revoke requester access | `409 "<name> has an account, so they open this request from My requests."`, `409 "The requester gave no email address, so there is nowhere to send a link."`, `409 "This request ended more than 30 days ago, so its links have expired and a new one wouldn't open it."`, `500 "The new link couldn't be emailed. Their old links are off: try again in a moment."`, `403`, `404` |
-| See which files the requester sees | `GET /field-request/<id>/requester-files` | **View requests** (`view_requests` read) while the record is a request, **Orders** read once it is approved, and **Projects** read and **Departments** read; **View requests** and the Orders module include both | `404 "Request not found."` |
-| Share team files with the requester, or stop | `POST /field-request/<id>/requester-files` | as See which files the requester sees; **Documents** (`document` update) on each file | `404 "Request not found."`, `404 "That file isn't on this request."`, `400 "The requester added that file, so they always see it."`, `400 "Only an uploaded file can be shared with the requester."`, `403` without update on a file |
+| See which files the requester sees | `GET /field-request/<id>/requester-files` | No Requests module: the call reads the root with the caller's own `deliverable` read (**View requests** while it is a request, **Orders**, **Manage estimates** or **View budgets** also grant it), which needs **Projects** read and **Departments** read | `404 "Request not found."` for a root the caller can't read, an ordinary order and anything that never was a request |
+| Share team files with the requester, or stop | `POST /field-request/<id>/requester-files` with `{ "documentIds": ["<documentId>"], "shared": true }` (1 to 100 ids; `false` stops sharing) | as See which files the requester sees; **Documents** (`document` update) on each file | `404 "Request not found."`, `404 "That file isn't on this request."`, `400 "The requester added that file, so they always see it."`, `400 "Only an uploaded file can be shared with the requester."`, `403` without update on a file |
 
 
 ## Not in this API
