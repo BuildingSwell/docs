@@ -278,7 +278,6 @@
             "openapi": "openapi.yaml",
             "pages": [
               "GET /deliverable/work-sessions",
-              "GET /deliverable/work-sessions/shift-work-hours",
               "POST /deliverable/work-sessions/office-time",
               "POST /deliverable/work-sessions/delete",
               "POST /deliverable/work-sessions/save-day",
@@ -458,10 +457,6 @@
               "GET /crew-link/me",
               "PUT /crew-link/me",
               "POST /crew-link/me",
-              "GET /crew-link/candidates",
-              "GET /crew-link/users",
-              "GET /crew-link/users/{appUserId}/match",
-              "GET /crew-link/proposals",
               "POST /crew-link/batch",
               "PUT /crew-link/workers/{workerId}/user"
             ]

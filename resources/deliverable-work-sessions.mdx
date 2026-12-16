@@ -214,6 +214,10 @@ It answers `200` with `createdSessions`, `updatedSessions`, `deletedSessions`,
 400 "<name> has a running session on <day> for \"<task>\" that these hours would run into. Stop it before editing the day."
 400 "A task in this change was not found, or you don't have access to it. Refresh the page and try again."
 400 "A person in this change was not found, or you don't have access to them. Refresh the page and try again."
+400 "<task> is a <type>. Time can only be logged on stages and overheads."
+400 "<task> is archived. Pick an active task."
+400 "<task> belongs to a route template. Time can only be logged on an order's stages."
+400 "<task> is part of a request or estimate. Time can be logged once it is approved or won."
 403 "Access denied: this session's hours may not be changed"
 ```
 
@@ -224,7 +228,8 @@ It answers `200` with `createdSessions`, `updatedSessions`, `deletedSessions`,
 transaction. Check-in rows are written first and marked edited. Sessions go through
 the session model with your statements: update to edit, create to add, delete to
 remove. A record is `id`, `workerId`, `startDate`, `endDate`, `type`
-(`attendance` or `deliverable_work_session`), `shopId`, `buildOrderId`, `stageId`,
+(`attendance`, `deliverable_work_session`, `build_order_work_session` or
+`overhead_work_session`), `shopId`, `buildOrderId`, `stageId`,
 `overheadId` and `shiftWorkHours`, with optional `deliverableId`, `metadata`,
 `payTypes` and `description`. Send `null` for `buildOrderId`, `stageId` and
 `overheadId`, and the task as `deliverableId`.
@@ -252,6 +257,11 @@ It answers `200` with the counts `savedCheckIns`, `deletedCheckIns`,
 it counts in `skippedOpenSessions`. The whole save rolls back when any row fails.
 An empty `description` is stored as none.
 
+Every task a record names must take time: a task that isn't a stage or an overhead,
+that is archived, or whose root is a route template or an unreleased request or
+estimate is refused. A saved session already on the person's timesheet may keep
+an archived task or a phase, component or order it was logged on before.
+
 ```text
 400 "Nothing to save"
 400 "A session has no task. Pick a task for it, then save."
@@ -260,6 +270,10 @@ An empty `description` is stored as none.
 400 "A person in this save was not found, or you don't have access to them. Refresh the page and try again."
 400 "A department in this save was not found, or you don't have access to it. Refresh the page and try again."
 400 "This person is already checked in. Give this check-in a check-out time, then save."
+400 "<task> is a <type>. Time can only be logged on stages and overheads."
+400 "<task> is archived. Pick an active task."
+400 "<task> belongs to a route template. Time can only be logged on an order's stages."
+400 "<task> is part of a request or estimate. Time can be logged once it is approved or won."
 ```
 
 The last refusal applies when the save writes an open check-in for a person who
@@ -282,25 +296,6 @@ curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/del
 
 It answers `200` with `deletedSessions`, `skippedOpenSessions`,
 `syncedAttendanceDays` and `resetApprovalDays`.
-
-### Preview a new session's shift
-
-```bash
-curl "https://api.buildingswell.com/api/v2/deliverable/work-sessions/shift-work-hours?workerId=<workerId>&shopId=<shopId>&date=2026-11-06T09:00" \
-  -H "X-API-Key: $BSWL_API_KEY"
-```
-
-```json
-{ "shiftWorkHours": { "endTime": "17:00", "startTime": "09:00" } }
-```
-
-`date` is the day and time with no offset, `YYYY-MM-DDTHH:mm`. `shiftWorkHours` is
-`null` when the day has none.
-
-```text
-404 "Department not found."
-404 "Worker not found."
-```
 
 ## What you can write
 
@@ -333,17 +328,16 @@ See [archiving and deleting](/guides/archiving-and-deleting) for the full pictur
 
 ## In the API
 
-The session statements are `deliverable_work_session` read, create, update and delete: the **Timesheets** module grants them, and **Build** grants them for the work it covers. `timesheets` update is the **Timesheets** module's.
+The session statements are `deliverable_work_session` read, create, update and delete: the **Timesheets** module grants them, and **Build** grants them for the work it covers. `timesheets` update is the **Timesheets** module's. The `worker_plan` statements (read, create, update and delete) come with the **Build** and **Attendance** modules (create or update), not with **Timesheets**: a role with only **Timesheets** can't run a save that writes a plan, or a stop with `workerIds`.
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| Save a board's assignments | `POST /deliverable/work-sessions/save` | The session statements on each row | None beyond the permission |
-| Stop sessions | `POST /deliverable/work-sessions/stop` | `deliverable_work_session` update | `400 "Workers to be removed, worker, session or deliverable must be provided"` |
+| Save a board's assignments | `POST /deliverable/work-sessions/save` | `deliverable_work_session` create and update, and the `worker_plan` statements (read, create, update and delete) when the save writes a worker's plan: `plannedAssignments`, or a started or stopped task that changes the queue | None beyond the permission |
+| Stop sessions | `POST /deliverable/work-sessions/stop` | `deliverable_work_session` update, and `worker_plan` update and delete when `workerIds` is sent | `400 "Workers to be removed, worker, session or deliverable must be provided"` |
 | Find problem sessions | `POST /deliverable/work-sessions/error-ids` | `deliverable_work_session` read | `400 "Error check exceeds 250000 sessions. Narrow the date range or filters."` |
 | Type hours by task and day | `POST /deliverable/work-sessions/office-time` | `timesheets` update, `deliverable_work_session` update | `400 "Nothing to apply"`; `400 "<name> has a running session on <day> for \"<task>\". Stop it before editing the day."`; `400 "<name> has a running session on <day> for \"<task>\" that these hours would run into. Stop it before editing the day."`; `400 "A task in this change was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A person in this change was not found, or you don't have access to them. Refresh the page and try again."`; `403 "Access denied: this session's hours may not be changed"` |
 | Delete sessions | `POST /deliverable/work-sessions/delete` | `timesheets` update, `deliverable_work_session` delete | `400` for none or more than 200 ids |
-| Save a person's day | `POST /deliverable/work-sessions/save-day` | `timesheets` update, the session and check-in statements | `400 "Nothing to save"`; `400 "A session has no task. Pick a task for it, then save."`; `400 "A session in this save was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A task in this save was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A person in this save was not found, or you don't have access to them. Refresh the page and try again."`; `400 "A department in this save was not found, or you don't have access to it. Refresh the page and try again."` |
-| Preview a new session's shift | `GET /deliverable/work-sessions/shift-work-hours` | `attendance`, `deliverable_work_session` or `timesheets` read | `404 "Department not found."`; `404 "Worker not found."` |
+| Save a person's day | `POST /deliverable/work-sessions/save-day` | `timesheets` update, the session and check-in statements | `400 "Nothing to save"`; `400 "A session has no task. Pick a task for it, then save."`; `400 "A session in this save was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A task in this save was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A person in this save was not found, or you don't have access to them. Refresh the page and try again."`; `400 "A department in this save was not found, or you don't have access to it. Refresh the page and try again."`; `400 "This person is already checked in. Give this check-in a check-out time, then save."`; the four loggable-task `400`s listed under Save a person's day |
 
 ## Related
 

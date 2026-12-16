@@ -3,7 +3,7 @@ title: "Attendance"
 description: "How to check people in to and out of a department with POST /attendance/check-in and POST /attendance/check-out, and what each refuses."
 ---
 
-A check-in (`attendance`, **Check-in** in the app) is one span a person is at work in one department: a start, and an end that is empty while it is open. These two calls start and end check-ins. You read the check-ins they write through [timesheets](/resources/timesheet), where each one is a time entry with `type` `attendance`.
+A check-in (`attendance`, **Check-in** in the app) is one span a person is at work in one department: a start, and an end that is empty while it is open. These two calls start and end check-ins. Each call answers the check-in rows it wrote. You read the check-ins later through [timesheets](/resources/timesheet), where each one is a time entry with `type` `attendance`.
 
 Base path: `/attendance` (relative to your instance's `/api/v2`). Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`. No feature switch guards `/attendance`.
 
@@ -69,7 +69,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/attendance/check-in" \
   }'
 ```
 
-It answers `200` with `{ "values": [...] }`, the check-ins written, each a time entry with `type` `attendance` as `GET /timesheet` returns it (among them `id`, `workerId`, `shopId`, `startDate`, `endDate` and `shiftWorkHours`). `at` and `deliverableIds` are optional, and so is `override`. Each worker takes only `workerId`, `at` and `deliverableIds`: any other key is refused with `400`.
+It answers `200` with `{ "values": [...] }`, the check-ins written, each the stored attendance row with no `type` field: `id`, `organizationId`, `createdAt`, `updatedAt`, `startDate`, `endDate`, `workerId`, `shopId`, `isEdited`, `lastUpdatedBy`, `shiftWorkHours`, `externalSource`, `externalSync`, `metadata`, `payTypes`, `rawStart` and `rawEnd`. `at` and `deliverableIds` are optional, and so is `override`. Each worker takes only `workerId`, `at` and `deliverableIds`: any other key is refused with `400`.
 
 ### Check people out
 
@@ -83,7 +83,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/attendance/check-out" \
   }'
 ```
 
-It answers `200` with `{ "values": [...] }`, the check-ins closed, in the same shape as check-in. Open work sessions of each person end at the same minute.
+It answers `200` with `{ "values": [...] }`, the check-ins closed, as attendance rows in the same shape as check-in. Open work sessions of each person end at the same minute.
 
 ### Find the check-ins
 

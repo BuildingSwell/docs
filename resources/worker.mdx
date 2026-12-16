@@ -277,7 +277,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/worker/presence" \
   -d '{ "shopId": "<shopId>", "include": ["team", "shifts"], "fields": ["name"] }'
 ```
 
-It answers `200` with `{ "values": [...] }`, one row per person with `id`, `shiftIds`, the fields you named and what `include` adds, as the table shows. I couldn't run this call on main's BTS environment: the read-only key sends only `GET`, so the page shows no response body.
+It answers `200` with `{ "values": [...] }`, one row per person with `id`, `shiftIds`, the fields you named and what `include` adds, as the table shows.
 
 ## Common requests
 
@@ -316,6 +316,8 @@ A create or update answers as `GET /worker/<id>` does: `200` with `{ "value": ..
 
 Reading people needs `worker` read, which **Build**, **Planning**, **Attendance**, **Timesheets** and **Teams** grant. Creating and changing people needs `worker` create or update, which **People** grants. No `/worker` or `/worker-relations` call is behind a feature switch.
 
+{/* api-check: code 403 "Access denied: 'update' not permitted on this worker" -- packages/server/src/core/model/index.ts */}
+
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | List, query, count or group people | `GET /worker`, `POST /worker/query`, `GET /worker/count`, `POST /worker/count`, `POST /worker/group-and-count` | `worker` read | `403 "Access denied to worker"`; `400 "groupByField is required and must contain only safe identifier tokens (letters, digits, underscores, dots)"` for a group; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
@@ -325,7 +327,7 @@ Reading people needs `worker` read, which **Build**, **Planning**, **Attendance*
 | Read presence | `POST /worker/presence` | `worker` read, checked before the body | `403 "Access denied to worker"`; `400 "Pass exactly one of shopId or orgWide."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `400` for a missing `include`, an unknown include or field, or any other key |
 | Read one person | `GET /worker/<id>` | `worker` read | `404 "No worker with that id."`, also for an archived person; `403 "Access denied to worker"`; `400 "Invalid uuid"` |
 | Add people | `POST /worker` | `worker` create | `400 "Skill not found."`; `400 "Shift not found."`; `400 "Can't assign a worker to an archived shift."`; `400 "A worker can have only one shift per department."`; `400 "Cannot create more than <n> items at once."` past the batch limit when a person carries a list; `404 "Team not found."`; `400 "Can't add a worker to an archived team."`; `409 "A resource with these values already exists."`; `403 "Forbidden"` for a shift outside your departments; `403 "Action 'create' not allowed on worker"` |
-| Change, archive or restore a person | `PATCH /worker/<id>` | `worker` update | `400 "Can't update an archived worker."`; `400 "Archive or restore a worker on its own, without skills or shifts."`; `404 "Item with id <id> not found for update."` or `404 "Worker with id <id> not found"`; `403 "Action 'update' not allowed on worker"` |
+| Change, archive or restore a person | `PATCH /worker/<id>` | `worker` update | `400 "Can't update an archived worker."`; `400 "Archive or restore a worker on its own, without skills or shifts."`; `404 "Item with id <id> not found for update."` or `404 "Worker with id <id> not found"`; `403 "Action 'update' not allowed on worker"` for a role with no `worker` update; `403 "Access denied: 'update' not permitted on this worker"` for a role whose `worker` update is limited to some departments, when the person is outside them |
 | Delete a person | `DELETE /worker/<id>` | Signed in | `403 "Workers cannot be deleted; archive them with PATCH /:id { isArchived: true } instead."` |
 | Upsert people | `PUT /worker/<id>?update=<field>`, `PUT /worker/bulk?update=<field>` | `worker` create for a new id, `worker` update for an existing one | `400 "skillIds and shiftIds are written by create or update, not upsert."` |
 

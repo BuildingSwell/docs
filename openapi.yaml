@@ -4916,7 +4916,7 @@ paths:
       description: |-
         Start a check-in for each person in a department. A person has at most one open check-in: one open in another department refuses the call, and one open in this department refuses it unless `override` is `true`. The start is cut to a whole minute and the person's shift hours for the day are stamped on the check-in. Check-in then starts the person's planned tasks.
 
-        Needs `attendance` create. A department that is archived refuses a new check-in. Answers the check-ins written, as time entries of `type` `attendance`.
+        Needs `attendance` create. A department that is archived refuses a new check-in. Answers the check-ins written, as attendance rows.
       requestBody:
         required: true
         content:
@@ -4967,7 +4967,7 @@ paths:
                   values:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Timesheet'
+                      $ref: '#/components/schemas/Attendance'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4986,7 +4986,7 @@ paths:
       description: |-
         End every open check-in and every open work session of each person, in every department, at the same minute. A person with nothing open adds no row to the answer. A call with `workers: []` writes nothing.
 
-        Needs `attendance` update. Answers the check-ins closed.
+        Needs `attendance` update. Answers the check-ins closed, as attendance rows.
       requestBody:
         required: true
         content:
@@ -5028,7 +5028,7 @@ paths:
                   values:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Timesheet'
+                      $ref: '#/components/schemas/Attendance'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5886,55 +5886,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /deliverable/work-sessions/shift-work-hours:
-    get:
-      tags:
-      - Work sessions
-      summary: Preview the shift hours for a new session
-      description: |-
-        Read the shift hours a new session would take for a person, a department and a moment. It answers no session rows. `shiftWorkHours` is `null` when the day has none. A caller who reads sessions, check-ins or timesheets (any one) may call it.
-      parameters:
-      - name: workerId
-        in: query
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: shopId
-        in: query
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: date
-        in: query
-        required: true
-        description: The day and time with no offset, `YYYY-MM-DDTHH:mm`, read on the server's clock.
-        schema:
-          type: string
-          example: 2026-11-06T09:00
-      responses:
-        '200':
-          description: The shift hours.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  shiftWorkHours:
-                    type: object
-                    nullable: true
-                    description: The shift, as on a timesheet record.
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
   /catalog-entry:
@@ -20834,141 +20785,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-  /crew-link/candidates:
-    get:
-      tags:
-      - Crew link
-      summary: Search people to link
-      description: |-
-        Up to 20 claimable people whose name contains `q`, by name; an empty `q` gives the first 20. With `self=1` it is the claim search for the caller's own login, which sees every claimable person whatever the caller's People access and is refused with `403 "Linking yourself to a crew member is turned off for this company."` while the company setting is off. Without `self` it lists the claimable people the caller can see in People, and is empty for a caller without `worker` read.
-      parameters:
-      - name: q
-        in: query
-        schema:
-          type: string
-          maxLength: 200
-      - name: self
-        in: query
-        schema:
-          type: string
-          enum:
-          - '1'
-      responses:
-        '200':
-          description: The people.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  values:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/CrewMember'
-                required:
-                - values
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /crew-link/users:
-    get:
-      tags:
-      - Crew link
-      summary: List logins with their person
-      description: |-
-        Every active human member by name, with the person each is linked to. A link to a person the caller can't see in People reads as no link. Needs **Users** read or `worker` read, otherwise `403 "Forbidden"`.
-      responses:
-        '200':
-          description: The logins.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  values:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/CrewLinkUser'
-                required:
-                - values
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /crew-link/users/{appUserId}/match:
-    get:
-      tags:
-      - Crew link
-      summary: Match a login to a person
-      description: |-
-        The match outcome for one login, by name. Needs **Users** read or `worker` read, otherwise `403 "Forbidden"`. An unknown member answers `404 "User is not an active member of this organization."`.
-      parameters:
-      - name: appUserId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '200':
-          description: The outcome.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  value:
-                    $ref: '#/components/schemas/CrewMatch'
-                required:
-                - value
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /crew-link/proposals:
-    get:
-      tags:
-      - Crew link
-      summary: Propose a person for every unlinked login
-      description: |-
-        One row per unlinked active login, matched by name against a shrinking pool: the first login to match a person takes them and a second login with the same name reads `taken`. Needs **Users** edit. People are limited to what the caller sees in People.
-      responses:
-        '200':
-          description: The proposals.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  values:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/CrewLinkProposal'
-                required:
-                - values
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/RateLimited'
   /crew-link/batch:
     post:
       tags:
@@ -24085,31 +23901,6 @@ components:
         canCreate:
           type: boolean
           description: The login has `worker` create and a name that can be a person's name.
-    CrewLinkUser:
-      type: object
-      properties:
-        appUserId:
-          type: string
-          format: uuid
-        name:
-          type: string
-        workerId:
-          type: string
-          format: uuid
-          nullable: true
-        workerName:
-          type: string
-          nullable: true
-    CrewLinkProposal:
-      type: object
-      properties:
-        appUserId:
-          type: string
-          format: uuid
-        name:
-          type: string
-        match:
-          $ref: '#/components/schemas/CrewMatch'
     CrewLinkBatchBody:
       type: object
       required:
@@ -24446,6 +24237,64 @@ components:
         hasMore:
           type: boolean
           description: '`true` when another page is available.'
+    Attendance:
+      type: object
+      description: One check-in row as it is stored. It has no `type` field; `GET /timesheet` wraps the same span as a time entry of `type` `attendance`.
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Empty while the check-in is open.
+        workerId:
+          type: string
+          format: uuid
+        shopId:
+          type: string
+          format: uuid
+        isEdited:
+          type: boolean
+        lastUpdatedBy:
+          type: string
+          format: uuid
+          nullable: true
+        shiftWorkHours:
+          type: object
+          nullable: true
+        externalSource:
+          type: string
+          nullable: true
+        externalSync:
+          type: string
+        metadata:
+          type: object
+        payTypes:
+          type: object
+          nullable: true
+          description: Pay-type code to seconds.
+        rawStart:
+          type: string
+          format: date-time
+          nullable: true
+        rawEnd:
+          type: string
+          format: date-time
+          nullable: true
     Timesheet:
       type: object
       description: |-
