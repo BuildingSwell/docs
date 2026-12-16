@@ -51,7 +51,7 @@ Every open check-in of the person ends at the given minute, and every open work 
 
 Check-in needs `attendance` create and check-out needs `attendance` update, checked before the body is read. A caller who holds a row filter must also be allowed to act on each worker and department. Check-in refuses a worker outside the filter before it reveals where the person is checked in. Check-out refuses unless every open check-in, and every department with an open session of the person, is in the caller's update scope. A role with only `timesheets` statements is refused `403`, even with update.
 
-The refusal is a `403` that names the missing statement.
+The refusal is `403 "Action 'create' not allowed on attendance"` for check-in and `403 "Action 'update' not allowed on attendance"` for check-out.
 
 ## Common tasks
 
@@ -98,10 +98,13 @@ This lists the open check-ins. On main's environment the answer was empty when t
 
 `attendance` create and update are the **Attendance** module's subject, and the **Timesheets** module grants the same subject. Neither module grants `timesheets` update: these calls do not need it.
 
+{/* api-check: code 403 "Action 'create' not allowed on attendance" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on attendance" -- packages/server/src/core/model/index.ts */}
+
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| Check people in | `POST /attendance/check-in` | `attendance` create | `400 "This person is already checked in at another department. Check them out there before checking in again."`; `400 "This person is already checked in. Check them out before checking in again."`; `400 "This department is archived. Refresh the page and check in to an active department."`; `404 "Shop not found."`; `404 "Worker not found."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `403`, naming the missing statement |
-| Check people out | `POST /attendance/check-out` | `attendance` update | `404 "Shop not found."`; `400 "Not a valid shop id."`; `403`, naming the missing statement |
+| Check people in | `POST /attendance/check-in` | `attendance` create | `400 "This person is already checked in at another department. Check them out there before checking in again."`; `400 "This person is already checked in. Check them out before checking in again."`; `400 "This department is archived. Refresh the page and check in to an active department."`; `404 "Shop not found."`; `404 "Worker not found."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `403 "Action 'create' not allowed on attendance"` |
+| Check people out | `POST /attendance/check-out` | `attendance` update | `404 "Shop not found."`; `400 "Not a valid shop id."`; `403 "Action 'update' not allowed on attendance"` |
 
 ## Related
 
