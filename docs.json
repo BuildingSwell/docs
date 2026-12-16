@@ -159,7 +159,8 @@
               "concepts/phase-template",
               "concepts/phase",
               "concepts/component",
-              "guides/start-an-order-from-a-route"
+              "guides/start-an-order-from-a-route",
+              "guides/scim-user-provisioning"
             ]
           },
           {
