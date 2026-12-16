@@ -77,13 +77,24 @@ Send a new link and Revoke requester access need **View requests** and either **
 
 ### Requests that are over can't be changed
 
-Approved, canceled and declined requests are read only. A reviewer's edit with `PATCH /field-request/<requestId>/request` is refused once the request is over.
+A canceled or declined request is read only: its root (`type` `field_request`) and everything new under it. An approved request becomes an ordinary `order`, and only the reviewer save refuses it. Each call refuses in its own way:
+
+| Call | Canceled or declined request | Approved request |
+| --- | --- | --- |
+| `PATCH /field-request/<requestId>/request` (reviewer edit) | `409` | `409` |
+| `PATCH /deliverable/{id}` on the request's root | `400` | Allowed, as for any order |
+| `POST /deliverable` under the request | `400` | Allowed |
+| `POST /deliverable/move` into or out of the request | `400` | Allowed |
 
 ```text
 409 "This request was canceled and can't be changed."
 409 "This request was declined and can't be changed."
 409 "This request was approved, so it can't be changed here."
+400 "This request was canceled and can't be changed."
+400 "This request was declined and can't be changed."
 ```
+
+The `409` texts come from the reviewer save. The two `400` texts come from the plain deliverable calls.
 
 ## Common tasks
 

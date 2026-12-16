@@ -348,7 +348,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/purchase-order" \
   -d '{ "number": "4410", "vendorId": "<vendorId>", "lifecycleStatus": "ordered", "deliverableId": "<orderId>" }'
 ```
 
-The call answers `201` with `{ "value": ... }`, the new PO as stored, without the worked-out fields (outstanding figures, `name` and the other computed ones). Its `projectId` is the order's project. Read `GET /purchase-order/{id}` for the worked-out fields.
+The call answers `201` with `{ "value": ... }`, the new PO as stored, without the worked-out fields (`status`, `vendorName`, the line counts, `nextExpectedArrival`, `anyLate`, `needByDate` and the other computed ones). `name` is stored, so it is returned. Its `projectId` is the order's project. Read `GET /purchase-order/{id}` for the worked-out fields.
 
 ### Add a line
 
@@ -392,7 +392,7 @@ The call answers `200` with `{ "value": ... }`; among its fields are `updatedLin
 
 ### Cancel or archive a purchase order
 
-`PATCH /purchase-order/{id}` with `{ "lifecycleStatus": "cancelled" }` cancels it and answers `200` with `{ "value": ... }`, the PO as stored, without its computed fields (read `GET /purchase-order/{id}` for them). `DELETE /purchase-order/{id}` archives it and answers `204` with no body. Both refuse as the rules above say.
+`PATCH /purchase-order/{id}` with `{ "lifecycleStatus": "cancelled" }` cancels it and answers `200` with `{ "value": ... }`, the PO as stored, with `name` but without its computed fields such as `status`, `vendorName` and the line counts (read `GET /purchase-order/{id}` for them). `DELETE /purchase-order/{id}` archives it and answers `204` with no body. Both refuse as the rules above say.
 
 ### Query with the filter in the body
 
