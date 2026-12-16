@@ -600,7 +600,10 @@
               "POST /item/group-and-count",
               "PATCH /item/bulk",
               "PUT /item/bulk",
-              "GET /item/shop-availability"
+              "GET /item/shop-availability",
+              "GET /item/order-holds",
+              "POST /item/candidates",
+              "POST /item/match"
             ]
           },
           {
@@ -641,6 +644,7 @@
             "pages": [
               "GET /inventory-transaction",
               "POST /inventory-transaction",
+              "POST /inventory-transaction/stock-count",
               "GET /inventory-transaction/{id}",
               "POST /inventory-transaction/query",
               "GET /inventory-transaction/count",
@@ -678,7 +682,20 @@
               "PUT /bom-line/bulk",
               "POST /bom-line/order/{id}/prepopulate",
               "GET /bom-line/demand-rollup",
-              "GET /bom-line/project/{projectId}/materials-rollup"
+              "GET /bom-line/project/{projectId}/materials-rollup",
+              "POST /bom-line/{id}/item",
+              "POST /bom-line/output/{id}/item",
+              "POST /bom-line/order/{id}/lines",
+              "POST /bom-line/route/{id}/lines",
+              "POST /bom-line/project/{id}/lines",
+              "POST /bom-line/order/{id}/change-flow",
+              "POST /bom-line/order/{id}/remove",
+              "POST /bom-line/project/{id}/remove",
+              "POST /bom-line/project/{id}/set-estimate",
+              "POST /bom-line/order/{id}/reserve",
+              "POST /bom-line/project/{id}/reserve",
+              "POST /bom-line/order/{id}/release",
+              "POST /bom-line/project/{id}/release"
             ]
           },
           {
@@ -700,6 +717,8 @@
               "POST /production/produce",
               "POST /production/consume",
               "POST /production/adjust-actual",
+              "GET /production/node/{id}/remaining",
+              "POST /production/node/{id}/record-remaining",
               "GET /production/order/{id}/status",
               "GET /production/order/{id}/entries"
             ]

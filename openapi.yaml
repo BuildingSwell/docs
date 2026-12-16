@@ -17366,6 +17366,1324 @@ paths:
         schema:
           type: string
           format: uuid
+  /bom-line/{id}/item:
+    post:
+      tags:
+      - BOM lines
+      summary: Change a BOM line's item
+      description: "Needs BOM line update, production output update and item update on each item."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                itemId:
+                  type: string
+                  format: uuid
+              required:
+              - itemId
+  /bom-line/output/{id}/item:
+    post:
+      tags:
+      - BOM lines
+      summary: Change a production output's item
+      description: "Needs BOM line update, production output update and item update on each item."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                itemId:
+                  type: string
+                  format: uuid
+              required:
+              - itemId
+  /bom-line/order/{id}/lines:
+    post:
+      tags:
+      - BOM lines
+      summary: Add made, processed and used lines to an order
+      description: "Takes 1 to 500 lines in one transaction; one bad line refuses the whole batch and the message names it. Needs BOM line create and production output create, and the placement update for a line at a stage."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            itemId:
+                              type: string
+                              format: uuid
+                            flow:
+                              type: string
+                              enum:
+                              - made
+                              - processed
+                              - used
+                      createdItems:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    properties:
+                      flow:
+                        type: string
+                        enum:
+                        - made
+                        - processed
+                        - used
+                      itemId:
+                        type: string
+                        format: uuid
+                        description: An existing item. Send either itemId or newItem.
+                      newItem:
+                        type: object
+                        description: A new item to create. Send either itemId or newItem.
+                        properties:
+                          sku:
+                            type: string
+                          name:
+                            type: string
+                            nullable: true
+                          type:
+                            type: string
+                            enum:
+                            - raw_material
+                            - purchased
+                            - manufactured
+                        required:
+                        - sku
+                        - type
+                      quantity:
+                        type: number
+                        description: Above 0.
+                      nodeDeliverableId:
+                        type: string
+                        format: uuid
+                        nullable: true
+                        description: The stage or step the line is placed at; null for the owner level.
+                      source:
+                        type: string
+                        enum:
+                        - new
+                        - order_level
+                    required:
+                    - flow
+                    - quantity
+                    - nodeDeliverableId
+              required:
+              - lines
+  /bom-line/route/{id}/lines:
+    post:
+      tags:
+      - BOM lines
+      summary: Add made, processed and used lines to a route
+      description: "Takes 1 to 500 lines in one transaction; quantities are per order unit. Needs BOM line create and production output create."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            itemId:
+                              type: string
+                              format: uuid
+                            flow:
+                              type: string
+                              enum:
+                              - made
+                              - processed
+                              - used
+                      createdItems:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    properties:
+                      flow:
+                        type: string
+                        enum:
+                        - made
+                        - processed
+                        - used
+                      itemId:
+                        type: string
+                        format: uuid
+                        description: An existing item. Send either itemId or newItem.
+                      newItem:
+                        type: object
+                        description: A new item to create. Send either itemId or newItem.
+                        properties:
+                          sku:
+                            type: string
+                          name:
+                            type: string
+                            nullable: true
+                          type:
+                            type: string
+                            enum:
+                            - raw_material
+                            - purchased
+                            - manufactured
+                        required:
+                        - sku
+                        - type
+                      quantity:
+                        type: number
+                        description: Above 0.
+                      nodeDeliverableId:
+                        type: string
+                        format: uuid
+                        nullable: true
+                        description: The stage or step the line is placed at; null for the owner level.
+                      source:
+                        type: string
+                        enum:
+                        - new
+                        - order_level
+                    required:
+                    - flow
+                    - quantity
+                    - nodeDeliverableId
+              required:
+              - lines
+  /bom-line/project/{id}/lines:
+    post:
+      tags:
+      - BOM lines
+      summary: Add lines to a project's estimate
+      description: "Takes 1 to 500 lines in one transaction. Needs BOM line create."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    properties:
+                      flow:
+                        type: string
+                        enum:
+                        - made
+                        - processed
+                        - used
+                      itemId:
+                        type: string
+                        format: uuid
+                        description: An existing item. Send either itemId or newItem.
+                      newItem:
+                        type: object
+                        description: A new item to create. Send either itemId or newItem.
+                        properties:
+                          sku:
+                            type: string
+                          name:
+                            type: string
+                            nullable: true
+                          type:
+                            type: string
+                            enum:
+                            - raw_material
+                            - purchased
+                            - manufactured
+                        required:
+                        - sku
+                        - type
+                      quantity:
+                        type: number
+                        description: Above 0.
+                      nodeDeliverableId:
+                        type: string
+                        format: uuid
+                        nullable: true
+                        description: The stage or step the line is placed at; null for the owner level.
+                      source:
+                        type: string
+                        enum:
+                        - new
+                        - order_level
+                    required:
+                    - flow
+                    - quantity
+                    - nodeDeliverableId
+              required:
+              - lines
+  /bom-line/order/{id}/change-flow:
+    post:
+      tags:
+      - BOM lines
+      summary: Change an order line's flow
+      description: "Moves the row at an item and stage between made, processed and used, with the same quantity. Orders only. Needs BOM line create, production output create and production output placement update; BOM line placement update into or out of used."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    nullable: true
+                    type: object
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                itemId:
+                  type: string
+                  format: uuid
+                nodeDeliverableId:
+                  type: string
+                  format: uuid
+                from:
+                  type: string
+                  enum:
+                  - made
+                  - processed
+                  - used
+                to:
+                  type: string
+                  enum:
+                  - made
+                  - processed
+                  - used
+              required:
+              - itemId
+              - nodeDeliverableId
+              - from
+              - to
+  /bom-line/order/{id}/remove:
+    post:
+      tags:
+      - BOM lines
+      summary: Remove lines, parts and process stages from an order
+      description: "Archives the named lines and parts and drops the named process stages in one transaction. Send at least one of the three lists. Needs BOM line update and delete for lines, production output update and delete for outputs, production output placement update for process stages."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      lines:
+                        type: number
+                      outputs:
+                        type: number
+                      processStages:
+                        type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lineIds:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: string
+                    format: uuid
+                outputIds:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: string
+                    format: uuid
+                processStages:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    properties:
+                      outputId:
+                        type: string
+                        format: uuid
+                      nodeDeliverableId:
+                        type: string
+                        format: uuid
+                    required:
+                    - outputId
+                    - nodeDeliverableId
+  /bom-line/project/{id}/remove:
+    post:
+      tags:
+      - BOM lines
+      summary: Remove estimate lines from a project
+      description: "Archives 1 to 1000 lines in one transaction. Needs BOM line update and delete."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      lines:
+                        type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lineIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    type: string
+                    format: uuid
+              required:
+              - lineIds
+  /bom-line/project/{id}/set-estimate:
+    post:
+      tags:
+      - BOM lines
+      summary: Set one estimate quantity on a project's materials
+      description: "Sets the quantity on the named lines and creates a line for each named item that has none, in one transaction. Send at least one list. Needs BOM line update for lineIds and BOM line create for itemIds."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      updated:
+                        type: number
+                      created:
+                        type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity:
+                  type: number
+                  description: Above 0.
+                lineIds:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: string
+                    format: uuid
+                itemIds:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: string
+                    format: uuid
+              required:
+              - quantity
+  /bom-line/order/{id}/reserve:
+    post:
+      tags:
+      - BOM lines
+      summary: Reserve materials for an order
+      description: "Per item, takes the order's remaining need from its project's reservation first, then from free stock. What stock can't cover comes back as short and is never refused. Needs item update."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            itemId:
+                              type: string
+                              format: uuid
+                            fromProject:
+                              type: number
+                            fromStock:
+                              type: number
+                            short:
+                              type: number
+                            transferNeeded:
+                              type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                itemIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: "Reserve only these items. Omit to reserve every item on the order's BOM."
+                shares:
+                  type: object
+                  additionalProperties:
+                    type: number
+                  description: Quantity to reserve per item id, for one component's share.
+                componentId:
+                  type: string
+                  format: uuid
+                  description: The component whose share shares is.
+  /bom-line/project/{id}/reserve:
+    post:
+      tags:
+      - BOM lines
+      summary: Reserve materials for a project
+      description: "Per item, reserves the project's own need up to free stock. Needs item update."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            itemId:
+                              type: string
+                              format: uuid
+                            fromStock:
+                              type: number
+                            short:
+                              type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                itemIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: Reserve only these items. Omit to reserve every item on the estimate.
+  /bom-line/order/{id}/release:
+    post:
+      tags:
+      - BOM lines
+      summary: Release part of an order's reservation
+      description: "Needs item update."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            itemId:
+                              type: string
+                              format: uuid
+                            released:
+                              type: number
+                            toProject:
+                              type: number
+                            toStock:
+                              type: number
+                            projectId:
+                              type: string
+                              format: uuid
+                              nullable: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      itemId:
+                        type: string
+                        format: uuid
+                      qty:
+                        type: number
+                        description: Base units, above 0.
+                    required:
+                    - itemId
+                    - qty
+                destination:
+                  type: string
+                  enum:
+                  - project
+                  - stock
+                  description: Where the released material goes. Without it, the order's managed project, else stock.
+              required:
+              - items
+  /bom-line/project/{id}/release:
+    post:
+      tags:
+      - BOM lines
+      summary: Release part of a project's reservation to stock
+      description: "Needs item update."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            itemId:
+                              type: string
+                              format: uuid
+                            released:
+                              type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      itemId:
+                        type: string
+                        format: uuid
+                      qty:
+                        type: number
+                        description: Base units, above 0.
+                    required:
+                    - itemId
+                    - qty
+              required:
+              - items
+  /item/candidates:
+    post:
+      tags:
+      - Items
+      summary: Find candidate items for printed lines
+      description: "A read. Answers up to 10 candidate items per line, best first, with why; only items the caller may read. Needs item read."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        candidates:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    properties:
+                      reference:
+                        type: string
+                      description:
+                        type: string
+                      numbers:
+                        type: array
+                        items:
+                          type: string
+                deliveryId:
+                  type: string
+                  format: uuid
+                ownerDeliverableId:
+                  type: string
+                  format: uuid
+                  description: The route or order the lines are for. Its own items are offered too.
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+              required:
+              - lines
+  /item/match:
+    post:
+      tags:
+      - Items
+      summary: Match lines to items
+      description: "A read: it binds nothing. Answers one match per line in order; a line not answered within 20 seconds comes back with answered false. Needs item read."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        answered:
+                          type: boolean
+                      additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    properties:
+                      text:
+                        type: string
+                      reference:
+                        type: string
+                      description:
+                        type: string
+                      numbers:
+                        type: array
+                        items:
+                          type: string
+                deliveryId:
+                  type: string
+                  format: uuid
+                ownerDeliverableId:
+                  type: string
+                  format: uuid
+                documentKind:
+                  type: string
+              required:
+              - lines
+  /item/order-holds:
+    get:
+      tags:
+      - Items
+      summary: Get orders' reservations by item
+      description: "Each order's reservation per item, as much of it as the matching available figure netted: the department's with shopId, organization-wide without. Needs item read and inventory allocation read."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        itemId:
+                          type: string
+                          format: uuid
+                        deliverableId:
+                          type: string
+                          format: uuid
+                        reserved:
+                          type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: deliverableIds
+        in: query
+        required: true
+        schema:
+          type: string
+        description: "Comma-separated order ids, 1 to 500."
+      - name: shopId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+  /inventory-transaction/stock-count:
+    post:
+      tags:
+      - Inventory transactions
+      summary: Count stock at a location
+      description: "Sets on hand at one location to what was counted: the server posts the difference as an adjust row under the stock lock. Answers value null when the count matched. Needs item update."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    nullable: true
+                    allOf:
+                    - $ref: '#/components/schemas/InventoryTransaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                itemId:
+                  type: string
+                  format: uuid
+                locationId:
+                  type: string
+                  format: uuid
+                countedQuantity:
+                  type: number
+                  minimum: 0
+                note:
+                  type: string
+                  nullable: true
+              required:
+              - itemId
+              - locationId
+              - countedQuantity
+  /production/node/{id}/remaining:
+    get:
+      tags:
+      - Production outputs
+      summary: Preview what completing a node records
+      description: "A read. Lists what is still owed under an order node, per node, and the materials that need a location. An unknown node answers both lists empty. Needs item read."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      nodes:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      needsLocation:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fraction
+        in: query
+        required: false
+        schema:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+          maximum: 1
+  /production/node/{id}/record-remaining:
+    post:
+      tags:
+      - Production outputs
+      summary: Record what is still owed under a node
+      description: "Records, in one transaction, what is still owed under the node. A material with nowhere to draw from is skipped and returned in needsLocation unless locationByItem names where it came from. Needs item update."
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      used:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      made:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      processed:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      needsLocation:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      deliverableId:
+                        type: string
+                        format: uuid
+                      label:
+                        type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fraction:
+                  type: number
+                  exclusiveMinimum: true
+                  minimum: 0
+                  maximum: 1
+                locationByItem:
+                  type: object
+                  additionalProperties:
+                    type: string
+                    format: uuid
+                  description: Location id per item id.
+                itemIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
   /production/produce:
     post:
       tags:
@@ -17506,6 +18824,11 @@ paths:
                         format: uuid
                       quantity:
                         type: number
+                      fromLocationId:
+                        type: string
+                        format: uuid
+                        nullable: true
+                        description: Where this item is drawn from. It wins over the request's fromLocationId.
                     required:
                     - itemId
                     - quantity
@@ -17567,6 +18890,11 @@ paths:
                   type: string
                   format: uuid
                   nullable: true
+                via:
+                  type: string
+                  enum:
+                  - mark
+                  description: Send mark when the change comes from the Mark consumed or Mark produced action.
               required:
               - stampDeliverableId
               - kind
@@ -24145,6 +25473,20 @@ components:
     Item:
       type: object
       properties:
+        ownerDeliverableId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The route or order that owns this item as its own part. Null for a catalog item. It can only be cleared on update.
+          readOnly: true
+        overReserved:
+          type: boolean
+          readOnly: true
+          description: True when reservations are more than live stock on hand.
+        reservedMoreThanOnHand:
+          type: number
+          readOnly: true
+          description: How much the reservations are above live stock on hand; 0 when they are not.
         id:
           type: string
           format: uuid
@@ -24264,6 +25606,11 @@ components:
     ItemCreate:
       type: object
       properties:
+        ownerDeliverableId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The route or order that owns this item as its own part. Null for a catalog item. It can only be cleared on update.
         id:
           type: string
           format: uuid
@@ -24347,6 +25694,11 @@ components:
     ItemUpdate:
       type: object
       properties:
+        ownerDeliverableId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The route or order that owns this item as its own part. Null for a catalog item. It can only be cleared on update.
         isArchived:
           type: boolean
         name:
@@ -24497,6 +25849,10 @@ components:
     InventoryStock:
       type: object
       properties:
+        isLocal:
+          type: boolean
+          readOnly: true
+          description: True when the item is a part an order or route owns. It stays on its order and out of the stock and location totals.
         id:
           type: string
           format: uuid
@@ -24646,19 +26002,10 @@ components:
           format: uuid
           nullable: true
           readOnly: true
-        quantityAllocated:
+        quantityReserved:
           type: number
           readOnly: true
-        quantityConsumed:
-          type: number
-          readOnly: true
-        status:
-          type: string
-          enum:
-          - open
-          - fulfilled
-          - cancelled
-          readOnly: true
+          description: Material set aside for the owner, in base units. Never negative.
         isArchived:
           type: boolean
           readOnly: true
