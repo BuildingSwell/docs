@@ -21828,7 +21828,7 @@ components:
           nullable: true
         reapplyRoute:
           type: boolean
-          description: Apply the node's route again. Send it with `originTemplateId`: `reapplyRoute` alone answers `200` and applies nothing. Without `routeApplyMode` the call is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT`.
+          description: Apply the node's route again. Send it with `originTemplateId`, because `reapplyRoute` alone answers `200` and applies nothing. Without `routeApplyMode` the call is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT`.
         routeApplyMode:
           type: string
           enum:
