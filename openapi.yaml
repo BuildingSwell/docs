@@ -1981,6 +1981,7 @@ paths:
                           type: string
                         identifier:
                           type: string
+                          nullable: true
                         projectName:
                           type: string
                           nullable: true
@@ -2011,7 +2012,7 @@ paths:
       - Deliverables
       summary: Preview applying a route to many nodes
       description: |-
-        For each picked node, count what each mode (`append`, `merge`, `replace`) would do, with a `stateToken` that covers the node's whole order. Up to 500 targets at a time. Needs `deliverable` update on the route.
+        For each picked node, count what each mode (`append`, `merge`, `replace`) would do, with a `stateToken` that covers the node's whole order. Up to 500 distinct targets at a time; an id sent twice counts once. Needs `deliverable` update on the route.
       parameters:
       - name: routeId
         in: path
@@ -2032,11 +2033,11 @@ paths:
                 targetIds:
                   type: array
                   minItems: 1
-                  maxItems: 500
+                  maxItems: 5000
                   items:
                     type: string
                     format: uuid
-                  description: Nodes to preview. More than 500 is refused.
+                  description: Nodes to preview. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time."`.
       responses:
         '200':
           description: One row per usable target, and the targets left out.
@@ -7012,7 +7013,7 @@ paths:
       description: |-
         Change one per diem code. Only the fields you send are touched.
 
-        Renaming `code` does **not** rewrite the records that already carry the old value. Referenced by value from a person's per diem entries, which the v2 public API does not expose. Those references are plain strings, so a rename leaves them pointing at a value that is no longer in the list.
+        Renaming `code` does **not** rewrite the records that already carry the old value. Referenced by value from a person's per diem entries (`/worker-per-diem`). Those references are plain strings, so a rename leaves them pointing at a value that is no longer in the list.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -7083,7 +7084,7 @@ paths:
       description: |-
         **Destructive.** Permanently removes the entry from the list. There is no archive flag on a code and this cannot be undone.
 
-        Nothing else breaks, and nothing else changes either. Referenced by value from a person's per diem entries, which the v2 public API does not expose. Those are plain string values with no foreign key behind them, so every record that already carries this code keeps it — the value simply stops appearing in the list. To retire a code while keeping it valid on existing records, `PATCH` it with `{ "isActive": false }` instead.
+        Nothing else breaks, and nothing else changes either. Referenced by value from a person's per diem entries (`/worker-per-diem`). Those are plain string values with no foreign key behind them, so every record that already carries this code keeps it — the value simply stops appearing in the list. To retire a code while keeping it valid on existing records, `PATCH` it with `{ "isActive": false }` instead.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -15331,7 +15332,7 @@ paths:
       description: |-
         Archives the team; a team is never deleted. Every worker is detached from it. Its name takes an archive suffix.
 
-        Needs **Teams** delete (`team`).
+        Needs **Teams** update and delete (`team`): the call archives with an update.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -15753,7 +15754,7 @@ paths:
       description: |-
         Archives the shift; a shift is never deleted. Every worker's link to it is removed. It is refused for the default shift of a live department.
 
-        Needs `shift` delete.
+        Needs `shift` update and delete: the call archives with an update.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -15779,7 +15780,7 @@ paths:
       description: |-
         Every worker named in either list first loses their shift in this shift's department. Then each worker in `assignWorkerIds` is put on this shift. A worker has at most one shift per department. Everything is checked before anything changes, and a refusal moves nobody. An archived shift is refused.
 
-        Needs `shift` update, and `worker_shift` create and delete. A caller limited to some departments can assign only on shifts in them.
+        Needs `shift` update, `worker_shift` delete when either list names anyone, `worker_shift` create when `assignWorkerIds` names anyone, and `worker` read when `assignWorkerIds` names anyone (`403 "Access denied to worker"` without it). A caller limited to some departments can assign only on shifts in them.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -16220,7 +16221,7 @@ paths:
       description: |-
         Archives the department; a department is never deleted. Every team and stage in it must be archived first. Its name takes an archive suffix.
 
-        Needs **Departments** delete (`shop`).
+        Needs **Departments** update and delete (`shop`): the call archives with an update.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -21827,7 +21828,7 @@ components:
           nullable: true
         reapplyRoute:
           type: boolean
-          description: Apply the node's route again. Without `routeApplyMode` the call is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT`.
+          description: Apply the node's route again. Send it with `originTemplateId`: `reapplyRoute` alone answers `200` and applies nothing. Without `routeApplyMode` the call is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT`.
         routeApplyMode:
           type: string
           enum:

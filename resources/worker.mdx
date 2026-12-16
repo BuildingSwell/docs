@@ -318,8 +318,7 @@ PATCH /worker/<id>
 Reading people needs `worker` read, which **People**, **Staff Overview**, **Build**, **Planning**, **Attendance**, **Timesheets**, **Teams**, **Template Phases** and **Build Plan** grant, among others. Creating and changing people needs `worker` create or update, which **People** grants. No `/worker` or `/worker-relations` call is behind a feature switch.
 
 {/* api-check: code 403 "Access denied: 'update' not permitted on this worker" -- packages/server/src/core/model/index.ts */}
-{/* api-check: code 403 "Action 'read' not allowed on worker" -- packages/server/src/features/worker/router.ts */}
-{/* api-check: code 403 "Action 'read' not allowed on worker" -- packages/server/src/features/worker/router.ts */}
+{/* api-check: code 403 "Action 'read' not allowed on worker" -- packages/server/src/core/model/index.ts */}
 {/* api-check: skip 403 "Access denied to worker" -- history and presence check the read action first and answer the "Action 'read' not allowed" text; the list filter's text comes from the other reads */}
 {/* api-check: skip 404 "Item with id <id> not found for update." -- Worker.preUpdate finds the person first and answers "Worker with id <id> not found" */}
 

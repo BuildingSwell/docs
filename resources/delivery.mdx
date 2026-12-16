@@ -121,7 +121,7 @@ Use `POST /delivery/{id}/start`, `/complete`, or `/cancel` for lifecycle transit
 
 `/start`, `/complete` and `/cancel` need `delivery` update permission and answer `403 "Action 'update' not allowed on delivery"` without it. When the caller's `delivery` update is limited by row filters, an id that is missing or outside those rows answers `403 "Access denied: 'update' not permitted on this delivery"`. When the caller's update has no row filter, a missing id answers `404 "Delivery not found."`. `/start` and `/complete` also answer `400 "This action applies to outbound/transfer deliveries; inbound deliveries are received instead."` for an inbound delivery. On an outbound or transfer delivery already in a final status, `/start` and `/complete` answer `400 "This delivery is already {status}."`, with `{status}` the delivery's `delivered` or `cancelled`.
 
-A role gets `delivery` and `delivery_line` permissions from the **Logistics** module or the **Materials** module. **Logistics** also requires `deliverable` read, so a role with **Logistics** and no **Projects** or order read can't use these calls.
+A role gets `delivery` and `delivery_line` permissions from the **Logistics** module or the **Materials** module. **Logistics** includes `deliverable` read; **Materials** has no such requirement.
 
 Use `POST /delivery/{id}/archive` and `/restore` for archival. Both require
 delivery delete permission, and only a received, delivered, or cancelled trip
