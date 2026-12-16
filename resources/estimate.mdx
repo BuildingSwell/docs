@@ -92,7 +92,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/estimate" \
   -d '{ "name": "Lobby build-out", "projectId": "<projectId>", "estimatorId": "<userId>" }'
 ```
 
-It answers `201` with `{ "value": ... }`, the estimate root at Lead. `firstDeliverable` is optional: `{ "name": "Phase 1", "type": "phase" }`, where `type` is `phase` or `component`.
+It answers `201` with `{ "value": <root> }`: the estimate's root, the record `GET /deliverable/<estimateId>` answers (among them `id`, `type`, `identifier`, `name`, `data`, `computed`), with `data.estimate.status` at `lead`. `firstDeliverable` is optional: `{ "name": "Phase 1", "type": "phase" }`, where `type` is `phase` or `component`.
 
 ### Move an estimate to a pipeline status
 
@@ -103,7 +103,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/estimate/<estimateId>/status"
   -d '{ "status": "proposal_submitted" }'
 ```
 
-It answers `200` with `{ "value": ... }`, the root. Sending its current status writes nothing.
+It answers `200` with `{ "value": <root> }`: the estimate's root, the record `GET /deliverable/<estimateId>` answers (among them `id`, `type`, `identifier`, `name`, `data`, `computed`), with the new `data.estimate.status`. Sending its current status writes nothing and answers the root as it is.
 
 ### Mark an estimate won
 
@@ -112,7 +112,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/estimate/<estimateId>/won" \
   -H "X-API-Key: $BSWL_API_KEY"
 ```
 
-It answers `200` with `{ "value": ... }`, the root as an `order`.
+It answers `200` with `{ "value": <root> }`: the estimate's root, the record `GET /deliverable/<estimateId>` answers (among them `id`, `type`, `identifier`, `name`, `data`, `computed`), now with `type` `order`.
 
 ### Add budget lines
 
@@ -125,7 +125,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/estimate/<estimateId>/budget/
   -d '{ "lines": [{ "description": "Drywall, 5/8 in", "scope": "Lobby", "costCode": "09 29 00", "quantity": 120, "unit": "SHT", "materialUnitCost": 18.5, "laborHours": 6 }] }'
 ```
 
-It answers `201` with `{ "value": ... }`, the budget.
+It answers `201` with `{ "value": <budget> }`, the budget `GET /estimate/<estimateId>/budget` answers: `estimateId`, `estimate`, `released`, `lines`, `links`, `summary`, `staleLinks`, `baseline`, `drift`, `project` and `canEdit`.
 
 ### Link budget to a deliverable
 
@@ -138,7 +138,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/estimate/<estimateId>/budget/
   -d '{ "target": { "lineId": "<lineId>" }, "deliverableId": "<deliverableId>", "hours": 6 }'
 ```
 
-It answers `201` with `{ "value": ... }`, the link.
+It answers `201` with `{ "value": <link> }`. The link has `id`, `estimateId`, `lineId`, `groupScope`, `groupCostCode`, `deliverableId`, `hours`, `material`, `amount`, `createdAt` and `updatedAt`; a figure you left out is `null`.
 
 ### Read budget totals for several estimates
 

@@ -17,7 +17,7 @@ A request becomes an `order` when it is approved: the same record keeps its id a
 
 | API name | Label in the app | What it means |
 | --- | --- | --- |
-| `data.fieldRequest.status` | Pending approval, Changes requested, Approved, Canceled, Declined | Where a request stands in review: `pending_approval`, `changes_requested`, `approved`, `cancelled`, `declined`. Only the calls below change it. |
+| `data.fieldRequest.status` | Pending approval, Changes requested, Approved, Canceled, Declined | Where a request stands in review: `pending_approval`, `changes_requested`, `approved`, `cancelled`, `declined`. The review calls below change it, and so do two calls this reference leaves out: the requester's own cancel and send-in of changes by link, and the form's approval when the form asks for one. |
 | `data.fieldRequest.revision` | not shown | The request's content version. It moves up when the request's name, needed-by day, properties or route change. Every review call sends the one you read. |
 | `data.fieldRequest.roster` | Reviewers | The people who review one request, fixed when it came in. Any one of them decides. |
 | `data.fieldRequest.requester` | Requester | The person who sent it: a member, `{ kind: "user", userId, name, email }`, or anyone holding the link, `{ kind: "external", name, email }`. |
@@ -53,7 +53,7 @@ Every reviewer call needs **View requests** first, and reads the request as the 
 
 ### A request moves only through actions
 
-A request's status changes only through these calls. A plain write to the request's record can't change it: `POST /deliverable`, `PATCH /deliverable/{id}`, `PUT /deliverable/{id}`, `PATCH /deliverable/bulk` and `PUT /deliverable/bulk` refuse a body whose `data.fieldRequest` differs from the stored one, or that names one on create. A write that sends the stored `data.fieldRequest` back unchanged changes nothing and passes. Creating a request through the plain create is refused too: `POST /deliverable` with `type` `field_request` answers `400 "Requests are created from their form."`. Approving needs Pending approval and the `revision` the reviewer read. Declining works from Pending approval or Changes requested.
+A request's status changes only through the review calls on this page, the requester's cancel and send-in of changes by link, and the form's approval when the form asks for one. A plain write to the request's record can't change it: `POST /deliverable`, `PATCH /deliverable/{id}`, `PUT /deliverable/{id}`, `PATCH /deliverable/bulk` and `PUT /deliverable/bulk` refuse a body whose `data.fieldRequest` differs from the stored one, or that names one on create. A write that sends the stored `data.fieldRequest` back unchanged changes nothing and passes. Creating a request through the plain create is refused too: `POST /deliverable` with `type` `field_request` answers `400 "Requests are created from their form."`. Approving needs Pending approval and the `revision` the reviewer read. Declining works from Pending approval or Changes requested.
 
 ```text
 400 "Requests and estimates change status through their own actions, not by editing the record."
@@ -128,7 +128,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/field-request/<requestId>/app
   -d '{ "revision": 1 }'
 ```
 
-It answers `200` with `{ "value": ... }`, the root: an `order` once released.
+It answers `200` with `{ "value": <root> }`: the request's root, the record `GET /deliverable/<requestId>` answers (among them `id`, `type`, `identifier`, `name`, `data`, `computed`). `type` is `order` once released.
 
 ### Decline a request
 
@@ -139,7 +139,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/field-request/<requestId>/dec
   -d '{ "revision": 1, "reason": "Out of scope for this project." }'
 ```
 
-It answers `200` with `{ "value": ... }`, the review. The requester reads the reason.
+It answers `200` with `{ "value": <review> }`, the review `GET /field-request/<requestId>/review` answers: `status`, `revision`, `roster`, `adminFallback`, `requester`, `submittedAt`, `lastSubmittedAt`, `decision`, `entryId`, `templateVersionId`, `accessRevokedAt`, `newLinkSentAt`, `linksExpireAt`, `canDecide`, `canDecline` and `isOverride`. The requester reads the reason.
 
 ### Decline several requests
 
@@ -165,7 +165,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/field-request/links" \
   -d '{ "templateId": "<formId>", "projectId": "<projectId>" }'
 ```
 
-It answers `201` with `{ "value": ... }` when this call made the link, and `200` with the existing link as it is. `routeTemplateId` and `expiresAt` apply only to a link this call makes.
+It answers `201` with `{ "value": <link> }` when this call made the link, and `200` with the existing link as it is. The link has `id`, `templateId`, `projectId`, `routeTemplateId`, `path`, `status`, `expiresAt`, `revokedAt`, `revokeReason`, `rotatedFromId`, `createdById`, `createdAt` and `lastUsedAt`. `routeTemplateId` and `expiresAt` apply only to a link this call makes.
 
 ## In the API
 
@@ -188,8 +188,8 @@ Every call needs a signed-in caller and **Planning: Requests** on, and so refuse
 | Edit a request as a reviewer | `PATCH /field-request/<id>/request` | as Approve | `400 "Send a name, a needed-by day, details or a route to change."`, `400 "Choose a route from this company. It can't be archived."`, `403` and `404` as Approve, `409 "The requester has this request to change. You can edit it again once they send it back."`, `409 "This request was approved, so it can't be changed here."`, `409 "This request was canceled and can't be changed."`, `409 "This request was declined and can't be changed."`, `409 "This request changed since you opened it. Reload it to see the latest, then try again."` |
 | Revoke the requester's access | `POST /field-request/<id>/revoke-requester-access` | **View requests** (`view_requests` read), then **Review requests** (`review_requests` update) or **Intake settings** (`intake_settings` update); a read of the request | `403 "Forbidden"`, `404 "Request not found."` |
 | Send the requester a new link | `POST /field-request/<id>/send-requester-link` | as Revoke requester access | `409 "<name> has an account, so they open this request from My requests."`, `409 "The requester gave no email address, so there is nowhere to send a link."`, `409 "This request ended more than 30 days ago, so its links have expired and a new one wouldn't open it."`, `500 "The new link couldn't be emailed. Their old links are off: try again in a moment."`, `403`, `404` |
-| See which files the requester sees | `GET /field-request/<id>/requester-files` | a read of the request root; no module | `404 "Request not found."` |
-| Share team files with the requester, or stop | `POST /field-request/<id>/requester-files` | a read of the request root; **Documents** (`document` update) on each file | `404 "Request not found."`, `404 "That file isn't on this request."`, `400 "The requester added that file, so they always see it."`, `400 "Only an uploaded file can be shared with the requester."`, `403` without update on a file |
+| See which files the requester sees | `GET /field-request/<id>/requester-files` | **View requests** (`view_requests` read) while the record is a request, **Orders** read once it is approved, and **Projects** read and **Departments** read; **View requests** and the Orders module include both | `404 "Request not found."` |
+| Share team files with the requester, or stop | `POST /field-request/<id>/requester-files` | as See which files the requester sees; **Documents** (`document` update) on each file | `404 "Request not found."`, `404 "That file isn't on this request."`, `400 "The requester added that file, so they always see it."`, `400 "Only an uploaded file can be shared with the requester."`, `403` without update on a file |
 
 
 ## Not in this API
