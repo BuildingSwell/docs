@@ -1,6 +1,6 @@
 ---
 title: "Inventory allocations"
-description: "Read-only reservations for orders and projects."
+description: "Read-only reservations for orders and projects: the quantity set aside for each owner."
 ---
 
 Base path: `/inventory-allocation` (relative to your instance’s `/api/v2`).
@@ -18,15 +18,13 @@ The standard list, single-record read, query, count, and group-and-count endpoin
 | `itemId` | uuid | Read-only. |
 | `deliverableId` | uuid \| null | Read-only. |
 | `projectId` | uuid \| null | Read-only. |
-| `quantityAllocated` | number | Read-only. |
-| `quantityConsumed` | number | Read-only. |
-| `status` | string | `open`, `fulfilled`, `cancelled`. Read-only. |
+| `quantityReserved` | number | Material set aside for the owner, in base units. Never negative. Read-only. |
 | `isArchived` | boolean | Read-only. |
 
-Each reservation belongs to exactly one `deliverableId` or `projectId`. `quantityConsumed` records the used portion; statuses are `open`, `fulfilled`, and `cancelled`.
+Each row is one item set aside for one owner: exactly one of `deliverableId` (an order) or `projectId`. `quantityReserved` is the balance. It changes only by logged moves (reserve, release, draw, a move between owners), never by setting a figure, and a reversal undoes the logged draws. An order's reserve takes material out of its project's reservation, so the two never claim the same units. A fully drawn reservation is a balance of 0; the row has no consumed quantity and no status.
 
 `isArchived` is an internal lifecycle flag, but this read-only model does not
 hide archived rows by default. Filter with `isArchived=false` when you only want
 active reservations.
 
-Generic writes are not registered. Consumption and release commands maintain reservations. See [BOM lines](/resources/bom-line).
+Generic writes are not registered. [Reserve and release](/resources/bom-line#reserve-and-release) and the production calls maintain reservations. The log of each move is not served by the API.

@@ -47,6 +47,9 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `isShort` | boolean | Read-only. |
 | `belowMin` | boolean | Read-only. |
 | `vendorSkus` | string | Read-only. |
+| `ownerDeliverableId` | uuid \| null | The route or order that owns this item as its own part. Null for a catalog item. Optional on create. On update it can only be cleared. |
+| `overReserved` | boolean | True when reservations are more than live stock on hand. Read-only. |
+| `reservedMoreThanOnHand` | number | How much the reservations are above live stock on hand, 0 when they are not. Read-only. |
 
 ## Stock behavior
 
@@ -55,6 +58,56 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 `onHand`, `allocated`, `available`, `onOrder`, `isShort`, `belowMin`, and `vendorSkus` are computed and read-only. `available` is on-hand stock minus outstanding reservations. Project reservations are netted against child order reservations to avoid double counting.
 
 An item with `isConsumable`, `shipLoose`, or `trackedOnly` set does not reserve or draw stock through production. Purchase quantities convert to base units with `unitsPerPurchase`.
+
+`overReserved` and `reservedMoreThanOnHand` flag a count that came in under what is reserved. The reservation is flagged, never capped.
+
+## Own parts
+
+An item with an `ownerDeliverableId` is an own part: its SKU is unique only on that route or order, other orders never see it, and the shared item lists leave it out. Its stock stays on its order and out of storage and location totals, which `isLocal` on [inventory stock](/resources/inventory-stock) shows. A catalog item has no owner. Create an own part with `ownerDeliverableId` on `POST /item`, or share it to the catalog by sending `"ownerDeliverableId": null` on `PATCH /item/{id}`. The owner can be cleared, never set or moved afterward.
+
+```text
+400 "An item's owner can only be cleared."
+403 "Your role can't add items that belong to a route or order, so this new SKU wasn't added."
+403 "Your role can't add {sku} to a catalog, so nothing changed."
+400 "{sku} is already in the Materials catalog."
+```
+
+The last one is also given as `{sku} is already in the Parts catalog.` for a part.
+
+## Find the item a printed line means
+
+Both calls are reads: they bind nothing, and they offer only items the caller may read. Both need item read.
+
+`POST /item/candidates` takes `{ "lines": [{ "reference"?, "description"?, "numbers"? }], "deliveryId"?, "ownerDeliverableId"?, "limit"? }`, 1 to 100 lines. It answers `200` with `{ "value": [{ "candidates": [...] }] }`, one entry per line in order, up to 10 candidates per line (`limit` lowers that), best first, with why. A `deliveryId` the caller can't read answers `404 "Delivery not found."`. With `ownerDeliverableId`, that route's or order's own parts are offered too, and another owner's never are.
+
+`POST /item/match` takes `{ "lines": [{ "text"?, "reference"?, "description"?, "numbers"? }], "deliveryId"?, "ownerDeliverableId"?, "documentKind"? }`, 1 to 20 lines. Each line needs `text`, `reference` or `description`. It answers `200` with `{ "value": [{ "pick", "options", "answered" }] }`, one per line, with the most likely item, the next few options and `answered`. A line not answered within 20 seconds comes back with `answered: false` (and `unanswered`): ask for it again. It is never refused per line.
+
+```text
+400 "Describe each material: text, a part number or a description."
+404 "Delivery not found."
+```
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/item/match" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "lines": [ { "text": "3/8 hex bolts" } ] }'
+```
+
+## Read what orders hold
+
+`GET /item/order-holds?deliverableIds=<id>,<id>&shopId=<shopId>` answers each order's reservation per item, as much of it as the matching `available` figure netted: the department's with `shopId`, organization-wide without. `deliverableIds` takes 1 to 500 order ids. It needs item read and inventory allocation read. It answers `200` with `{ "value": [{ "itemId", "deliverableId", "reserved" }] }`.
+
+```bash
+curl "https://api.buildingswell.com/api/v2/item/order-holds?deliverableIds=<orderId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{ "value": [] }
+```
+
+That answer is for an order that holds nothing on main's test data.
 
 `GET /item/shop-availability?shopId=<uuid>` returns `{ "value": [...] }` with `itemId`, `onHand`, `reserved`, `available`, and `isShort` per item for that department.
 

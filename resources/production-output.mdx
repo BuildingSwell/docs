@@ -24,6 +24,7 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `itemId` | uuid | Required on create. |
 | `routeDeliverableId` | uuid \| null | Optional on create; see constraints below. |
 | `orderDeliverableId` | uuid \| null | Optional on create; see constraints below. |
+| `scaling` | string | `per_unit`, `per_order`. Defaults to `per_unit`. A route's output must be `per_unit`: `400 "A part a route makes is per unit of an order made from it, so its Scaling is Per unit."` Optional on create. |
 | `producedPerUnit` | number \| null | Optional on create; see constraints below. |
 | `quantity` | number \| null | Optional on create; see constraints below. |
 | `quantityActual` | number | Optional on create; see constraints below. |
@@ -63,12 +64,50 @@ is rejected.
 
 For consumption, `lines` provides per-item quantity overrides for the node's own
 BOM lines. Items outside that BOM are ignored. Omit `lines` to draw the full
-recipe; an empty array is rejected. Pass `fromLocationId`, or make sure each
-stock-drawing item has a default location, so the ledger knows where to draw.
+recipe; an empty array is rejected.
 
-Correct a recorded actual with `POST /production/adjust-actual`: `{ "stampDeliverableId": "<uuid>", "kind": "consume", "itemId": "<uuid>", "delta": -2 }`. `kind` is `consume` or `produce`; the nonzero signed delta adds or reverses usage/output. These actions return `{ "value": ... }` and require item update permission.
+Each line may name its own `fromLocationId`; the request-level `fromLocationId`
+applies to lines that don't, and a chosen location wins over the rules. Without
+either, the company's Location rules decide, in order: this order's own staging
+(where an earlier stage's part landed or a pick staged it, the item's default
+location first, then the most on hand), the stage's location, the item's default
+location, the location with the most on hand. With no stock on hand, the no-stock
+rules run, then the department's fallback location. A use never draws from
+another order's staging. When nothing is found the request is rejected:
 
-`GET /production/order/{id}/status` and `GET /production/order/{id}/entries` read an order's production status and trace. Use the order deliverable ID.
+```text
+400 "{sku} has nowhere to draw from. Pick a location, or set a default in Company settings."
+```
+
+Pass a `fromLocationId` for that line to record the draw.
+
+Correct a recorded actual with `POST /production/adjust-actual`: `{ "stampDeliverableId": "<uuid>", "kind": "consume", "itemId": "<uuid>", "delta": -2 }`. `kind` is `consume` or `produce`; the nonzero signed delta adds or reverses usage/output. `fromLocationId` names where the stock moves. Send `"via": "mark"` when the change comes from the Mark consumed or Mark produced action; it is the only value accepted. `POST /production/adjust-actual` answers `200` with `{ "value": { "ok": true } }`. A reversal is refused when less was recorded than you take back: `400 "Can't reverse {n}. Only {n} recorded as used here."` for a consume and `400 "Can't reverse {n}. Only {n} recorded as made here."` for a produce. These actions require item update permission.
+
+`GET /production/order/{id}/status` and `GET /production/order/{id}/entries` read an order's production status and trace. Use the order deliverable ID. Each status line includes `defaultLocationId`, where a consume without a `fromLocationId` would draw from when the item has a default location, and `locationChoices`, the department's locations (`locationId`, `name`, `onHand`) to pick from when it has none.
+
+## Record what is still owed
+
+`GET /production/node/{id}/remaining?fraction=<0 to 1>` previews what completing an order node (order, phase, component, stage or step) would record: what is still owed under it, per node, and the materials that need a location. It needs item read and answers `200` with `{ "value": { "nodes": [...], "needsLocation": [...] } }`. `fraction` is above 0 and at most 1, for units sent ahead as a share of the node. An unknown node answers both lists empty.
+
+```bash
+curl "https://api.buildingswell.com/api/v2/production/node/<orderId>/remaining" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{ "value": { "nodes": [], "needsLocation": [] } }
+```
+
+That answer is for an order with nothing owed on main's test data; a node with work left lists it in `nodes`.
+
+`POST /production/node/{id}/record-remaining` takes `{ "fraction"?, "locationByItem"?, "itemIds"? }` and records what is still owed under the node in one transaction. `locationByItem` maps an item id to the location it was drawn from. A material with nowhere to draw from is skipped and returned in `needsLocation` instead of refusing; post it again with `itemIds` and `locationByItem`. It needs item update and answers `200` with `{ "value": { "used", "made", "processed", "needsLocation", "deliverableId", "label" } }`. It is refused with the consume and produce refusals above. A finished order needs nothing: it records nothing.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/production/node/<nodeId>/record-remaining" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "locationByItem": { "<itemId>": "<locationId>" } }'
+```
 
 ## Archive and restore
 
