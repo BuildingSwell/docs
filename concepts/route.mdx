@@ -142,7 +142,10 @@ re-apply in a mode, an order node pairs with the first route node that:
 4. has the same Stage Master (stages), the same QC form (QC steps), or the same type and exactly the same name (everything else).
 
 A stage with no Stage Master, or a QC step with no QC form, pairs only with the node
-it was copied from (rule 1), never with another node that also has none. A first
+it was copied from (rule 1), never with another node that also has none, except on an order built before
+provenance (no node names the route node it was copied from): there a re-apply also
+pairs such a stage or QC step with a route node of the same type and exactly the
+same name that has no master either. A first
 apply uses rule 4 only. Among equal candidates the earlier route position wins, then
 the older node, and archived order nodes come last.
 

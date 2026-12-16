@@ -186,9 +186,10 @@ the phase, one of its stages and its step, a sibling phase and the order, and
 ```json
 {
   "values": [
-    { "id": "<phaseId>", "identifier": "PHA-01734", "type": "phase", "name": "Delivery", "quantity": 4, "parentId": "<orderId>" },
-    { "id": "<stageId>", "identifier": "STA-01874", "type": "stage", "name": "Test", "quantity": 4, "parentId": "<siblingPhaseId>" },
-    { "id": "<siblingPhaseId>", "identifier": "PHA-01733", "type": "phase", "name": "Mechanical assembly", "quantity": 4, "parentId": "<orderId>" },
+    { "id": "<phaseId>", "identifier": "PHA-01733", "type": "phase", "name": "Mechanical assembly", "quantity": 4, "parentId": "<orderId>" },
+    { "id": "<stageId>", "identifier": "STA-01874", "type": "stage", "name": "Test", "quantity": 4, "parentId": "<phaseId>" },
+    { "id": "<stepId>", "identifier": "STP-01584", "type": "step", "name": "Prepare test", "quantity": 4, "parentId": "<stageId>" },
+    { "id": "<siblingPhaseId>", "identifier": "PHA-01734", "type": "phase", "name": "Delivery", "quantity": 4, "parentId": "<orderId>" },
     { "id": "<orderId>", "identifier": "ORD-00555", "type": "order", "name": "Summit Research - Valve station 15", "quantity": 4, "parentId": null }
   ],
   "totalCount": 13
