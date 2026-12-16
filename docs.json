@@ -81,6 +81,7 @@
             "pages": [
               "resources/project",
               "resources/stage",
+              "resources/stage-step",
               "resources/deliverable",
               "resources/deliverable-dependencies",
               "resources/deliverable-work-sessions",
@@ -210,7 +211,25 @@
               "POST /stage/query",
               "POST /stage/group-and-count",
               "PATCH /stage/bulk",
-              "PUT /stage/bulk"
+              "PUT /stage/bulk",
+              "POST /stage/match",
+              "POST /stage/resolve"
+            ]
+          },
+          {
+            "group": "Stage steps",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "GET /stage-step",
+              "POST /stage-step",
+              "GET /stage-step/{id}",
+              "PATCH /stage-step/{id}",
+              "DELETE /stage-step/{id}",
+              "POST /stage-step/{id}/move",
+              "GET /stage-step/count",
+              "POST /stage-step/count",
+              "POST /stage-step/query",
+              "POST /stage-step/group-and-count"
             ]
           },
           {

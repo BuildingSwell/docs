@@ -1,0 +1,313 @@
+---
+title: "Stage steps"
+description: "The steps of a stage, in the order they run, and the calls that add, edit, archive and move them."
+---
+
+A stage step (**Step** in the app, resource `stage-step`) is one piece of work at a [stage](/resources/stage): a name, how long it takes and how many people it needs. A stage's live steps form one chain, and the server keeps its order. Steps you read here are the template steps a stage copies into a route. The calls live under `/stage-step`.
+
+Base path: `/stage-step` (relative to your instance's `/api/v2`). Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`. A call without the permission it needs answers `403 "Forbidden"` and names the permission it lacks.
+
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `data.stageId` | Stage | The [stage](/resources/stage) the step is in. Fixed when the step is created. |
+| `data.name` | Step name | What the step is called. Tidied on write: trimmed, and every run of spaces becomes one. |
+| `data.cycleTimeSec` | Time | How long the step takes, in whole seconds. The app shows minutes: 90 seconds is 1.5. |
+| `data.workerCount` | People | How many people the step needs. |
+| `data.parameterId`, `data.parameterValue` | Scalar, Scalar Default Rate | A parameter the step carries, and its default rate. The two come together. |
+| `data.nextStepId` | the order of the steps | The step after this one in the chain, `null` for the last. Read only: a move writes it. |
+| `data.isArchived` | Archived | `true` when the step is out of use. Archived steps leave the chain and the default list. |
+
+## Fields
+
+Every property the API returns for a stage step.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | UUID | Unique id. Generated on create unless you supply one. Server-managed. |
+| `organizationId` | UUID | Your organization. Taken from the API key, never from the request body. Read-only. |
+| `stageId` | UUID | The stage the step is in. **Required on create.** Never changes. |
+| `name` | string | Step name. **Required on create.** |
+| `cycleTimeSec` | integer | Time in seconds. **Required on create.** A fraction is rounded to a whole second. |
+| `workerCount` | integer | People the step needs. **Required on create.** |
+| `nextStepId` | UUID \| null | The step after this one. Read-only. |
+| `parameterId` | UUID \| null | The scalar the step carries. |
+| `parameterValue` | string \| null | The scalar's default rate. Required when `parameterId` is set. |
+| `isArchived` | boolean | Whether the step is archived. |
+| `createdAt` | date-time | When the record was created. Server-managed. |
+| `updatedAt` | date-time | When the record last changed. Server-managed. |
+| `stage` | object | Reads only: `{ id }`, the stage the step is in. |
+
+**Search columns:** `name`.
+
+## How it fits
+
+```text
+stage (type stage)
+  └─ steps: one chain
+       Material Prep ──> Layout ──> Rim ──> ... ──> Sheathing ──> (none)
+       first step                                     last, nextStepId null
+```
+
+## Rules
+
+### A stage's live steps form one chain
+
+The live steps of a stage are one chain: one first step, each step followed by one other, one last. No write names a position. The server keeps the chain.
+
+- Creating a step puts it last.
+- Archiving a step takes it out and closes the gap. Restoring it, by `PATCH` with `isArchived` false, puts it last.
+- A step moves only through `POST /stage-step/<stepId>/move`.
+- Writes on one stage's chain run one at a time. When the chain still isn't one chain after a write, the write is refused.
+
+```text
+409 "The stage's steps changed while saving. Reload and try again."
+```
+
+### Order is written only by a move
+
+A create takes no `nextStepId`, and a `PATCH` that carries it is refused. Both `POST /stage-step` and `PATCH /stage-step/<stepId>` leave the order alone.
+
+```text
+400 "Step order must be updated separately."
+```
+
+### A move puts a step before another live step
+
+`POST /stage-step/<stepId>/move` with `{ "nextStepId": "<otherStepId>" }` puts the step right before that step, or last when `nextStepId` is `null`. The call answers the stage's live steps in their new order, those you can read.
+
+```text
+400 "Step can't point to itself."
+400 "An archived step can't be moved."
+400 "A step can only move before a live step of the same stage."
+404 "Stage step does not exist."
+```
+
+### A step stays in its stage
+
+A step is created in one stage. The update body has no `stageId`, so a step never moves to another stage.
+
+### A step is archived, never deleted
+
+`DELETE /stage-step/<stepId>` archives the step, as `PATCH` with `isArchived` true does. Steps are written one at a time: `PUT /stage-step/<stepId>` and the `/stage-step/bulk` calls answer `405`.
+
+```text
+405 "Steps are written one at a time."
+```
+
+### A step's name is unique in its stage
+
+No two steps of a stage share a name, compared without regard to capital letters, and archived steps count. A name that is empty once tidied is refused.
+
+```text
+409 "A step with that name already exists."
+400 "Please enter a Step Name."
+```
+
+### A scalar comes with its value
+
+`parameterId` and `parameterValue` come together: naming a scalar without a value is refused.
+
+```text
+400 "Parameter value must be provided."
+```
+
+### A step write needs write access to its stage
+
+A step write needs the **Stages** permission for its action on `stage_step`, and also write access to the stage the step sits in. Without it the call is refused. A read returns only the steps of the stages you can read.
+
+```text
+403 "Editing this stage's steps requires stage write access."
+```
+
+<Note>
+  Most systems let a step move to another stage or take an explicit position. Here a step stays in its stage for good, and only a move reorders.
+</Note>
+
+## Common tasks
+
+### List the steps of a stage
+
+Filter by `stageId`. The list comes back in no fixed order: follow `nextStepId` from the first step, the one no other step names, to read the chain.
+
+```bash
+curl "https://api.buildingswell.com/api/v2/stage-step?filter=stageId%20eq%20'<stageId>'&select=id,name,nextStepId,cycleTimeSec,workerCount" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<stepId>",
+      "name": "Joist Install",
+      "nextStepId": "<nextStepId>",
+      "cycleTimeSec": 28800,
+      "workerCount": 3,
+      "stage": { "id": "<stageId>" }
+    }
+  ],
+  "hasMore": false
+}
+```
+
+### Count the live steps
+
+```bash
+curl "https://api.buildingswell.com/api/v2/stage-step/count" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{ "count": 62 }
+```
+
+### Read one step
+
+```bash
+curl "https://api.buildingswell.com/api/v2/stage-step/<stepId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{
+  "value": {
+    "id": "<stepId>",
+    "organizationId": "<organizationId>",
+    "stageId": "<stageId>",
+    "name": "Joist Install",
+    "cycleTimeSec": 28800,
+    "workerCount": 3,
+    "nextStepId": "<nextStepId>",
+    "parameterId": null,
+    "parameterValue": null,
+    "isArchived": false,
+    "createdAt": "2026-05-05T21:05:56.542Z",
+    "updatedAt": "2026-05-05T21:05:56.542Z",
+    "stage": { "id": "<stageId>" }
+  }
+}
+```
+
+### Add a step
+
+The step goes last in the stage's chain.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/stage-step" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "stageId": "<stageId>",
+    "name": "Joist Install",
+    "cycleTimeSec": 28800,
+    "workerCount": 3
+  }'
+```
+
+It answers `201`:
+
+```json
+{
+  "value": {
+    "id": "<stepId>",
+    "organizationId": "<organizationId>",
+    "stageId": "<stageId>",
+    "name": "Joist Install",
+    "cycleTimeSec": 28800,
+    "workerCount": 3,
+    "nextStepId": null,
+    "parameterId": null,
+    "parameterValue": null,
+    "isArchived": false,
+    "createdAt": "2026-05-05T21:05:56.542Z",
+    "updatedAt": "2026-05-05T21:05:56.542Z"
+  }
+}
+```
+
+### Edit a step
+
+Send only the fields you change.
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/stage-step/<stepId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "workerCount": 4 }'
+```
+
+It answers `200` with `{ "value": ... }`, the step with its new `workerCount`:
+
+```json
+{
+  "value": {
+    "id": "<stepId>",
+    "organizationId": "<organizationId>",
+    "stageId": "<stageId>",
+    "name": "Joist Install",
+    "cycleTimeSec": 28800,
+    "workerCount": 4,
+    "nextStepId": "<nextStepId>",
+    "parameterId": null,
+    "parameterValue": null,
+    "isArchived": false,
+    "createdAt": "2026-05-05T21:05:56.542Z",
+    "updatedAt": "2026-12-16T09:00:00.000Z"
+  }
+}
+```
+
+### Move a step
+
+This puts `<stepId>` right before `<beforeStepId>`. Send `{ "nextStepId": null }` to put it last.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/stage-step/<stepId>/move" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "nextStepId": "<beforeStepId>" }'
+```
+
+It answers `200` with `{ "values": [...] }`, the stage's live steps in their new order. No read answers the same shape, so the page shows no body.
+
+### Archive a step
+
+```bash
+curl -X DELETE "https://api.buildingswell.com/api/v2/stage-step/<stepId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `204` with no body. To archive with `PATCH` instead, send `{ "isArchived": true }`, which answers `200` with `{ "value": ... }`.
+
+### Restore a step
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/stage-step/<stepId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "isArchived": false }'
+```
+
+It answers `200` with `{ "value": ... }`, the step, now last in the chain.
+
+## In the API
+
+Every row needs the **Stages** permission, which includes read on **Departments**. A step write also needs write access to the step's stage, or it is refused with `403 "Editing this stage's steps requires stage write access."`. A `403` for a missing permission is `403 "Forbidden"`. No `/stage-step` call is behind a feature switch.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| List, count, query or group steps | `GET /stage-step`, `POST /stage-step/query`, `GET /stage-step/count`, `POST /stage-step/count`, `POST /stage-step/group-and-count` | **Stages** (`stage_step` read), on a stage you can read | `403 "Forbidden"` |
+| Read one step | `GET /stage-step/<id>` | **Stages** (`stage_step` read), on a stage you can read | `404 "No stage_step with that id."` |
+| Add a step | `POST /stage-step` | **Stages** (`stage_step` create) and write access to the stage | `403 "Editing this stage's steps requires stage write access."`; `409 "A step with that name already exists."`; `400 "Please enter a Step Name."`; `400 "Parameter value must be provided."` |
+| Edit or restore a step | `PATCH /stage-step/<id>` | **Stages** (`stage_step` update) and write access to the stage | `400 "Step order must be updated separately."`; `409 "A step with that name already exists."`; `400 "Please enter a Step Name."`; `400 "Parameter value must be provided."`; `403 "Editing this stage's steps requires stage write access."`; `404 "Stage step does not exist."` |
+| Archive a step | `DELETE /stage-step/<id>`, or `PATCH /stage-step/<id>` with `{ "isArchived": true }` | **Stages** (`stage_step` update and delete) and write access to the stage | `403 "Editing this stage's steps requires stage write access."`; `404 "Stage step does not exist."` |
+| Move a step | `POST /stage-step/<id>/move` | Any **Stages** write on `stage`, **Stages** (`stage_step` update) and write access to the stage | `400 "Step can't point to itself."`; `400 "An archived step can't be moved."`; `400 "A step can only move before a live step of the same stage."`; `404 "Stage step does not exist."`; `409 "The stage's steps changed while saving. Reload and try again."`; `403 "Editing this stage's steps requires stage write access."` |
+| Write many steps | `PATCH /stage-step/bulk`, `PUT /stage-step/bulk`, `DELETE /stage-step/bulk`, `PUT /stage-step/<id>` | Any **Stages** write on `stage` | `405 "Steps are written one at a time."` |
+
+## Related
+
+- [Stage](/resources/stage) lists the stations the steps belong to, and the calls that find or make one by name.
+- [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
+- [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.

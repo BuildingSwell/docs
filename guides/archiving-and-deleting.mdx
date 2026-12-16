@@ -109,7 +109,8 @@ first, some are refused outright.
 | -------- | ----------------------------------- |
 | [Project](/resources/project) | Fails with `409` in practice. Every project owns a Jobsite, and that link is `ON DELETE RESTRICT`. Archive instead. |
 | [Deliverable](/resources/deliverable) | Removes the node **and its whole subtree**. Relinks work sessions and QC entries onto the nearest surviving ancestor first. Refused with `400` when there is no ancestor and the subtree has time or QC on it. |
-| [Stage](/resources/stage) | Fails with `409` whenever a team or a route step is still assigned to the station. When it does go through, deliverable stage nodes keep a `data.stageId` that no longer resolves, since that link is JSON rather than a foreign key. |
+| [Stage](/resources/stage) | Archives the stage; no call deletes one. The name takes an archive suffix, every team holding the stage lets go of it, and its steps, routes and orders stay. |
+| [Stage step](/resources/stage-step) | Archives the step and closes the gap in the stage's chain. No call deletes a step. |
 | [Work session](/resources/deliverable-work-sessions) | Removes the session and its hours. No archive exists for sessions. |
 | [Dependency](/resources/deliverable-dependencies) | Removes the link and re-rolls the successor's dates. Both deliverables stay. |
 | [Document](/resources/document) | Permanently removes the document. PATCH `isArchived` to retain it instead. |
