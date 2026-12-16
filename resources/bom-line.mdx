@@ -37,6 +37,8 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `sortOrder` | number | Optional on create; see constraints below. |
 | `notes` | string \| null | Optional on create; see constraints below. |
 | `metadata` | object | Optional on create; see constraints below. |
+| `purchaseOrderId` | uuid \| null | The one live [purchase order](/resources/purchase-order) whose `number` is this line's `poNumber`, trimmed and in any case. Null when none or several match. Read-only. |
+| `purchaseOrderStatus` | string \| null | That purchase order's `status`: `draft`, `ordered`, `partially_received`, `received`, `cancelled`. Null when `purchaseOrderId` is null. Read-only. |
 
 ## Ownership and quantities
 
