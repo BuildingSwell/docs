@@ -23,7 +23,7 @@ the rest.
 | `PUT` | `/project/bulk?update=<columns>` | Insert or update many records |
 
 Not every resource offers all of them. `timesheet` is read-only, `worker` refuses
-hard deletes, and `qc-template` is read and delete only. Each
+hard deletes, and `qc-template` is read only. Each
 [resource page](/resources/project) says what it supports, and the
 [API reference](/api-reference/overview) lists the concrete paths.
 
@@ -64,9 +64,9 @@ Content-Type: application/json
 { "costCode": "WH-A" }
 ```
 
-### Bulk delete does not exist
+### Deleting many records
 
-On writable factory resources, `DELETE /{resource}/bulk` returns `403`; read-only resources do not register it. To remove many records,
+There is no call that deletes many records at once. To remove many records,
 archive them with `PATCH /bulk`. See
 [archiving and deleting](/guides/archiving-and-deleting).
 

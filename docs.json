@@ -181,8 +181,7 @@
               "POST /project/query",
               "POST /project/group-and-count",
               "PATCH /project/bulk",
-              "PUT /project/bulk",
-              "DELETE /project/bulk"
+              "PUT /project/bulk"
             ]
           },
           {
@@ -200,8 +199,7 @@
               "POST /stage/query",
               "POST /stage/group-and-count",
               "PATCH /stage/bulk",
-              "PUT /stage/bulk",
-              "DELETE /stage/bulk"
+              "PUT /stage/bulk"
             ]
           },
           {
@@ -220,7 +218,6 @@
               "POST /deliverable/group-and-count",
               "PATCH /deliverable/bulk",
               "PUT /deliverable/bulk",
-              "DELETE /deliverable/bulk",
               "POST /deliverable/archive/batch",
               "GET /deliverable/crew-time",
               "POST /deliverable/crew-time",
@@ -249,7 +246,6 @@
               "POST /deliverable/work-sessions/group-and-count",
               "PATCH /deliverable/work-sessions/bulk",
               "PUT /deliverable/work-sessions/bulk",
-              "DELETE /deliverable/work-sessions/bulk",
               "POST /deliverable/work-sessions/error-ids",
               "POST /deliverable/work-sessions/save",
               "POST /deliverable/work-sessions/stop"
@@ -271,7 +267,6 @@
               "POST /deliverable/dependencies/group-and-count",
               "PATCH /deliverable/dependencies/bulk",
               "PUT /deliverable/dependencies/bulk",
-              "DELETE /deliverable/dependencies/bulk",
               "GET /deliverable/dependencies/{id}/hierarchy"
             ]
           },
@@ -288,7 +283,6 @@
               "POST /document/query",
               "POST /document/group-and-count",
               "PATCH /document/bulk",
-              "DELETE /document/bulk",
               "GET /document/hub",
               "POST /document/hub/bulk-upload",
               "GET /document/{id}/hub-detail",
@@ -335,10 +329,8 @@
               "POST /qc-inspection-set/group-and-count",
               "PATCH /qc-inspection-set/bulk",
               "PUT /qc-inspection-set/bulk",
-              "DELETE /qc-inspection-set/bulk",
               "GET /qc-template",
               "GET /qc-template/{id}",
-              "DELETE /qc-template/{id}",
               "GET /qc-template/count",
               "POST /qc-template/count",
               "POST /qc-template/query",
@@ -360,8 +352,7 @@
               "POST /worker/query",
               "POST /worker/group-and-count",
               "PATCH /worker/bulk",
-              "PUT /worker/bulk",
-              "DELETE /worker/bulk"
+              "PUT /worker/bulk"
             ]
           },
           {
@@ -392,7 +383,6 @@
               "POST /cost-code/group-and-count",
               "PATCH /cost-code/bulk",
               "PUT /cost-code/bulk",
-              "DELETE /cost-code/bulk",
               "GET /union-code",
               "POST /union-code",
               "GET /union-code/{id}",
@@ -405,7 +395,6 @@
               "POST /union-code/group-and-count",
               "PATCH /union-code/bulk",
               "PUT /union-code/bulk",
-              "DELETE /union-code/bulk",
               "GET /per-diem-code",
               "POST /per-diem-code",
               "GET /per-diem-code/{id}",
@@ -417,8 +406,7 @@
               "POST /per-diem-code/query",
               "POST /per-diem-code/group-and-count",
               "PATCH /per-diem-code/bulk",
-              "PUT /per-diem-code/bulk",
-              "DELETE /per-diem-code/bulk"
+              "PUT /per-diem-code/bulk"
             ]
           },
           {
@@ -437,7 +425,6 @@
               "POST /role/group-and-count",
               "PATCH /role/bulk",
               "PUT /role/bulk",
-              "DELETE /role/bulk",
               "POST /role/{id}/duplicate"
             ]
           },
@@ -457,7 +444,6 @@
               "POST /organization-member/group-and-count",
               "PATCH /organization-member/bulk",
               "PUT /organization-member/bulk",
-              "DELETE /organization-member/bulk",
               "PATCH /organization-member/{id}/deactivate",
               "POST /organization-member/{id}/invite/resend",
               "PATCH /organization-member/{id}/reactivate"
@@ -473,8 +459,6 @@
               "POST /concepts/deliverables/{id}/apply-route",
               "POST /concepts/orders/from-route",
               "GET /concepts/orders/{id}/context",
-              "POST /concepts/root/{rootId}/progress/{id}/apply",
-              "POST /concepts/root/{rootId}/progress/{id}/plan",
               "GET /concepts/routes/{id}",
               "GET /concepts/stage-masters"
             ]
@@ -572,8 +556,6 @@
               "PATCH /bom-line/bulk",
               "PUT /bom-line/bulk",
               "POST /bom-line/order/{id}/prepopulate",
-              "POST /bom-line/order/{id}/allocate",
-              "POST /bom-line/project/{id}/allocate",
               "GET /bom-line/demand-rollup",
               "GET /bom-line/project/{projectId}/materials-rollup"
             ]

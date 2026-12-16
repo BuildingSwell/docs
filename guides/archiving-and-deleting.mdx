@@ -76,7 +76,7 @@ GET /project?isArchived=true&isArchived=false
 ### Archiving in bulk
 
 `PATCH /<resource>/bulk` archives everything matching a filter, which is the safe
-counterpart to the bulk delete that does not exist:
+counterpart to deleting many records, which the API does not offer:
 
 ```http
 PATCH /project/bulk?costCode=WH-A
@@ -158,12 +158,12 @@ if the subtree has any work sessions or QC entries:
 
 Archive the order instead.
 
-## Bulk delete does not exist
+## Deleting many records
 
-On writable factory resources, `DELETE /<resource>/bulk` returns `403`. Read-only resources do not register that route. A broad filter can never
-wipe out a table in one call, by design. Archive them in bulk instead, or delete
+The API has no call that deletes many records at once, so a broad filter can never
+wipe out a table in one call. Archive them in bulk instead, or delete
 them one at a time on the resources where a single delete is allowed at all. People
-are not one of them: `DELETE /worker/{id}` returns `403` too.
+are not one of them: `DELETE /worker/{id}` returns `403`.
 
 ## Why a delete comes back as 409
 

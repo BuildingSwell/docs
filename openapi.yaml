@@ -335,15 +335,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Projects
-      summary: Delete many projects (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. Delete records one at a time, or archive them in bulk with `PATCH /project/bulk`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /project/{id}:
     get:
       tags:
@@ -706,15 +697,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Stages
-      summary: Delete many stages (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. Delete records one at a time, or archive them in bulk with `PATCH /stage/bulk`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /stage/{id}:
     get:
       tags:
@@ -1077,15 +1059,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Deliverables
-      summary: Delete many deliverables (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. Delete records one at a time, or archive them in bulk with `PATCH /deliverable/bulk`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /deliverable/{id}:
     get:
       tags:
@@ -1215,7 +1188,8 @@ paths:
       tags:
       - Deliverables
       summary: Get a deliverable subtree
-      description: Return the node and every node beneath it, flattened into one list.
+      description: |-
+        Return the whole tree the node belongs to, flattened into one list: the root and every node beneath it, whichever node's `id` you pass. Archived nodes are left out unless you send `includeArchived=true`.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -1230,7 +1204,7 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Deliverable'
-                    description: The node and its descendants.
+                    description: Every node in the tree, from its root down.
                   totalCount:
                     type: integer
                     description: How many nodes came back.
@@ -1890,15 +1864,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Work sessions
-      summary: Delete many work sessions (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. Delete records one at a time, or archive them in bulk with `PATCH /deliverable/work-sessions/bulk`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /deliverable/work-sessions/{id}:
     get:
       tags:
@@ -2418,15 +2383,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Dependencies
-      summary: Delete many dependencies (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. Delete records one at a time, or archive them in bulk with `PATCH /deliverable/dependencies/bulk`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /deliverable/dependencies/{id}:
     get:
       tags:
@@ -2737,15 +2693,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Documents
-      summary: Delete many documents (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. Delete records one at a time, or archive them in bulk with `PATCH /document/bulk`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /document/{id}:
     get:
       tags:
@@ -3067,15 +3014,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - QC
-      summary: Delete many QC inspection sets (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. Delete records one at a time, or archive them in bulk with `PATCH /qc-inspection-set/bulk`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /qc-inspection-set/{id}:
     get:
       tags:
@@ -3355,31 +3293,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - QC
-      summary: Delete a QC template version
-      description: |-
-        **Destructive.** Permanently removes the template version. This cannot be undone.
-
-        QC sets reference a version through `templateId`, and that link is `ON DELETE RESTRICT`, so the call comes back as `409` while any set still points at this version.
-      parameters:
-      - $ref: '#/components/parameters/id'
-      responses:
-        '204':
-          description: Deleted. The response has no body.
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/RateLimited'
   /worker:
     get:
       tags:
@@ -3625,15 +3538,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - People (Workers)
-      summary: Delete many people (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. People cannot be deleted one at a time either: `DELETE /worker/{id}` also returns `403`. Archive them in bulk with `PATCH /worker/bulk` instead.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /worker/{id}:
     get:
       tags:
@@ -4267,15 +4171,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Codes
-      summary: Delete many cost codes (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a list in one call. Delete entries one at a time, or retire them in bulk with `PATCH /cost-code/bulk` and `{ "isActive": false }`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /cost-code/{id}:
     get:
       tags:
@@ -4643,15 +4538,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Codes
-      summary: Delete many union codes (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a list in one call. Delete entries one at a time, or retire them in bulk with `PATCH /union-code/bulk` and `{ "isActive": false }`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /union-code/{id}:
     get:
       tags:
@@ -5019,15 +4905,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Codes
-      summary: Delete many per diem codes (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a list in one call. Delete entries one at a time, or retire them in bulk with `PATCH /per-diem-code/bulk` and `{ "isActive": false }`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /per-diem-code/{id}:
     get:
       tags:
@@ -5388,15 +5265,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Roles
-      summary: Delete many roles (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. Delete records one at a time, or archive them in bulk with `PATCH /role/bulk`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /role/{id}:
     get:
       tags:
@@ -5804,15 +5672,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-    delete:
-      tags:
-      - Users
-      summary: Delete many users (not available)
-      description: |-
-        Not available on any resource. This route always returns `403`, so a broad filter can never wipe out a table in one call. Delete records one at a time, or archive them in bulk with `PATCH /organization-member/bulk`.
-      responses:
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /organization-member/{id}:
     get:
       tags:
@@ -6028,6 +5887,8 @@ paths:
                           type: string
                           enum:
                           - order
+                          - field_request
+                          - estimate
                           - route
                           - overhead
                           - template-phase
@@ -6040,7 +5901,9 @@ paths:
                         kind:
                           type: string
                           enum:
-                          - root
+                          - instance-root
+                          - template-root
+                          - standalone-root
                           - container
                           - work-node
                           - leaf
@@ -6145,7 +6008,7 @@ paths:
       - Concepts
       summary: Get a route summary
       description: |-
-        A route with counts and flags rolled up across its tree, in the same shape as the order context.
+        A route with counts and flags rolled up across its tree. The rollup is the order context's, without `currentStages`.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -6161,7 +6024,7 @@ paths:
                     format: uuid
                     description: The route.
                   route:
-                    $ref: '#/components/schemas/ConceptNode'
+                    $ref: '#/components/schemas/ConceptCompact'
                   rollup:
                     $ref: '#/components/schemas/TreeRollup'
         '400':
@@ -6227,6 +6090,8 @@ paths:
                   type: string
                   enum:
                   - order
+                  - field_request
+                  - estimate
                   - route
                   - overhead
                   - template-phase
@@ -6289,7 +6154,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConceptNode'
+                $ref: '#/components/schemas/ConceptCompact'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -6335,7 +6200,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConceptNode'
+                $ref: '#/components/schemas/ConceptCompact'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -6446,95 +6311,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConceptNode'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /concepts/root/{rootId}/progress/{id}/plan:
-    post:
-      tags:
-      - Concepts
-      summary: Preview a progress action
-      description: |-
-        Work out what a progress action would do without writing anything. Use it before a destructive action such as `rework` so you can show the consequences first.
-      parameters:
-      - name: rootId
-        in: path
-        required: true
-        description: Root of the tree the node belongs to.
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/id'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ProgressAction'
-      responses:
-        '200':
-          description: What the action would change.
-          content:
-            application/json:
-              schema:
-                type: object
-                description: The planned effect. Nothing has been written.
-                additionalProperties: true
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /concepts/root/{rootId}/progress/{id}/apply:
-    post:
-      tags:
-      - Concepts
-      summary: Apply a progress action
-      description: |-
-        Apply the action for real. It cascades through the tree, stops work sessions, and clears daily-plan assignments for nodes that become `done`.
-
-        Call `/plan` first if you want to show the effect before committing.
-      parameters:
-      - name: rootId
-        in: path
-        required: true
-        description: Root of the tree the node belongs to.
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/id'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ProgressAction'
-      responses:
-        '200':
-          description: What the action changed.
-          content:
-            application/json:
-              schema:
-                type: object
-                description: The applied effect.
-                additionalProperties: true
+                $ref: '#/components/schemas/ConceptCompact'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -12892,86 +12669,6 @@ paths:
                 routeDeliverableId:
                   type: string
                   format: uuid
-  /bom-line/order/{id}/allocate:
-    post:
-      tags:
-      - BOM lines
-      summary: Allocate materials for an order
-      responses:
-        '200':
-          description: Successful response.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  value:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/InventoryAllocation'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                itemIds:
-                  type: array
-                  items:
-                    type: string
-                    format: uuid
-  /bom-line/project/{id}/allocate:
-    post:
-      tags:
-      - BOM lines
-      summary: Allocate materials for a project
-      responses:
-        '200':
-          description: Successful response.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  value:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/InventoryAllocation'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
   /bom-line/demand-rollup:
     get:
       tags:
@@ -15018,6 +14715,8 @@ components:
           type: string
           enum:
           - order
+          - field_request
+          - estimate
           - route
           - overhead
           - template-phase
@@ -15160,6 +14859,8 @@ components:
               type: string
               enum:
               - order
+              - field_request
+              - estimate
               - route
               - overhead
               - template-phase
@@ -15223,6 +14924,8 @@ components:
                     type: string
                     enum:
                     - order
+                    - field_request
+                    - estimate
                     - route
                     - overhead
                     - template-phase
@@ -15352,8 +15055,10 @@ components:
           - at-risk
           - no-risk
           description: |
-            Highest-priority alert state for the node. Derived on every read, and
-            returned at the top level rather than inside `computed`.
+            Highest-priority alert state for the node: `on-hold`, then `late`, then
+            `at-risk`, else `no-risk`. Derived on every read, and returned at the top
+            level rather than inside `computed`. The deliverable list and read calls
+            answer `alertType`; only the `/concepts` reads answer `risk`.
         alertTypeOrdinal:
           type: integer
           description: |
@@ -15402,6 +15107,8 @@ components:
           type: string
           enum:
           - order
+          - field_request
+          - estimate
           - route
           - overhead
           - template-phase
@@ -15498,6 +15205,8 @@ components:
           type: string
           enum:
           - order
+          - field_request
+          - estimate
           - route
           - overhead
           - template-phase
@@ -17626,7 +17335,7 @@ components:
     ConceptNode:
       type: object
       description: |-
-        A deliverable as the concepts layer returns it: the node's own fields plus its resolved concept context.
+        A node as the order context and the node's `blocked` list return it: its fields, its project and people named, and how overdue it is. Fields marked as left out are missing from the answer when the node has no value.
       properties:
         id:
           type: string
@@ -17634,7 +17343,7 @@ components:
           description: Node id.
         identifier:
           type: string
-          description: Human-readable id.
+          description: Human-readable id. Left out when the node has none.
         name:
           type: string
           description: Node name.
@@ -17642,6 +17351,8 @@ components:
           type: string
           enum:
           - order
+          - field_request
+          - estimate
           - route
           - overhead
           - template-phase
@@ -17654,35 +17365,143 @@ components:
         parentId:
           type: string
           format: uuid
-          description: Node directly above this one.
-          nullable: true
+          description: Node directly above this one. Left out for a root.
         rootParentId:
           type: string
           format: uuid
-          description: Root of the tree.
-          nullable: true
+          description: Root of the tree. Left out for a root.
         quantity:
           type: integer
-          description: How many of this node the work covers.
-        cycleTimeSec:
-          type: integer
-          description: Cycle time per unit, in seconds.
-        durationSec:
-          type: integer
-          description: Total duration, in seconds.
-        peopleNum:
-          type: integer
-          description: How many people the node is planned for.
-        costCode:
+          description: How many of this node the work covers. Left out when none is set.
+        risk:
           type: string
-          description: Cost code.
+          enum:
+          - on-hold
+          - late
+          - at-risk
+          - no-risk
+          description: The risk badge the app shows for the node.
+        status:
+          type: string
+          description: The node's `progress.status`. Left out when it has none.
+        progressPercent:
+          type: number
+          description: The node's `progress.percentage`. Left out when it has none.
+        dueDate:
+          type: string
+          description: The due date set on the node or a parent.
           nullable: true
-        data:
+        departmentId:
+          type: string
+          format: uuid
+          description: Department (shop) the node belongs to. Left out when it has none.
+        scheduledEndDate:
+          type: string
+          description: 'When the schedule has the node finishing. Its own field: it never stands in for `dueDate`.'
+          nullable: true
+        project:
           type: object
-          description: Per-concept fields for this `type`.
-          additionalProperties: true
-        computed:
-          $ref: '#/components/schemas/DeliverableComputed'
+          description: The node's project. Left out when the node has none.
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+              nullable: true
+        assignedWorkers:
+          type: array
+          description: People assigned to the node or below it. Left out when there are none.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+                nullable: true
+        daysOverdue:
+          type: integer
+          description: How many days past its due date the node is. Left out when it isn't overdue or has no due date.
+        currentPhases:
+          type: array
+          description: Names of the phases the node is in now. Left out when there are none.
+          items:
+            type: string
+    ConceptCompact:
+      type: object
+      description: |-
+        A node as the concepts calls that write one, and the route summary, return it. Fields marked as left out are missing from the answer when the node has no value.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Node id.
+        identifier:
+          type: string
+          description: Human-readable id. Left out when the node has none.
+        name:
+          type: string
+          description: Node name.
+        type:
+          type: string
+          enum:
+          - order
+          - field_request
+          - estimate
+          - route
+          - overhead
+          - template-phase
+          - phase
+          - component
+          - stage
+          - step
+          - qcstep
+          description: Concept this node represents.
+        parentId:
+          type: string
+          format: uuid
+          description: Node directly above this one. Left out for a root.
+        rootParentId:
+          type: string
+          format: uuid
+          description: Root of the tree. Left out for a root.
+        quantity:
+          type: integer
+          description: How many of this node the work covers. Left out when none is set.
+        risk:
+          type: string
+          enum:
+          - on-hold
+          - late
+          - at-risk
+          - no-risk
+          description: The risk badge the app shows for the node.
+        status:
+          type: string
+          description: The node's `progress.status`. Left out when it has none.
+        progressPercent:
+          type: number
+          description: The node's `progress.percentage`. Left out when it has none.
+        dueDate:
+          type: string
+          description: The due date set on the node or a parent.
+          nullable: true
+        departmentId:
+          type: string
+          format: uuid
+          description: Department (shop) the node belongs to. Left out when it has none.
+        projectId:
+          type: string
+          format: uuid
+          description: Project the node belongs to. Left out when it has none.
+        assignedWorkerIds:
+          type: array
+          description: People assigned to the node or below it. Left out when there are none.
+          items:
+            type: string
+            format: uuid
     TreeRollup:
       type: object
       description: Counts and flags rolled up across a whole tree.
@@ -17698,9 +17517,6 @@ components:
           type: object
           description: Node count per progress status.
           additionalProperties: true
-        edges:
-          type: integer
-          description: Dependency links in the tree.
         late:
           type: integer
           description: Nodes past their date.
@@ -17710,19 +17526,32 @@ components:
         onHold:
           type: integer
           description: Nodes on hold.
+        overdue:
+          type: integer
+          description: Nodes past their due date.
         currentPhases:
           type: array
           items:
             type: string
             description: Phase name.
           description: Phases on the active work frontier.
-        currentStageIds:
+        currentStages:
           type: array
+          description: The stages the order is at, down its current path. Only the order context answers it; the route summary does not.
           items:
-            type: string
-            format: uuid
-            description: Station id.
-          description: Stations on the active work frontier.
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: The order's own stage node.
+              name:
+                type: string
+              stageMasterId:
+                type: string
+                format: uuid
+                description: The Stage Master the stage links.
+                nullable: true
     DeliverableComputed:
       description: 'Values BuildingSwell derives from the tree on every read. All read-only: anything you send
         here is ignored.'
@@ -17732,6 +17561,8 @@ components:
           type: string
           enum:
           - order
+          - field_request
+          - estimate
           - route
           - overhead
           - template-phase
@@ -17795,6 +17626,8 @@ components:
                 type: string
                 enum:
                 - order
+                - field_request
+                - estimate
                 - route
                 - overhead
                 - template-phase

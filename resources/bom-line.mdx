@@ -53,12 +53,10 @@ The name and unit default from the item.
 | Endpoint | Request |
 | --- | --- |
 | `POST /bom-line/order/{id}/prepopulate` | `{}` seeds from the project BOM when one exists. Pass `{ "routeDeliverableId": "<uuid>" }` to fall back to route inputs and copy route output declarations. Re-runs are idempotent. |
-| `POST /bom-line/order/{id}/allocate` | `{}` or `{ "itemIds": ["<uuid>"] }`; reserves order materials. |
-| `POST /bom-line/project/{id}/allocate` | No body; reserves project materials. |
 | `GET /bom-line/demand-rollup` | Organization material demand and source breakdown. |
 | `GET /bom-line/project/{projectId}/materials-rollup` | Project estimate, planned, on-order, used, and variance totals. |
 
-These return `{ "value": ... }`. Allocation changes reservations, not stock on hand. Record actual usage through [production actions](/resources/production-output).
+These return `{ "value": ... }`. Reservations do not change stock on hand. Record actual usage through [production actions](/resources/production-output).
 
 ## Archive and restore
 

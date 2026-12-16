@@ -55,15 +55,15 @@ An array, in the order the questions are shown. Each entry:
 ```
 
 <Warning>
-  **Read and delete only.** `POST /qc-template` always fails server-side, and
+  **Read only.** `POST /qc-template` always fails server-side, and
   `PATCH /qc-template/{id}` accepts the request but writes nothing. Build and edit
-  templates in the BuildingSwell app, and use this resource to read and to remove
+  templates in the BuildingSwell app, and use this resource to read and to read
   versions.
 </Warning>
 
 Available endpoints: `GET /qc-template`, `GET /qc-template/{id}`,
 `GET /qc-template/count`, `POST /qc-template/count`, `POST /qc-template/query`,
-`POST /qc-template/group-and-count`, and `DELETE /qc-template/{id}`.
+`POST /qc-template/group-and-count`.
 
 ## Pass/fail versus questions-only
 
@@ -79,15 +79,5 @@ you only want versions in use:
 ```http
 GET /qc-template?isDraft=false
 ```
-
-## Deleting
-
-<Warning>
-  **`DELETE /qc-template/{id}` is destructive.**
-
-  Permanently removes the template version. This cannot be undone.
-
-  QC sets reference a version through `templateId`, and that link is `ON DELETE RESTRICT`, so the call comes back as `409` while any set still points at this version.
-</Warning>
 
 See [archiving and deleting](/guides/archiving-and-deleting) for the full picture across resources.

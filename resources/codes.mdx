@@ -28,7 +28,7 @@ grants nothing on the other two.
 
 **Search columns:** `code`, `description`
 
-Standard CRUD applies, minus bulk delete. See
+Standard CRUD applies. See
 [standard endpoints](/guides/standard-endpoints).
 
 ## Codes are referenced by value
@@ -137,9 +137,7 @@ curl 'https://app.buildingswell.com/api/v2/cost-code?isActive=true' \
   a code that was typed by mistake.
 </Warning>
 
-Bulk delete is not available. `DELETE /cost-code/bulk` always returns `403`, on all
-three lists, so a broad filter can never empty a list in one call. See
-[archiving and deleting](/guides/archiving-and-deleting) for the full picture
+See [archiving and deleting](/guides/archiving-and-deleting) for the full picture
 across resources.
 
 ## Permissions

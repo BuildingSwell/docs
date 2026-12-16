@@ -350,7 +350,6 @@ parent as you (`deliverable` read) and, for a stage, the department's Stage Mast
 | Archive nodes | `POST /deliverable/archive/batch`, or `PATCH /deliverable/{id}` with `{ "isArchived": true }` | `deliverable` update | none of its own |
 | Restore nodes | `POST /deliverable/restore/batch`, or `PATCH /deliverable/{id}` with `{ "isArchived": false }` | `deliverable` update | none of its own |
 | Delete a node and its subtree for good | `DELETE /deliverable/{id}` | `deliverable` delete | `400 "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to."`; `400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to."` |
-| Delete many | `DELETE /deliverable/bulk` | none | always `403 "Not allowed to delete many records."` |
 
 An edit can answer `409` with a prompt instead of a refusal. Nothing is saved. The
 body carries `error.code` and a `context` object; send the same edit again with

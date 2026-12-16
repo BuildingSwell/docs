@@ -116,7 +116,7 @@ GET /worker?isArchived=true&isArchived=false
 ## Deleting
 
 <Info>
-  People are never deleted. Both `DELETE /worker/{id}` and `DELETE /worker/bulk` return `403`, so a historical `workerId` on a timesheet or QC entry never dangles. It still has to be read the way the warning above describes once the person is archived.
+  People are never deleted. `DELETE /worker/{id}` returns `403`, so a historical `workerId` on a timesheet or QC entry never dangles. It still has to be read the way the warning above describes once the person is archived.
 
   Archive instead: `PATCH /worker/{id}` with `{ "isArchived": true }`.
 </Info>
