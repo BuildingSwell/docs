@@ -17120,10 +17120,8 @@ paths:
                               - processed
                               - used
                       createdItems:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
+                        type: integer
+                        description: How many new catalog items the call created.
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -17234,10 +17232,8 @@ paths:
                               - processed
                               - used
                       createdItems:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
+                        type: integer
+                        description: How many new catalog items the call created.
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -17331,10 +17327,25 @@ paths:
                 type: object
                 properties:
                   value:
-                    type: array
-                    items:
-                      type: object
-                      additionalProperties: true
+                    type: object
+                    properties:
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            itemId:
+                              type: string
+                              format: uuid
+                            flow:
+                              type: string
+                              enum:
+                              - made
+                              - processed
+                              - used
+                      createdItems:
+                        type: integer
+                        description: How many new catalog items the call created.
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -17944,191 +17955,6 @@ paths:
                     - qty
               required:
               - items
-  /item/candidates:
-    post:
-      tags:
-      - Items
-      summary: Find candidate items for printed lines
-      description: "A read. Answers up to 10 candidate items per line, best first, with why; only items the caller may read. Needs item read."
-      responses:
-        '200':
-          description: Successful response.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  value:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        candidates:
-                          type: array
-                          items:
-                            type: object
-                            additionalProperties: true
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                lines:
-                  type: array
-                  minItems: 1
-                  maxItems: 100
-                  items:
-                    type: object
-                    properties:
-                      reference:
-                        type: string
-                      description:
-                        type: string
-                      numbers:
-                        type: array
-                        items:
-                          type: string
-                deliveryId:
-                  type: string
-                  format: uuid
-                ownerDeliverableId:
-                  type: string
-                  format: uuid
-                  description: The route or order the lines are for. Its own items are offered too.
-                limit:
-                  type: integer
-                  minimum: 1
-                  maximum: 10
-              required:
-              - lines
-  /item/match:
-    post:
-      tags:
-      - Items
-      summary: Match lines to items
-      description: "A read: it binds nothing. Answers one match per line in order; a line not answered within 20 seconds comes back with answered false. Needs item read."
-      responses:
-        '200':
-          description: Successful response.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  value:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        answered:
-                          type: boolean
-                      additionalProperties: true
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                lines:
-                  type: array
-                  minItems: 1
-                  maxItems: 20
-                  items:
-                    type: object
-                    properties:
-                      text:
-                        type: string
-                      reference:
-                        type: string
-                      description:
-                        type: string
-                      numbers:
-                        type: array
-                        items:
-                          type: string
-                deliveryId:
-                  type: string
-                  format: uuid
-                ownerDeliverableId:
-                  type: string
-                  format: uuid
-                documentKind:
-                  type: string
-              required:
-              - lines
-  /item/order-holds:
-    get:
-      tags:
-      - Items
-      summary: Get orders' reservations by item
-      description: "Each order's reservation per item, as much of it as the matching available figure netted: the department's with shopId, organization-wide without. Needs item read and inventory allocation read."
-      responses:
-        '200':
-          description: Successful response.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  value:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        itemId:
-                          type: string
-                          format: uuid
-                        deliverableId:
-                          type: string
-                          format: uuid
-                        reserved:
-                          type: number
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-      parameters:
-      - name: deliverableIds
-        in: query
-        required: true
-        schema:
-          type: string
-        description: "Comma-separated order ids, 1 to 500."
-      - name: shopId
-        in: query
-        required: false
-        schema:
-          type: string
-          format: uuid
   /inventory-transaction/stock-count:
     post:
       tags:
@@ -18874,7 +18700,7 @@ paths:
                   type: string
                   format: uuid
                   nullable: true
-                  description: Where a line lands when it names no location. Without it, the company's location rules choose (see `GET /delivery/{id}/receive-suggestions`).
+                  description: Where a line lands when it names no location. Without it, the company's location rules choose.
                 lines:
                   type: array
                   description: What the truck count settled, one entry per line. A line left out stays uncounted.
@@ -18937,47 +18763,6 @@ paths:
                 close:
                   type: boolean
                   description: Complete the delivery even if lines are short or uncounted. Uncounted lines get the `not_counted` reason.
-  /delivery/{id}/receive-suggestions:
-    get:
-      tags:
-      - Deliveries
-      summary: Suggest receiving locations
-      description: For each material line, the location it would land in if you received it with no location chosen, by the company's location rules. Read only. Needs `item` update permission, the same as receiving.
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '200':
-          description: One entry per material line (a line with an item). `locationId` is `null` when no rule picks a location.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  value:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        lineId:
-                          type: string
-                          format: uuid
-                        locationId:
-                          type: string
-                          format: uuid
-                          nullable: true
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
   /delivery/{id}/start:
     post:
       tags:

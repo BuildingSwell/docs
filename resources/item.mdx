@@ -74,41 +74,6 @@ An item with an `ownerDeliverableId` is an own part: its SKU is unique only on t
 
 The last one is also given as `{sku} is already in the Parts catalog.` for a part.
 
-## Find the item a printed line means
-
-Both calls are reads: they bind nothing, and they offer only items the caller may read. Both need item read.
-
-`POST /item/candidates` takes `{ "lines": [{ "reference"?, "description"?, "numbers"? }], "deliveryId"?, "ownerDeliverableId"?, "limit"? }`, 1 to 100 lines. It answers `200` with `{ "value": [{ "candidates": [...] }] }`, one entry per line in order, up to 10 candidates per line (`limit` lowers that), best first, with why. A `deliveryId` the caller can't read answers `404 "Delivery not found."`. With `ownerDeliverableId`, that route's or order's own parts are offered too, and another owner's never are.
-
-`POST /item/match` takes `{ "lines": [{ "text"?, "reference"?, "description"?, "numbers"? }], "deliveryId"?, "ownerDeliverableId"?, "documentKind"? }`, 1 to 20 lines. Each line needs `text`, `reference` or `description`. It answers `200` with `{ "value": [{ "pick", "options", "answered" }] }`, one per line, with the most likely item, the next few options and `answered`. A line not answered within 20 seconds comes back with `answered: false` (and `unanswered`): ask for it again. It is never refused per line.
-
-```text
-400 "Describe each material: text, a part number or a description."
-404 "Delivery not found."
-```
-
-```bash
-curl -X POST "https://api.buildingswell.com/api/v2/item/match" \
-  -H "X-API-Key: $BSWL_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{ "lines": [ { "text": "3/8 hex bolts" } ] }'
-```
-
-## Read what orders hold
-
-`GET /item/order-holds?deliverableIds=<id>,<id>&shopId=<shopId>` answers each order's reservation per item, as much of it as the matching `available` figure netted: the department's with `shopId`, organization-wide without. `deliverableIds` takes 1 to 500 order ids. It needs item read and inventory allocation read. It answers `200` with `{ "value": [{ "itemId", "deliverableId", "reserved" }] }`.
-
-```bash
-curl "https://api.buildingswell.com/api/v2/item/order-holds?deliverableIds=<orderId>" \
-  -H "X-API-Key: $BSWL_API_KEY"
-```
-
-```json
-{ "value": [] }
-```
-
-That answer is for an order that holds nothing on main's test data.
-
 `GET /item/shop-availability?shopId=<uuid>` returns `{ "value": [...] }` with `itemId`, `onHand`, `reserved`, `available`, and `isShort` per item for that department.
 
 ## Archive and restore

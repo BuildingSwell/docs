@@ -99,19 +99,21 @@ X-API-Key: <key>
 
 Receiving records each counted line's `quantityCounted`, `quantityDamaged` and location, posts receipts for what the count settles, and completes the delivery when every line is counted and none is short. A line you leave out stays uncounted. Send `"close": true` to complete the delivery with lines short or uncounted; uncounted lines get the `not_counted` reason. `quantityActual` still works as an older name for `quantityCounted`. Send `signedByName` and `signedAt` to record who signed. It requires `item` update permission and answers `200 { value }` with the delivery.
 
-### Suggest receiving locations
-
-`GET /delivery/<deliveryId>/receive-suggestions` answers where each material line would land if you received it with no location chosen, by your company's location rules. It is read only, it needs `item` update permission (the same as receiving), and it answers `200` with one entry per line that has an item. `locationId` is `null` when no rule picks one.
-
-```json
-{ "value": [ { "lineId": "<lineId>", "locationId": "<locationId>" } ] }
-```
-
-An archived or missing delivery answers `404 "Delivery not found."`. A caller without `item` update gets `403 "Action 'update' not allowed on item"`.
-
 ### Cancel and no-show
 
-`POST /delivery/<deliveryId>/cancel` takes an optional `{ "reason": "no_show" }` or `{ "reason": "cancelled" }` and stores it in `cancelReason`. `no_show` is for an inbound delivery that has not arrived. Anything else answers `400 "Only an inbound delivery can be marked as a no-show."`, or, once the trip has started or arrived, `400 "This delivery has already arrived. Receive what came, or Post and close to finish it short."`.
+`POST /delivery/<deliveryId>/cancel` takes an optional `{ "reason": "no_show" }` or `{ "reason": "cancelled" }` (the default) and stores it in `cancelReason`. It needs `delivery` update permission and answers `200 { value }` with the delivery; without the permission it answers `403 "Action 'update' not allowed on delivery"`. `no_show` is for an inbound delivery that has not arrived.
+
+```text
+400 "This delivery is already {status}."
+400 "Only an inbound delivery can be marked as a no-show."
+400 "This delivery has already arrived. Receive what came, or Post and close to finish it short."
+400 "Materials have already been received on this delivery. Use Post and close to finish it short."
+400 "This delivery has been counted. Settle its lines in Reconcile, or use Post and close."
+```
+
+- A delivery that is already in a final status (`{status}` is `cancelled`, `delivered` or `received`) can't be cancelled.
+- `"Only an inbound..."` and `"...already arrived..."` apply only to `reason: "no_show"`: the first when the delivery is not inbound, the second when the trip has started or a stop has an arrival or departure.
+- The two receipt refusals apply to an inbound delivery with any `reason`: the first once anything has been received, the second once a line has a count, a held or damaged quantity or a reconcile reason. Finish such a delivery with receive and `"close": true`.
 
 ### Other lifecycle calls
 

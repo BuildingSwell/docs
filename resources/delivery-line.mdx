@@ -53,8 +53,6 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `purchaseOrderLineNumber` | string \| null | The purchase order's own line number, so two lines of one item can be told apart. Read-only. |
 | `ownerLabel` | string \| null | Who the line is for: the order, the project, or Stock. `null` for a line with no purchase order and no owner. Read-only. |
 
-Decimal quantities come back as strings, for example `"75.0000"`.
-
 Supply `deliveryId` and at least one of `itemId` or a nonempty `rawDescription`. Quantities must be nonnegative; zero expected quantity is valid for an outbound extra. `loadStopId` and `unloadStopId` place a line on the itinerary; null means the whole trip.
 
 A line linked to a purchase order line (`purchaseOrderLineId` not `null`, or set in the same call) is scheduled from the purchase order, so the standard create and edit refuse these changes with `400`:

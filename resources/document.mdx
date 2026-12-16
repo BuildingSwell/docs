@@ -99,9 +99,10 @@ Paperwork is a document linked to a purchase order (`entityType` `purchase_order
 | --- | --- | --- | --- |
 | List the paperwork | `GET /document/entity/<entityType>/<entityId>` | The record's read (`purchase_order` also needs purchasing turned on) | `200 { values }`, newest first. `403 "This feature is not enabled for your organization."`; `404 "Purchase order not found"`; `404 "Delivery not found"` |
 | Add paperwork | `POST /document/entity/<entityType>/<entityId>` | The record's update | `201 { values }`, each with `alreadyRecorded` and `recordedOn`. The same refusals, and `400 "Upload a file, or give the paperwork's type and number."`, `400 "That file belongs to another document. Upload it again."`, `400 "<number> is listed twice. Send each document once."` |
+| Detach a delivery's paperwork | `DELETE /document/links/<linkId>` | `delivery` update, and the link's document must be readable to you | `204`, no body. `404 "Attachment not found"` for an unknown link or one you can't see; `403 "You don't have permission to change this delivery's documents."` without `delivery` update; `404 "Delivery not found"` when the delivery is missing or outside the rows you may update |
 | Detach a purchase order's paperwork | `DELETE /document/entity/purchase_order/<entityId>/links/<linkId>` | `purchase_order` update, with purchasing turned on | `204`, no body. `404 "Attachment not found"` |
 
-A delivery's files detach through `DELETE /document/links/<linkId>`. Archived records keep their files readable, but only live records take new ones.
+The same `DELETE /document/links/<linkId>` call detaches a file from a deliverable. Archived records keep their files readable, but only live records take new ones.
 
 The add call takes an array of 1 to 20 entries:
 

@@ -600,10 +600,7 @@
               "POST /item/group-and-count",
               "PATCH /item/bulk",
               "PUT /item/bulk",
-              "GET /item/shop-availability",
-              "GET /item/order-holds",
-              "POST /item/candidates",
-              "POST /item/match"
+              "GET /item/shop-availability"
             ]
           },
           {
@@ -894,7 +891,6 @@
               "POST /delivery/outbound",
               "PATCH /delivery/{id}/outbound",
               "POST /delivery/{id}/receive",
-              "GET /delivery/{id}/receive-suggestions",
               "POST /delivery/{id}/start",
               "POST /delivery/{id}/cancel",
               "POST /delivery/{id}/archive",
