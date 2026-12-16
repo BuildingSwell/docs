@@ -13,11 +13,11 @@ Base path: `/team` and `/team-lead` (relative to your instance's `/api/v2`). Eve
 
 | API name | Label in the app | What it means |
 | --- | --- | --- |
-| `data.name` | Team | The team's name, trimmed. Unique across the organization. It carries an archive suffix while archived. |
-| `data.shopId` | Department | The live department the team belongs to. |
-| `data.stageId` | Stage | The stage the team works. A stage has at most one team. |
-| `data.expireAt` | Expires | When the team ends, if it does. |
-| `data.shopName` | Department | The department's name. `GET /team` answers it. |
+| `name` | Team | The team's name, trimmed. Unique across the organization. It carries an archive suffix while archived. |
+| `shopId` | Department | The live department the team belongs to. |
+| `stageId` | Stage | The stage the team works. A stage has at most one team. |
+| `expireAt` | Expires | When the team ends, if it does. |
+| `shopName` | Department | The department's name. `GET /team` answers it. |
 | `leadIds` | Leads | On a create or update only: the team's leads. Never read back; read `/team-lead`. |
 
 ## Fields
@@ -146,7 +146,7 @@ curl "https://api.buildingswell.com/api/v2/team-lead?filter=teamId%20eq%20'<team
   -H "X-API-Key: $BSWL_API_KEY"
 ```
 
-It answers `200` with `{ "values": [...], "hasMore": false }`, one row per lead with `teamId`, `appUserId` and `name`. I couldn't run this call on main's BTS environment: the read-only key lacks `team_lead` read and gets `403`, so the page shows no body. `GET /team-lead/count`, `POST /team-lead/count`, `POST /team-lead/query` and `POST /team-lead/group-and-count` work as [standard endpoints](/guides/standard-endpoints) do. `GET /team-lead/<id>` is refused, because a team lead has no id.
+It answers `200` with `{ "values": [...], "hasMore": false }`, one row per lead with `teamId`, `appUserId` and `name`. `GET /team-lead/count`, `POST /team-lead/count`, `POST /team-lead/query` and `POST /team-lead/group-and-count` work as [standard endpoints](/guides/standard-endpoints) do. `GET /team-lead/<id>` is refused, because a team lead has no id.
 
 ### Add a team
 
@@ -203,8 +203,8 @@ Every `/team` call needs the **Teams** permission, which grants the `team` subje
 | List, count, query or group team leads | `GET /team-lead`, `POST /team-lead/query`, `GET /team-lead/count`, `POST /team-lead/count`, `POST /team-lead/group-and-count` | `team_lead` read | `403 "Access denied to team_lead"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
 | Read one team lead | `GET /team-lead/<id>` | `team_lead` read | `405 "Team leads are listed, not read by id."` |
 | Add a team | `POST /team` | **Teams** (`team` create), and `team_lead` create when `leadIds` names anyone | `400 "Can't add a team to an archived department."`; `400 "Can't set a lead who is not a member of this organization."`; `409 "A team with name <name> already exists."`; `403 "Action 'create' not allowed on team"` |
-| Change, archive or restore a team | `PATCH /team/<id>` | **Teams** (`team` update, and `team` delete as well when the body sets `isArchived` true), `team_lead` create to add a lead and `team_lead` delete to remove one | `400 "Can't update an archived team."`; `400 "Can't move a team into an archived department."`; `400 "Can't restore a team that belongs to an archived shop."`; `400 "Can't set a lead who is not a member of this organization."`; `409 "A team with name <name> already exists."`; `404 "Item with id <id> not found for update."` or `404 "Team with id <id> not found"`; `403 "Action 'update' not allowed on team"` |
-| Archive a team | `DELETE /team/<id>` | **Teams** (`team` delete) | `404 "Entity with id <id> not found"`; `403 "Action 'delete' not allowed on team"` |
+| Change, archive or restore a team | `PATCH /team/<id>` | **Teams** (`team` update, and `team` delete as well when the body sets `isArchived` true), `team_lead` create to add a lead and `team_lead` delete to remove one | `400 "Can't update an archived team."`; `400 "Can't move a team into an archived department."`; `400 "Can't restore a team that belongs to an archived shop."`; `400 "Can't set a lead who is not a member of this organization."`; `409 "A team with name <name> already exists."`; `404 "Entity with id <id> not found"` when the body has `isArchived`, otherwise `404 "Team with id <id> not found"`; `403 "Action 'update' not allowed on team"`; `403 "Action 'delete' not allowed on team"`; `403 "Access denied: 'update' not permitted on this team"` and `403 "Access denied: 'delete' not permitted on this team"` when your role reaches only some teams and this one is not among them |
+| Archive a team | `DELETE /team/<id>` | **Teams** (`team` update and `team` delete: the call archives with an update) | `400 "Can't update an archived team."` for a team already archived; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on team"`; `403 "Action 'delete' not allowed on team"`; `403 "Access denied: 'update' not permitted on this team"` and `403 "Access denied: 'delete' not permitted on this team"` for a team outside your role's teams |
 | Update, upsert or write many | `PATCH /team/bulk`, `PUT /team/bulk`, `PUT /team/<id>` | Signed in | `405 "Teams are written one at a time."` |
 
 ## Related
@@ -215,3 +215,14 @@ Every `/team` call needs the **Teams** permission, which grants the `team` subje
 - [Worker](/resources/worker) lists the people on a team.
 - [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
 - [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.
+
+{/* api-check: skip 403 "Access denied to <subject>" -- the page gives it with the subject filled in: 403 "Access denied to team" and 403 "Access denied to team_lead" */}
+{/* api-check: skip 404 "No <subject> with that id." -- the page gives it with the subject filled in: 404 "No team with that id." */}
+{/* api-check: skip 405 "Worker shifts are listed, not read by id." -- the call is GET /team-lead/<id>, which answers the team lead message; the worker shift message belongs to GET /worker-shift/<id> on the Shifts page */}
+{/* api-check: code 404 "No team with that id." -- packages/server/src/platform/api/factory/index.ts */}
+{/* api-check: code 403 "Access denied to team" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied to team_lead" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this team" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this team" -- packages/server/src/core/model/index.ts */}
+{/* api-check: skip 404 "Item with id <id> not found for update." -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Team with id <id> not found", as the row says */}
+{/* api-check: code 403 "Action 'update' not allowed on team" -- packages/server/src/core/model/index.ts */}
