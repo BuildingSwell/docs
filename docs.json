@@ -775,17 +775,11 @@
               "POST /purchase-order/group-and-count",
               "PATCH /purchase-order/bulk",
               "PUT /purchase-order/bulk",
-              "GET /purchase-order/outstanding",
-              "GET /purchase-order/by-owner",
-              "GET /purchase-order/by-owner/materials",
-              "GET /purchase-order/open-lines",
               "GET /purchase-order/{id}/quantities",
-              "GET /purchase-order/{id}/schedule-defaults",
               "POST /purchase-order/schedule",
               "POST /purchase-order/{id}/release",
               "POST /purchase-order/lines/{id}/ownership/move",
-              "POST /purchase-order/acknowledgments",
-              "POST /purchase-order/acknowledgments/preview"
+              "POST /purchase-order/acknowledgments"
             ]
           },
           {
@@ -837,15 +831,8 @@
               "PATCH /field-request/{id}/request",
               "POST /field-request/{id}/revoke-requester-access",
               "POST /field-request/{id}/send-requester-link",
-              "POST /field-request/{id}/requester-link",
               "GET /field-request/{id}/requester-files",
-              "POST /field-request/{id}/requester-files",
-              "GET /field-request/mine",
-              "GET /field-request/mine/{id}",
-              "PATCH /field-request/mine/{id}",
-              "POST /field-request/mine/{id}/submit-changes",
-              "POST /field-request/mine/{id}/cancel",
-              "POST /field-request/mine/{id}/documents"
+              "POST /field-request/{id}/requester-files"
             ]
           },
           {
