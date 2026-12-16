@@ -89,6 +89,7 @@ Answers `201` with the User and a `Location` header holding its URL.
 
 - A new address makes a login that is already verified and has no password. No invitation email is sent for it.
 - An existing login joining your organization gets an email saying they were added to your organization on BuildingSwell.
+- An existing login that belongs to no other organization is marked verified, its pending invitations are removed, and a `name.formatted` or name you send renames it. A login that also belongs to another organization keeps its status, its name and its invitations.
 - A new address must be able to sign in: its domain is one of your organization's registered domains, or routes to a single sign-on connection. Otherwise `400 "BuildingSwell can't sign in addresses on <domain> yet. Ask BuildingSwell to add the domain to your organization's single sign-on, then retry."`. An address that already has a login is not checked.
 - A new member gets the default role. An existing member, active or deactivated, is reused and a deactivated one is reactivated. Their role does not change.
 - A staff or API-key account answers `400 "A staff or API-key account cannot be provisioned as a member."`.
