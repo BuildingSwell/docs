@@ -40,13 +40,13 @@ estimate  (type estimate, one estimator)
 
 ### The estimator owns the pipeline
 
-An estimate moves through Lead, Qualified, Estimating, Proposal submitted, Negotiation and Closed by one call, run by its estimator or by anyone with **Manage estimates**. There is no approval step. Any open status moves to any other, in any order, or to Closed. A closed estimate reopens to any open status. Only someone with **Manage estimates** changes the estimator, and only to an active member. A plain write to the estimate's record can't change the status. `POST /deliverable`, `PATCH /deliverable/{id}`, `PUT /deliverable/{id}`, `PATCH /deliverable/bulk` and `PUT /deliverable/bulk` refuse a body whose `data.estimate` differs from the stored one, or that names one on create:
+An estimate moves through Lead, Qualified, Estimating, Proposal submitted, Negotiation and Closed by one call, run by its estimator or by anyone with **Manage estimates**. There is no approval step. Any open status moves to any other, in any order, or to Closed. A closed estimate reopens to any open status. Only someone with **Manage estimates** changes the estimator, and only to an active member. A plain write to the estimate's record can't change the status. `POST /deliverable`, `PATCH /deliverable/{id}`, `PUT /deliverable/{id}`, `PATCH /deliverable/bulk` and `PUT /deliverable/bulk` refuse a body whose `data.estimate` differs from the stored one, or that names one on create, and answer only:
 
 ```text
 400 "Requests and estimates change status through their own actions, not by editing the record."
-403 "Only this estimate's estimator or someone who manages estimates can do that."
-409 "This estimate is already won, so it can't change."
 ```
+
+The `403` and `409` come from the `/estimate` calls, not from these writes. `POST /estimate/<id>/status` and `POST /estimate/<id>/won` answer `403 "Only this estimate's estimator or someone who manages estimates can do that."`. `POST /estimate/<id>/status` and `PUT /estimate/<id>/estimator` answer `409 "This estimate is already won, so it can't change."`.
 
 A write that sends the stored `data.estimate` back unchanged changes nothing and passes. Creating one through the plain create is refused too: `POST /deliverable` with `type` `estimate` answers `400 "Create estimates from the Estimates hub."`. Use `POST /estimate`.
 
@@ -170,7 +170,7 @@ Every call needs a signed-in caller and **Planning: Estimates** on, and so refus
 | Remove a link | `DELETE /estimate/<id>/budget/links/<linkId>` | a budget editor | `404 "Link not found."`, `403` and estimate access as adding lines |
 | Read totals for several estimates | `GET /estimate/budget/totals?ids=` | signed in; each estimate answered only for a budget reader of it | `400 "Invalid input"` without `ids`, `400 "Invalid uuid"`, `400 "Array must contain at least 1 element(s)"`, `400 "Array must contain at most 200 element(s)"`, `403 "Access denied to deliverable"` |
 | Read what the budget gives one deliverable | `GET /estimate/budget/deliverable/<deliverableId>` | a read of the deliverable | `404 "Deliverable not found."`, `403 "Access denied to deliverable"`, `400 "Invalid uuid"` |
-| Read linked hours for several deliverables | `GET /estimate/budget/deliverables?ids=` | a read of each deliverable | `400 "Invalid input"` without `ids`, `400 "Invalid uuid"`, `400 "Array must contain at least 1 element(s)"`, `400 "Array must contain at most 200 element(s)"`, `403 "Access denied to deliverable"` |
+| Read linked hours for several deliverables | `GET /estimate/budget/deliverables?ids=` | a read of each deliverable; answers `{ "<id>": { "own": { "hours" }, "subtree": { "hours" } } }` (hours only), with no key for an id you can't read or that isn't under an estimate | `400 "Invalid input"` without `ids`, `400 "Invalid uuid"`, `400 "Array must contain at least 1 element(s)"`, `400 "Array must contain at most 200 element(s)"`, `403 "Access denied to deliverable"` |
 
 ## Not in this API
 

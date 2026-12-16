@@ -94,9 +94,10 @@ A canceled or declined request is read only: its root (`type` `field_request`) a
 409 "This request was approved, so it can't be changed here."
 400 "This request was canceled and can't be changed."
 400 "This request was declined and can't be changed."
+400 "A canceled or declined request can't be changed, so work can't be moved into or out of it."
 ```
 
-The `409` texts come from the reviewer save. The two `400` texts come from the plain deliverable calls.
+The `409` texts come from the reviewer save. The canceled and declined `400` texts come from `POST /deliverable` and `PATCH /deliverable/{id}`. `POST /deliverable/move` into or out of a canceled or declined request answers the last `400`.
 
 ## Common tasks
 

@@ -351,11 +351,11 @@ X-API-Key: <your key>
 { "projectId": "<projectId>", "reservations": "keep" }
 ```
 
-Send `projectId: null` to take the order out of its project. `reservations` is `keep` (the default) or `return`. Answers `200` with `{ "value": { "fromProjectId", "returned": [{ "itemId", "quantity" }] } }`. Needs `deliverable` update, with `projectId` writable for your role. Refusals: `404 "Order not found."`, `404 "Project not found."`, `400 "Only an order can move to another project."`, `400 "That project is archived. Restore it or pick another project."`, `403 "Your role can't change this order's project, so nothing changed."`, and, when `deliverable` update is refused, `403 "Action 'update' not allowed on deliverable"` or, for an order outside your `deliverable` update rows, `403 "Access denied: 'update' not permitted on this deliverable"`. With `reservations: "return"` and an archived current project, `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`.
+Send `projectId: null` to take the order out of its project. `reservations` is `keep` (the default) or `return`. Answers `200` with `{ "value": { "fromProjectId", "returned": [{ "itemId", "quantity" }] } }`. Needs `deliverable` update, with `projectId` writable for your role, and **Projects** and **Departments** read (a role without them gets `403 "No project access"` or `403 "No shop access"`). Refusals: `404 "Order not found."`, `404 "Project not found."`, `400 "Only an order can move to another project."`, `400 "That project is archived. Restore it or pick another project."`, `403 "Your role can't change this order's project, so nothing changed."`, and, when `deliverable` update is refused, `403 "Action 'update' not allowed on deliverable"` or, for an order outside your `deliverable` update rows, `403 "Access denied: 'update' not permitted on this deliverable"`. With `reservations: "return"` and an archived current project, `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`.
 
 ### Change a node's route
 
-`PATCH /deliverable/<id>` takes `originTemplateId` to link a route, and `reapplyRoute: true` to apply the node's route again. A node that has a route and gets either, without `routeApplyMode`, is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT` and `context.routeApply`, which holds `byMode` (what each mode would do), `defaultMode` and a `stateToken`. Send the same `PATCH` again with `routeApplyMode` (`append`, `merge` or `replace`) and `routeApplyStateToken`.
+`PATCH /deliverable/<id>` takes `originTemplateId` to link a route. To apply the node's current route again, send `originTemplateId` (the node's current route) with `reapplyRoute: true`: `{ "reapplyRoute": true }` alone applies nothing and answers `200`. A node that has a route and gets a new `originTemplateId`, or the current one with `reapplyRoute: true`, without `routeApplyMode`, is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT` and `context.routeApply`, which holds `byMode` (what each mode would do), `defaultMode` and a `stateToken`. Send the same `PATCH` again with `routeApplyMode` (`append`, `merge` or `replace`) and `routeApplyStateToken`. A `routeApplyStateToken` that no longer matches is answered `409 "Choose how the route is applied to what is already here."` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh token.
 
 A route change that meets materials is answered `409` with the code `ROUTE_MATERIALS_PROMPT` and `context.routeMaterials`. Send the `PATCH` again with `materialsOnRouteChange: "replace"` and its `materialsVersion`. The body has no `routeId`: a field the schema does not know is dropped and the call answers `200` having done nothing.
 
@@ -372,7 +372,7 @@ Works on an `order`, `phase` or `component`. `routeId` defaults to the node's ro
 
 Needs `deliverable` update. The preview's refusals:
 
-- `403 "Action 'update' not allowed on deliverable"`, for a role with no `deliverable` update, and `403 "Access denied: 'update' not permitted on this deliverable"`, for a node your role can't update. Both come before the lookup, so a row-limited role gets `403` for an id outside its rows, never `404`.
+- `403 "Action 'update' not allowed on deliverable"`, for a role with no `deliverable` update, and `403 "Access denied: 'update' not permitted on this deliverable"`, for a node your role can't update. Only the preview checks update before the lookup, so a row-limited role gets `403` for an id outside its rows, never `404`. The preview's `404` and `400` texts follow.
 - `404 "Deliverable not found"`, when the node isn't found.
 - `400 "A route can only be applied to an order, phase, or component."`
 - `400 "This item has no route to apply."`
@@ -387,7 +387,8 @@ To commit, send `mode` and the `stateToken` from the preview, without `dryRun`. 
 - `400 "This item has no route to apply again."`
 - `404 "Route not found"`, and `400 "\"<routeId>\" is not a route."`, for a `routeId` that isn't a route.
 - `409 "Confirm that the new route's materials replace the ones already here."` with the code `ROUTE_MATERIALS_PROMPT` and `context.routeMaterials`, when the route change meets materials. Send the commit again with `materialsOnRouteChange: "replace"` and its `materialsVersion`.
-- The `403`s of the preview, before the lookup.
+- `409 "Choose how the route is applied to what is already here."` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh `stateToken`, when the `stateToken` no longer matches.
+- The commit reads the node as you first: it needs **Projects** and **Departments** read as well, or it answers `403 "No project access"` or `403 "No shop access"`, and a node outside your read rows answers `404 "Deliverable not found"`. Its update `403`s (`403 "Action 'update' not allowed on deliverable"`, `403 "Access denied: 'update' not permitted on this deliverable"`) come after these lookups, not before.
 
 ### Apply a route to many nodes
 
