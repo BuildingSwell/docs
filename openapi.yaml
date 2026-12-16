@@ -3638,7 +3638,7 @@ paths:
       - People (Workers)
       summary: Delete a person (not available)
       description: |-
-        People are never deleted. Both `DELETE /worker/{id}` and `DELETE /worker/bulk` return `403`, so historical `workerId` values on timesheets and QC entries always resolve.
+        People are never deleted. `DELETE /worker/{id}` returns `403`, so historical `workerId` values on timesheets and QC entries always resolve.
 
         Archive instead: `PATCH /worker/{id}` with `{ "isArchived": true }`.
       parameters:
