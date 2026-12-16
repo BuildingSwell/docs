@@ -73,7 +73,7 @@ A department is created with a name and a time zone. The server makes a shift na
 
 ### A department's name is unique
 
-Two departments in an organization can't share a name, compared without regard to capital letters, and archived departments count.
+Two departments in an organization can't share a name, compared without regard to capital letters. Archiving a department adds a suffix to its name, so only that suffixed name can clash with a new one.
 
 ```text
 409 "A resource with these values already exists."
@@ -290,16 +290,16 @@ It answers `200` with `{ "value": ... }`, the department as `GET /shop/<shopId>`
 
 ## In the API
 
-Every call needs the **Departments** permission, which grants the `shop` subject and includes `shift` read. A call without the permission it needs answers `403` and names the action and the subject. No `/shop` call is behind a feature switch.
+Writing a department needs the **Departments** permission, which grants the `shop` subject and includes `shift` read. Reading one needs `shop` read, which **Departments** grants and so do the modules that require it: **Staff Overview**, **Build**, **Planning**, **Attendance**, **Timesheets**, **Form Entries**, **Form Triggers**, **Form Schedules**, **Orders**, **View requests**, **Manage estimates**, **View budgets**, **Routes**, **Overhead**, **People**, **Teams**, **Stages**, **Locations**, **Materials** and **Template Phases**. A role with only **Stages** can list and read departments. A call without the permission it needs answers `403` and names the action and the subject. No `/shop` call is behind a feature switch.
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| List, count, query or group departments | `GET /shop`, `POST /shop/query`, `GET /shop/count`, `POST /shop/count`, `POST /shop/group-and-count` | **Departments** (`shop` read) | `403 "Access denied to shop"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
-| Read one department | `GET /shop/<id>` | **Departments** (`shop` read) | `404 "No shop with that id."`, also for an archived department; `403 "Access denied to shop"`; `400 "Invalid uuid"` |
+| List, count, query or group departments | `GET /shop`, `POST /shop/query`, `GET /shop/count`, `POST /shop/count`, `POST /shop/group-and-count` | **Departments**, or a module that requires it (`shop` read) | `403 "Access denied to shop"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| Read one department | `GET /shop/<id>` | **Departments**, or a module that requires it (`shop` read) | `404 "No shop with that id."`, also for an archived department; `403 "Access denied to shop"`; `400 "Invalid uuid"` |
 | Add a department | `POST /shop` | **Departments** (`shop` create) | `400 "Timezone value is invalid."`; `409 "A resource with these values already exists."`; `403 "Action 'create' not allowed on shop"` |
 | Change, archive or restore a department | `PATCH /shop/<id>` | **Departments** (`shop` update, and `shop` delete as well when the body sets `isArchived` true) | `400 "Can't update an archived department."`; `400 "Default shift must belong to this department."`; `400 "Archive all teams and stages from the shop first."`; `409 "A resource with these values already exists."`; `404 "Entity with id <id> not found"` when the body has `isArchived`, otherwise `404 "Department with id <id> not found"`; `403 "Action 'update' not allowed on shop"`; `403 "Action 'delete' not allowed on shop"`; `403 "Access denied: 'update' not permitted on this shop"` and `403 "Access denied: 'delete' not permitted on this shop"` when your role reaches only some departments and this one is not among them |
 | Archive a department | `DELETE /shop/<id>` | **Departments** (`shop` update and `shop` delete: the call archives with an update) | `400 "Archive all teams and stages from the shop first."`; `400 "Can't update an archived department."` for a department already archived; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on shop"`; `403 "Action 'delete' not allowed on shop"`; `403 "Access denied: 'update' not permitted on this shop"` and `403 "Access denied: 'delete' not permitted on this shop"` for a department outside your role's departments |
-| Save a department's weekly hours | `POST /shop/<id>/hours` | **Departments** (`shop` update) and `shift` update, which **Departments** does not grant | `400 "Can't have a shop with no working days."`; `400 "Can't update an archived department."`; `400 "Start time must be in HH:mm format"`; `403 "Action 'update' not allowed on shop"`; `403 "Action 'update' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shop"` for a department outside your role's departments; `403 "Access denied: 'update' not permitted on this shift"` when your role reaches only some shifts and the hours shift is not among them |
+| Save a department's weekly hours | `POST /shop/<id>/hours` | **Departments** (`shop` update) and `shift` update, which no permission module grants | `400 "Can't have a shop with no working days."`; `400 "Can't update an archived department."`; `400 "Start time must be in HH:mm format"`; `404 "Shop not found. <id>"` for an id that doesn't exist; `403 "Action 'update' not allowed on shop"`; `403 "Action 'update' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shop"` for a department outside your role's departments; `403 "Access denied: 'update' not permitted on this shift"` when your role reaches only some shifts and the hours shift is not among them |
 | Update, upsert or write many | `PATCH /shop/bulk`, `PUT /shop/bulk`, `PUT /shop/<id>` | Signed in | `405 "Departments are written one at a time."` |
 
 The department switcher calls, `GET /shop/selectable`, `GET /shop/selected` and `PUT /shop/selected`, serve the app's department picker for the signed-in person. They are not part of this reference.
@@ -320,3 +320,4 @@ The department switcher calls, `GET /shop/selectable`, `GET /shop/selected` and 
 {/* api-check: code 403 "Access denied: 'delete' not permitted on this shop" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this shift" -- packages/server/src/core/model/index.ts */}
 {/* api-check: skip 404 "Item with id <id> not found for update." -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Department with id <id> not found", as the row says */}
+{/* api-check: code 404 "Shop not found. <id>" -- packages/server/src/features/shop/methods/ensure-default-shift.ts */}
