@@ -129,7 +129,7 @@ first, some are refused outright.
 | Deliveries | Use POST `/delivery/{id}/archive` or `/restore`; generic PATCH rejects archive fields. |
 | Inventory stock and allocations | Generic delete/write routes are not registered. Stock has empty-row cleanup actions. |
 | Inventory transactions | Append-only posting; no PATCH, upsert, or DELETE. |
-| Teams, shifts, departments | Read-only v2 endpoints; manage in the application. |
+| Teams, shifts, departments | `DELETE` archives, as `PATCH` with `isArchived` true does. A department needs its teams and stages archived first, and the default shift of a live department can't be archived. The name takes an archive suffix, and restoring picks a free name. See [Departments](/resources/shop), [Shifts](/resources/shift) and [Teams](/resources/team). |
 | Item vendors and project contacts | DELETE removes the relationship, preserving the linked entities. |
 
 ### Deleting a deliverable relinks before it removes

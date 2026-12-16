@@ -1,26 +1,313 @@
 ---
 title: "Departments (shops)"
-description: "Read-only departments, called shops in the API."
+description: "A department's fields and the calls that read, add, change, archive and set the weekly hours of a department, called a shop in the API."
 ---
 
-Base path: `/shop` (relative to your instance’s `/api/v2`).
+A department (**Department** in the app, resource `shop`) is a place and crew with its own time zone, weekly hours, [shifts](/resources/shift) and [teams](/resources/team). The calls live under `/shop`. A new department comes with a Monday to Friday 09:00 to 17:00 shift that holds its hours and is its default shift.
 
-The standard list, single-record read, query, count, and group-and-count endpoints are available. Generic write routes are not registered.
+Base path: `/shop` (relative to your instance's `/api/v2`). Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`. A call without the permission it needs answers `403` and names the action and the subject, for example `403 "Action 'create' not allowed on shop"`.
 
 **Search columns:** `name`
 
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `data.name` | Department | The department's name, trimmed. It carries an archive suffix while archived. |
+| `data.timezone` | Time Zone | The IANA zone the department's days are read in. One of the zones the server lists. |
+| `data.shiftId` | Hours | The hours shift: the shift that holds the department's own weekly hours. Set by the server. |
+| `data.defaultShiftId` | Default shift | The shift new people follow and that Route durations derive from. |
+| `data.isArchived` | Archived | `true` once the department is set aside. Archiving never deletes. |
+
 ## Fields
+
+Every property the API returns for a department.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `id` | uuid | Unique record ID. Read-only. |
-| `organizationId` | uuid | Organization from your API key. Read-only. |
-| `createdAt` | date-time | Read-only. |
-| `updatedAt` | date-time | Read-only. |
-| `isArchived` | boolean | Read-only. |
-| `archivedAt` | date-time \| null | Read-only. |
-| `name` | string | Read-only. |
-| `timezone` | string | Read-only. |
-| `isProductionShop` | boolean | Read-only. |
+| `id` | UUID | Unique id. Server-managed. |
+| `organizationId` | UUID | Your organization. Read-only. |
+| `name` | string | **Required on create.** Trimmed, at least one character. |
+| `timezone` | string | **Required on create.** An IANA zone. |
+| `shiftId` | UUID \| null | The hours shift. Set by the server; no write takes it. |
+| `defaultShiftId` | UUID \| null | The default shift. On update it is `null` or one of the department's own shifts. |
+| `isProductionShop` | boolean | Whether it is a production department. |
+| `autoAssign` | boolean | Department switch. |
+| `roundingEnabled` | boolean | Department switch. |
+| `sessionChainingEnabled` | boolean | Department switch. |
+| `outOfSequenceWorkerStageAssignmentEnabled` | boolean | Department switch. |
+| `autoCheckOutEnabled` | boolean | Department switch. |
+| `autoCheckOutTime` | string \| null | `HH:mm` from `00:00` to `23:59`; a seconds part is accepted. |
+| `payCycle` | string | `weekly` or `bi-weekly`. |
+| `payCycleStartDate` | string \| null | The first payday, `yyyy-MM-dd`. |
+| `checkInBeforeShiftStartGracePeriodInSec`, `checkInAfterShiftStartGracePeriodInSec`, `checkOutBeforeShiftEndGracePeriodInSec`, `checkOutAfterShiftEndGracePeriodInSec` | integer \| null | Grace periods in whole seconds, zero or more. |
+| `deadTimeThreshold` | integer \| null | Whole minutes, zero or more. |
+| `checkInSessionGapThresholdInSec` | integer | Whole seconds from 0 to 86,400. |
+| `autoStopSessionHours` | integer \| null | 16, 18, 20 or 24. |
+| `autoStopSessionCutoffAt` | date-time \| null | Set by the server. Read-only. |
+| `costCode` | string \| null | Trimmed, at least one character, or `null`. |
+| `isArchived` | boolean | On update, `true` archives and `false` restores. |
+| `archivedAt` | date-time \| null | When archived. Read-only. |
+| `createdAt`, `updatedAt` | date-time | Server-managed. |
 
-Departments are called `shop` in the API. `timezone` is an IANA timezone, and `isProductionShop` distinguishes production departments. These v2 endpoints expose reads only; manage departments in the application.
+A create takes `name`, `timezone` and any of the settings. An update takes the same fields, plus `defaultShiftId` and `isArchived`, and every one is optional. `shiftId` is never sent.
+
+## How it fits
+
+```text
+department (shop)
+  ├─ hours shift (shiftId) = default shift (defaultShiftId) at first
+  ├─ shifts   (/shift)
+  └─ teams    (/team)
+```
+
+## Rules
+
+### A new department gets its shift
+
+A department is created with a name and a time zone. The server makes a shift named `<department name> Shift` with Monday to Friday 09:00 to 17:00, and makes it both `shiftId` and `defaultShiftId`. When your role is limited to chosen departments, the new department is added to it. A role that reaches every department keeps reaching every department.
+
+```text
+400 "Timezone value is invalid."
+```
+
+### A department's name is unique
+
+Two departments in an organization can't share a name, compared without regard to capital letters, and archived departments count.
+
+```text
+409 "A resource with these values already exists."
+```
+
+### An update changes only what it names
+
+An update sends only the fields to change. A field left out keeps its value. An archived department refuses every update except one that restores it.
+
+```text
+400 "Can't update an archived department."
+```
+
+### Settings have ranges
+
+A value outside its range is refused with a `400` carrying the setting's message, and nothing is saved.
+
+```text
+400 "Cost code cannot be empty."
+400 "Auto check-out time must be HH:mm."
+400 "First payday must be a date (yyyy-MM-dd)."
+400 "Grace periods must be zero or more seconds."
+400 "Dead time threshold must be zero or more minutes."
+400 "Auto-stop threshold must be 16, 18, 20, or 24 hours."
+```
+
+Setting `autoStopSessionHours` to a number on a department that had none sets `autoStopSessionCutoffAt` to seven days ago. Setting it to `null` clears the cutoff. Changing one number to another keeps the cutoff.
+
+### The default shift is one of the department's own
+
+`defaultShiftId` is `null` or the id of a shift in this department. Changing the default shift recomputes Route durations in the background after the save commits. The recompute is queued, not part of the save: a failure to queue is logged and the save still stands.
+
+```text
+400 "Default shift must belong to this department."
+```
+
+### Hours are a week of shifts
+
+`POST /shop/<id>/hours` replaces the hours shift's week with exactly what you send. A weekday left out is a day off, never carried over from the old week. Days are keyed by weekday number, `"0"` Sunday to `"6"` Saturday. Each day has `startTime` and `endTime` as `HH:mm`, and optional `breaks`, a list of `{ startTime, durationInSec }` with a duration above zero. An end before the start is an overnight day.
+
+- A department with no hours shift gets a nine to five one made first. One that has an hours shift but no default shift adopts it as the default.
+- Saving works even when the hours shift is archived. The department itself must be live.
+- A week that moves the average working seconds per day or the working days per week recomputes Route durations after the save commits.
+
+```text
+400 "Can't have a shop with no working days."
+400 "Can't update an archived department."
+400 "Start time must be in HH:mm format"
+400 "End time must be in HH:mm format"
+400 "Break start time must be in HH:mm format"
+```
+
+### Archiving a department needs no live teams or stages
+
+A department can be archived only when every team and every stage in it is archived. Archive with `PATCH` and `isArchived` true, or with `DELETE`, which archives. Its shifts don't block it, and archiving does not archive its default shift.
+
+```text
+400 "Archive all teams and stages from the shop first."
+```
+
+<Note>
+  Most ERP systems cascade an archive down to the teams. Here you archive the teams and stages first.
+</Note>
+
+### Archive renames and restore picks a name
+
+Archiving adds ` - (archived <time>)` to the name, with the time as milliseconds since 1970, so the name is free for a new department. Restoring, by `PATCH` with `isArchived` false, removes the suffix and uses that name when no department has it, otherwise `<name> (1)`, `<name> (2)` and so on. Restoring a department also restores its default shift when that shift is archived. Its teams and other shifts stay archived.
+
+### Departments are written one at a time
+
+`POST /shop` takes one department. Bulk updates and upserts are refused, and no call deletes many.
+
+```text
+405 "Departments are written one at a time."
+403 "Not allowed to delete many records."
+```
+
+## Common tasks
+
+### List departments
+
+```bash
+curl "https://api.buildingswell.com/api/v2/shop?pageSize=1&select=id,name,timezone,shiftId,defaultShiftId" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<shopId>",
+      "name": "Field Services",
+      "timezone": "America/New_York",
+      "shiftId": "<shiftId>",
+      "defaultShiftId": "<shiftId>"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+### Read one department
+
+```bash
+curl "https://api.buildingswell.com/api/v2/shop/<shopId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{
+  "value": {
+    "id": "<shopId>",
+    "organizationId": "<organizationId>",
+    "name": "Field Services",
+    "timezone": "America/New_York",
+    "shiftId": "<shiftId>",
+    "defaultShiftId": "<shiftId>",
+    "isArchived": false,
+    "archivedAt": null,
+    "isProductionShop": false,
+    "autoAssign": true,
+    "roundingEnabled": false,
+    "sessionChainingEnabled": false,
+    "outOfSequenceWorkerStageAssignmentEnabled": false,
+    "autoCheckOutEnabled": true,
+    "autoCheckOutTime": null,
+    "payCycle": "weekly",
+    "payCycleStartDate": null,
+    "checkInBeforeShiftStartGracePeriodInSec": null,
+    "checkInAfterShiftStartGracePeriodInSec": null,
+    "checkOutBeforeShiftEndGracePeriodInSec": null,
+    "checkOutAfterShiftEndGracePeriodInSec": null,
+    "deadTimeThreshold": 10,
+    "checkInSessionGapThresholdInSec": 1800,
+    "autoStopSessionHours": null,
+    "autoStopSessionCutoffAt": null,
+    "costCode": null,
+    "createdAt": "2026-11-05T12:35:48.450Z",
+    "updatedAt": "2026-11-05T12:35:48.450Z"
+  }
+}
+```
+
+### Count departments
+
+```bash
+curl "https://api.buildingswell.com/api/v2/shop/count" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{ "count": 7 }
+```
+
+### Add a department
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/shop" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Field Services", "timezone": "America/New_York" }'
+```
+
+It answers `201` with `{ "value": ... }`, the department as `GET /shop/<shopId>` shows it, with the new `shiftId` and `defaultShiftId`.
+
+### Change a department
+
+Send only the fields you change.
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/shop/<shopId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "deadTimeThreshold": 15 }'
+```
+
+It answers `200` with `{ "value": ... }`, the department as `GET /shop/<shopId>` shows it, with its new `deadTimeThreshold`.
+
+### Set a department's weekly hours
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/shop/<shopId>/hours" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "weekDayWorkHours": {
+      "1": { "startTime": "07:00", "endTime": "15:30", "breaks": [{ "startTime": "11:00", "durationInSec": 1800 }] },
+      "2": { "startTime": "07:00", "endTime": "15:30", "breaks": [{ "startTime": "11:00", "durationInSec": 1800 }] }
+    }
+  }'
+```
+
+It answers `204` with no body. Saturday, Sunday and every other weekday you leave out become days off.
+
+### Archive a department
+
+```bash
+curl -X DELETE "https://api.buildingswell.com/api/v2/shop/<shopId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `204` with no body. To archive with `PATCH` instead, send `{ "isArchived": true }`, which answers `200` with `{ "value": ... }`.
+
+### Restore a department
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/shop/<shopId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "isArchived": false }'
+```
+
+It answers `200` with `{ "value": ... }`, the department as `GET /shop/<shopId>` shows it.
+
+## In the API
+
+Every call needs the **Departments** permission, which grants the `shop` subject and includes `shift` read. A call without the permission it needs answers `403` and names the action and the subject. No `/shop` call is behind a feature switch.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| List, count, query or group departments | `GET /shop`, `POST /shop/query`, `GET /shop/count`, `POST /shop/count`, `POST /shop/group-and-count` | **Departments** (`shop` read) | `403 "Access denied to shop"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| Read one department | `GET /shop/<id>` | **Departments** (`shop` read) | `404 "No shop with that id."`, also for an archived department; `403 "Access denied to shop"`; `400 "Invalid uuid"` |
+| Add a department | `POST /shop` | **Departments** (`shop` create) | `400 "Timezone value is invalid."`; `409 "A resource with these values already exists."`; `403 "Action 'create' not allowed on shop"` |
+| Change, archive or restore a department | `PATCH /shop/<id>` | **Departments** (`shop` update, and `shop` delete as well when the body sets `isArchived` true) | `400 "Can't update an archived department."`; `400 "Default shift must belong to this department."`; `400 "Archive all teams and stages from the shop first."`; `409 "A resource with these values already exists."`; `404 "Item with id <id> not found for update."` or `404 "Department with id <id> not found"`; `403 "Action 'update' not allowed on shop"`; `403 "Action 'delete' not allowed on shop"` |
+| Archive a department | `DELETE /shop/<id>` | **Departments** (`shop` delete) | `400 "Archive all teams and stages from the shop first."`; `404 "Entity with id <id> not found"`; `403 "Action 'delete' not allowed on shop"` |
+| Save a department's weekly hours | `POST /shop/<id>/hours` | **Departments** (`shop` update) and `shift` update, which **Departments** does not grant | `400 "Can't have a shop with no working days."`; `400 "Can't update an archived department."`; `400 "Start time must be in HH:mm format"`; `403 "Action 'update' not allowed on shop"`; `403 "Action 'update' not allowed on shift"` |
+| Update, upsert or write many | `PATCH /shop/bulk`, `PUT /shop/bulk`, `PUT /shop/<id>` | Signed in | `405 "Departments are written one at a time."` |
+
+The department switcher calls, `GET /shop/selectable`, `GET /shop/selected` and `PUT /shop/selected`, serve the app's department picker for the signed-in person. They are not part of this reference.
+
+## Related
+
+- [Shifts](/resources/shift) are the weeks of hours inside a department.
+- [Teams](/resources/team) are the crews of a department.
+- [Stage](/resources/stage) lists the stations of a department.
+- [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
+- [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.

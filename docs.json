@@ -930,11 +930,19 @@
             "openapi": "openapi.yaml",
             "pages": [
               "GET /team",
+              "POST /team",
               "GET /team/{id}",
+              "PATCH /team/{id}",
+              "DELETE /team/{id}",
               "POST /team/query",
               "GET /team/count",
               "POST /team/count",
-              "POST /team/group-and-count"
+              "POST /team/group-and-count",
+              "GET /team-lead",
+              "POST /team-lead/query",
+              "GET /team-lead/count",
+              "POST /team-lead/count",
+              "POST /team-lead/group-and-count"
             ]
           },
           {
@@ -942,11 +950,20 @@
             "openapi": "openapi.yaml",
             "pages": [
               "GET /shift",
+              "POST /shift",
               "GET /shift/{id}",
+              "PATCH /shift/{id}",
+              "DELETE /shift/{id}",
+              "POST /shift/{id}/assign",
               "POST /shift/query",
               "GET /shift/count",
               "POST /shift/count",
-              "POST /shift/group-and-count"
+              "POST /shift/group-and-count",
+              "GET /worker-shift",
+              "POST /worker-shift/query",
+              "GET /worker-shift/count",
+              "POST /worker-shift/count",
+              "POST /worker-shift/group-and-count"
             ]
           },
           {
@@ -954,7 +971,11 @@
             "openapi": "openapi.yaml",
             "pages": [
               "GET /shop",
+              "POST /shop",
               "GET /shop/{id}",
+              "PATCH /shop/{id}",
+              "DELETE /shop/{id}",
+              "POST /shop/{id}/hours",
               "POST /shop/query",
               "GET /shop/count",
               "POST /shop/count",

@@ -1,26 +1,257 @@
 ---
 title: "Shifts"
-description: "Read-only department shifts."
+description: "A shift's fields and the calls that read, add, change, archive and assign workers to a shift, and read the worker shift links."
 ---
 
-Base path: `/shift` (relative to your instance’s `/api/v2`).
+A shift (**Shift** in the app, resource `shift`) is a named week of working hours inside one [department](/resources/shop) (`shop`). For each weekday that works it has a start, an end and optional breaks. A weekday left out is a day off. A worker's link to a shift is a worker shift (resource `worker-shift`), read from `/worker-shift`.
 
-The standard list, single-record read, query, count, and group-and-count endpoints are available. Generic write routes are not registered.
+Base path: `/shift` and `/worker-shift` (relative to your instance's `/api/v2`). Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`. A call without the permission it needs answers `403` and names the action and the subject, for example `403 "Access denied to worker_shift"`.
 
 **Search columns:** `name`
 
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `data.name` | Shift | The shift's name, trimmed. Unique in its department. It carries an archive suffix while archived. |
+| `data.shopId` | Department | The department the shift is in. Fixed once the shift exists. |
+| `data.weekDayWorkHours` | Hours | The shift's week, keyed by weekday number. |
+| `data.people` | Shift people | The live workers on the shift as `{ id, name }`, sorted by name. `GET /shift` answers it. |
+| `/worker-shift` row | Apply shift | The link that puts one worker on one shift in a department. A worker has at most one per department. |
+| `shop.defaultShiftId` | Default shift | The shift new people follow in a department. See [Departments](/resources/shop). |
+
 ## Fields
+
+Every property the API returns for a shift.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `id` | uuid | Unique record ID. Read-only. |
-| `organizationId` | uuid | Organization from your API key. Read-only. |
-| `createdAt` | date-time | Read-only. |
-| `updatedAt` | date-time | Read-only. |
-| `isArchived` | boolean | Read-only. |
-| `archivedAt` | date-time \| null | Read-only. |
-| `shopId` | uuid | Read-only. |
-| `name` | string | Read-only. |
-| `weekDayWorkHours` | object | Read-only. |
+| `id` | UUID | Unique id. Server-managed. |
+| `organizationId` | UUID | Your organization. Read-only. |
+| `shopId` | UUID | The department. **Required on create.** An update may name the shift's own department only. |
+| `name` | string | **Required on create.** Trimmed, at least one character. |
+| `weekDayWorkHours` | object | **Required on create.** Keyed by weekday number `"0"` Sunday to `"6"` Saturday. Each day is `{ startTime, endTime, breaks?, timezone? }`. `startTime` and `endTime` are `HH:mm`. `breaks` is a list of `{ startTime, durationInSec }`. Times are local wall-clock values in the department's `timezone`. |
+| `people` | array | Reads only: `{ id, name }` of the live workers on the shift. |
+| `isArchived` | boolean | On update, `true` archives and `false` restores. |
+| `archivedAt` | date-time \| null | When archived. Read-only. |
+| `createdAt`, `updatedAt` | date-time | Server-managed. |
 
-`shopId` identifies the department. `weekDayWorkHours` holds the shift's weekday schedule. Times in that schedule are local wall-clock values; use the department's IANA `timezone`. These v2 endpoints expose reads only; manage shifts in the application.
+A worker shift row has `organizationId`, `workerId`, `shiftId`, `shopId`, `createdAt` and `updatedAt`. It has no `id`.
+
+## Rules
+
+### A shift belongs to one department and has a week
+
+A shift has a name, a department and a week of hours with at least one working day. Shift names are unique within a department, archived shifts included. Two departments can each have a shift with the same name.
+
+```text
+400 "At least one work day must be defined"
+400 "Start time must be in HH:mm format"
+400 "End time must be in HH:mm format"
+409 "A resource with these values already exists."
+```
+
+### A shift stays in its department
+
+An update that names a different `shopId` than the shift's own is refused. The shift, and the default shift of the department it belongs to, stay as they were. An update that names the shift's own department is allowed.
+
+```text
+400 "Can't move a shift to another department."
+```
+
+### A shift's hours are replaced, not merged
+
+An update that sends `weekDayWorkHours` replaces the whole week. A weekday left out becomes a day off. Other fields keep their values when left out.
+
+### A department's default shift can't be archived
+
+Archiving a shift that is the default of a live department is refused. Change the department's default shift first. A shift that is the default of an archived department only can be archived.
+
+```text
+409 "This shift is set as the default shift for a department and cannot be archived."
+```
+
+### Archiving a shift takes its workers off it
+
+Archiving a shift removes every worker's link to it, so their department has them on no shift. The name takes an archive suffix, and restoring picks a free name among the department's shifts. An archived shift refuses every update except the one that restores it.
+
+```text
+400 "Can't update an archived shift."
+```
+
+### Assigning moves workers onto a shift
+
+`POST /shift/<id>/assign` takes `assignWorkerIds` and `unassignWorkerIds`, each a list of worker ids, both defaulting to none.
+
+- Every named worker, in either list, first loses their shift in this shift's department, whichever shift it was.
+- Then each worker in the assign list is put on this shift. A worker named twice is assigned once.
+- A worker has at most one shift per department, so assigning to a second shift moves them.
+- A caller limited to some departments assigns and unassigns only on shifts in those departments. Every worker in the assign list must be readable by the caller, in the caller's departments and live. All are checked before anything changes, and a refusal moves nobody.
+
+```text
+404 "Shift not found"
+404 "Workers not found or not accessible: <ids>."
+400 "Archived workers cannot be assigned: <names>."
+400 "Can't update an archived shift."
+403 "Forbidden"
+```
+
+### Shifts are written one at a time, except a create
+
+`POST /shift` takes one shift, or an array of them: each is checked as a single add, all are written or none, and the answer is `201` with `{ "values": [...] }`. Bulk updates and upserts are refused, and no call deletes many. Worker shifts have no write calls: you change them with `assign`.
+
+```text
+405 "Shifts are written one at a time."
+403 "Not allowed to delete many records."
+405 "Worker shifts are listed, not read by id."
+```
+
+## Common tasks
+
+### List shifts
+
+```bash
+curl "https://api.buildingswell.com/api/v2/shift?pageSize=1&select=id,name,shopId,weekDayWorkHours,people" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<shiftId>",
+      "name": "Fabrication evening",
+      "shopId": "<shopId>",
+      "weekDayWorkHours": {
+        "1": { "startTime": "16:00", "endTime": "23:30", "breaks": [{ "startTime": "19:30", "durationInSec": 1800 }] },
+        "2": { "startTime": "16:00", "endTime": "23:30", "breaks": [{ "startTime": "19:30", "durationInSec": 1800 }] }
+      },
+      "people": [{ "id": "<workerId>", "name": "Daniel Hayes" }]
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The answer is cut to two weekdays and one person here: the real answer holds five weekdays and three people.
+
+### Read one shift
+
+```bash
+curl "https://api.buildingswell.com/api/v2/shift/<shiftId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{
+  "value": {
+    "id": "<shiftId>",
+    "organizationId": "<organizationId>",
+    "shopId": "<shopId>",
+    "name": "Fabrication evening",
+    "weekDayWorkHours": {
+      "1": { "startTime": "16:00", "endTime": "23:30", "breaks": [{ "startTime": "19:30", "durationInSec": 1800 }] }
+    },
+    "isArchived": false,
+    "archivedAt": null,
+    "createdAt": "2026-11-05T11:17:19.784Z",
+    "updatedAt": "2026-11-05T12:35:48.450Z"
+  }
+}
+```
+
+`GET /shift/<id>` leaves out `people`. The answer is cut to one weekday here.
+
+### List worker shifts
+
+```bash
+curl "https://api.buildingswell.com/api/v2/worker-shift?filter=shiftId%20eq%20'<shiftId>'" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `200` with `{ "values": [...], "hasMore": false }`, one row per worker on the shift. I couldn't run this call on main's BTS environment: the read-only key lacks `worker_shift` read and gets `403 "Access denied to worker_shift"`, so the page shows no body. `GET /worker-shift/count`, `POST /worker-shift/count`, `POST /worker-shift/query` and `POST /worker-shift/group-and-count` work as [standard endpoints](/guides/standard-endpoints) do. `GET /worker-shift/<id>` is refused, because a worker shift has no id.
+
+### Add a shift
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/shift" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "shopId": "<shopId>",
+    "name": "Fabrication evening",
+    "weekDayWorkHours": {
+      "1": { "startTime": "16:00", "endTime": "23:30", "breaks": [{ "startTime": "19:30", "durationInSec": 1800 }] }
+    }
+  }'
+```
+
+It answers `201` with `{ "value": ... }`, the shift as `GET /shift/<shiftId>` shows it.
+
+### Change a shift
+
+Send only the fields you change. Sending `weekDayWorkHours` replaces the whole week.
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/shift/<shiftId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Fabrication late" }'
+```
+
+It answers `200` with `{ "value": ... }`, the shift as `GET /shift/<shiftId>` shows it, with its new `name`.
+
+### Move workers onto a shift
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/shift/<shiftId>/assign" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "assignWorkerIds": ["<workerId>"], "unassignWorkerIds": [] }'
+```
+
+It answers `204` with no body.
+
+### Archive a shift
+
+```bash
+curl -X DELETE "https://api.buildingswell.com/api/v2/shift/<shiftId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `204` with no body. To archive with `PATCH` instead, send `{ "isArchived": true }`, which answers `200` with `{ "value": ... }`.
+
+### Restore a shift
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/shift/<shiftId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "isArchived": false }'
+```
+
+It answers `200` with `{ "value": ... }`, the shift as `GET /shift/<shiftId>` shows it. The workers it had are not put back.
+
+## In the API
+
+Reading shifts needs `shift` read, which **Departments** and **Teams** both include. Writing a shift needs `shift` create, update or delete, which no permission module grants. `/worker-shift` needs `worker_shift` read, which no permission module grants either. No `/shift` or `/worker-shift` call is behind a feature switch.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| List, count, query or group shifts | `GET /shift`, `POST /shift/query`, `GET /shift/count`, `POST /shift/count`, `POST /shift/group-and-count` | `shift` read | `403 "Access denied to shift"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| Read one shift | `GET /shift/<id>` | `shift` read | `404 "No shift with that id."`, also for an archived shift; `403 "Access denied to shift"`; `400 "Invalid uuid"` |
+| List, count, query or group worker shifts | `GET /worker-shift`, `POST /worker-shift/query`, `GET /worker-shift/count`, `POST /worker-shift/count`, `POST /worker-shift/group-and-count` | `worker_shift` read | `403 "Access denied to worker_shift"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| Read one worker shift | `GET /worker-shift/<id>` | `worker_shift` read | `405 "Worker shifts are listed, not read by id."` |
+| Add a shift | `POST /shift` | `shift` create | `400 "At least one work day must be defined"`; `400 "Start time must be in HH:mm format"`; `409 "A resource with these values already exists."`; `403 "Action 'create' not allowed on shift"` |
+| Change, archive or restore a shift | `PATCH /shift/<id>` | `shift` update, and `shift` delete as well when the body sets `isArchived` true | `400 "At least one work day must be defined"`; `400 "Can't update an archived shift."`; `400 "Can't move a shift to another department."`; `409 "This shift is set as the default shift for a department and cannot be archived."`; `409 "A resource with these values already exists."`; `404 "Item with id <id> not found for update."` or `404 "Shift with id <id> not found"`; `403 "Action 'update' not allowed on shift"` |
+| Archive a shift | `DELETE /shift/<id>` | `shift` delete | `409 "This shift is set as the default shift for a department and cannot be archived."`; `404 "Entity with id <id> not found"`; `403 "Action 'delete' not allowed on shift"` |
+| Move workers onto or off a shift | `POST /shift/<id>/assign` | `shift` update, `worker_shift` create and delete | `404 "Shift not found"`; `404 "Workers not found or not accessible: <ids>."`; `400 "Can't update an archived shift."`; `400 "Archived workers cannot be assigned: <names>."`; `400 "Invalid uuid"`; `403 "Forbidden"`; `403 "Action 'update' not allowed on shift"`; `403 "Action 'delete' not allowed on worker_shift"` |
+| Update, upsert or write many | `PATCH /shift/bulk`, `PUT /shift/bulk`, `PUT /shift/<id>` | Signed in | `405 "Shifts are written one at a time."` |
+
+## Related
+
+- [Departments](/resources/shop) hold the shifts and name the default shift.
+- [Teams](/resources/team) are the crews of a department.
+- [Worker](/resources/worker) lists the people you assign to a shift.
+- [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
+- [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.

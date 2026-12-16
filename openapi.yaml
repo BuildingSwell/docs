@@ -90,11 +90,11 @@ tags:
 - name: Project contacts
   description: Links between projects and contacts.
 - name: Teams
-  description: Read-only department teams.
+  description: Department teams and their leads. Read, add, change and archive a team; leads are read from `/team-lead`.
 - name: Shifts
-  description: Read-only department shifts.
+  description: Department shifts, the workers on them (`/worker-shift`), and assigning workers to a shift.
 - name: Departments (shops)
-  description: Read-only departments, called shops in the API.
+  description: Departments, called shops in the API. Read, add, change, archive and set a department's weekly hours.
 - name: Custom properties
   description: Organization property definitions and values on orders.
 - name: Field requests
@@ -14506,6 +14506,40 @@ paths:
       - $ref: '#/components/parameters/select'
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
+    post:
+      tags:
+      - Teams
+      summary: Add a team
+      description: |-
+        Add one team to a live department. Team names are unique in the organization, archived teams included. `leadIds` makes those members the team's leads. Giving the team a stage takes it from any other team that holds it.
+
+        Needs **Teams** create (`team`), and `team_lead` create when `leadIds` names anyone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamCreate'
+      responses:
+        '201':
+          description: The new team.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/Team'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /team/{id}:
     get:
       tags:
@@ -14534,7 +14568,67 @@ paths:
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/select'
-      description: Read-only resource. Generic mutations are not registered.
+    patch:
+      tags:
+      - Teams
+      summary: Update a team
+      description: |-
+        Change one team. Only the fields you send are touched. `leadIds` becomes the leads exactly; left out, the leads stay. Send `isArchived: true` to archive it, which detaches every worker, or `isArchived: false` to restore it. An archived team refuses every update except a restore.
+
+        Needs **Teams** update (`team`). Archiving with `isArchived: true` also needs **Teams** delete. Adding a lead needs `team_lead` create, and removing one needs `team_lead` delete.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamUpdate'
+      responses:
+        '200':
+          description: The updated team.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/Team'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    delete:
+      tags:
+      - Teams
+      summary: Archive a team
+      description: |-
+        Archives the team; a team is never deleted. Every worker is detached from it. Its name takes an archive suffix.
+
+        Needs **Teams** delete (`team`).
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Archived. The response has no body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /team/query:
     post:
       tags:
@@ -14648,6 +14742,158 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GroupAndCountBody'
+  /team-lead:
+    get:
+      tags:
+      - Teams
+      summary: List team leads
+      description: Needs `team_lead` read. A row has no id, so there is no read by id.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeamLead'
+                  hasMore:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/orderBy'
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/filter'
+  /team-lead/query:
+    post:
+      tags:
+      - Teams
+      summary: Query team leads
+      description: Needs `team_lead` read.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeamLead'
+                  hasMore:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+  /team-lead/count:
+    get:
+      tags:
+      - Teams
+      summary: Count team leads
+      description: Needs `team_lead` read.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/filter'
+    post:
+      tags:
+      - Teams
+      summary: Count team leads with a request body
+      description: Needs `team_lead` read.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+  /team-lead/group-and-count:
+    post:
+      tags:
+      - Teams
+      summary: Group and count team leads
+      description: Needs `team_lead` read.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupAndCountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupAndCountBody'
   /shift:
     get:
       tags:
@@ -14682,6 +14928,40 @@ paths:
       - $ref: '#/components/parameters/select'
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
+    post:
+      tags:
+      - Shifts
+      summary: Add a shift
+      description: |-
+        Add one shift to a department, or send an array to add several: each is checked as a single add, and all are written or none. The week needs at least one working day. A shift name is unique in its department, archived shifts included.
+
+        Needs `shift` create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftCreate'
+      responses:
+        '201':
+          description: The new shift, or `{ values }` when you sent an array.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/Shift'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /shift/{id}:
     get:
       tags:
@@ -14710,7 +14990,112 @@ paths:
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/select'
-      description: Read-only resource. Generic mutations are not registered.
+    patch:
+      tags:
+      - Shifts
+      summary: Update a shift
+      description: |-
+        Change one shift. Only the fields you send are touched, and a `weekDayWorkHours` you send replaces the whole week. A shift stays in its department: a `shopId` other than its own is refused. Send `isArchived: true` to archive it, which takes every worker off it and is refused for the default shift of a live department, or `isArchived: false` to restore it. An archived shift refuses every update except a restore.
+
+        Needs `shift` update. Archiving with `isArchived: true` also needs `shift` delete.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftUpdate'
+      responses:
+        '200':
+          description: The updated shift.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/Shift'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    delete:
+      tags:
+      - Shifts
+      summary: Archive a shift
+      description: |-
+        Archives the shift; a shift is never deleted. Every worker's link to it is removed. It is refused for the default shift of a live department.
+
+        Needs `shift` delete.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Archived. The response has no body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /shift/{id}/assign:
+    post:
+      tags:
+      - Shifts
+      summary: Move workers onto or off a shift
+      description: |-
+        Every worker named in either list first loses their shift in this shift's department. Then each worker in `assignWorkerIds` is put on this shift. A worker has at most one shift per department. Everything is checked before anything changes, and a refusal moves nobody. An archived shift is refused.
+
+        Needs `shift` update, and `worker_shift` create and delete. A caller limited to some departments can assign only on shifts in them.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                assignWorkerIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: Workers to put on this shift. Each must be live and readable by you. Defaults to none.
+                unassignWorkerIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: Workers to take off their shift in this department. Defaults to none.
+      responses:
+        '204':
+          description: Done. The response has no body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /shift/query:
     post:
       tags:
@@ -14824,6 +15209,158 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GroupAndCountBody'
+  /worker-shift:
+    get:
+      tags:
+      - Shifts
+      summary: List worker shifts
+      description: Needs `worker_shift` read. A row has no id, so there is no read by id.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkerShift'
+                  hasMore:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/orderBy'
+      - $ref: '#/components/parameters/select'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/filter'
+  /worker-shift/query:
+    post:
+      tags:
+      - Shifts
+      summary: Query worker shifts
+      description: Needs `worker_shift` read.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkerShift'
+                  hasMore:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+  /worker-shift/count:
+    get:
+      tags:
+      - Shifts
+      summary: Count worker shifts
+      description: Needs `worker_shift` read.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/filter'
+    post:
+      tags:
+      - Shifts
+      summary: Count worker shifts with a request body
+      description: Needs `worker_shift` read.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryBody'
+  /worker-shift/group-and-count:
+    post:
+      tags:
+      - Shifts
+      summary: Group and count worker shifts
+      description: Needs `worker_shift` read.
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupAndCountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupAndCountBody'
   /shop:
     get:
       tags:
@@ -14858,6 +15395,40 @@ paths:
       - $ref: '#/components/parameters/select'
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
+    post:
+      tags:
+      - Departments (shops)
+      summary: Add a department
+      description: |-
+        Add one department. It comes with a Monday to Friday 09:00 to 17:00 shift named "<department name> Shift", which is both its hours shift (`shiftId`) and its default shift (`defaultShiftId`). A department whose name another department has, archived ones included, is refused with a `409`.
+
+        Needs **Departments** create (`shop`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopCreate'
+      responses:
+        '201':
+          description: The new department.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/Shop'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /shop/{id}:
     get:
       tags:
@@ -14886,7 +15457,102 @@ paths:
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/select'
-      description: Read-only resource. Generic mutations are not registered.
+    patch:
+      tags:
+      - Departments (shops)
+      summary: Update a department
+      description: |-
+        Change one department. Only the fields you send are touched. Send `isArchived: true` to archive it, which needs every team and stage in it archived first, or `isArchived: false` to restore it. An archived department refuses every update except a restore.
+
+        Needs **Departments** update (`shop`). Archiving with `isArchived: true` also needs **Departments** delete.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopUpdate'
+      responses:
+        '200':
+          description: The updated department.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/Shop'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    delete:
+      tags:
+      - Departments (shops)
+      summary: Archive a department
+      description: |-
+        Archives the department; a department is never deleted. Every team and stage in it must be archived first. Its name takes an archive suffix.
+
+        Needs **Departments** delete (`shop`).
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Archived. The response has no body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /shop/{id}/hours:
+    post:
+      tags:
+      - Departments (shops)
+      summary: Set a department's weekly hours
+      description: |-
+        Replace the department's hours shift week with exactly the week you send. A weekday left out is a day off. A department with no hours shift gets one made first. The department must be live; an archived hours shift is still replaced.
+
+        Needs **Departments** update (`shop`) and `shift` update.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - weekDayWorkHours
+              properties:
+                weekDayWorkHours:
+                  $ref: '#/components/schemas/WeekDayWorkHours'
+      responses:
+        '204':
+          description: Saved. The response has no body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /shop/query:
     post:
       tags:
@@ -24634,7 +25300,7 @@ components:
           readOnly: true
         isArchived:
           type: boolean
-          readOnly: true
+          description: '`true` once archived. On update, `true` archives and `false` restores.'
         archivedAt:
           type: string
           format: date-time
@@ -24643,20 +25309,103 @@ components:
         shopId:
           type: string
           format: uuid
-          readOnly: true
+          description: The live department the team belongs to.
         name:
           type: string
-          readOnly: true
+          description: Unique in your organization without regard to capital letters, archived teams included.
         expireAt:
           type: string
           format: date-time
           nullable: true
-          readOnly: true
         stageId:
           type: string
           format: uuid
           nullable: true
+          description: The stage the team works. A stage has at most one team.
+        shopName:
+          type: string
           readOnly: true
+          description: The department's name. List and query reads answer it; `GET /team/{id}` does not.
+    TeamCreate:
+      type: object
+      required:
+      - shopId
+      - name
+      properties:
+        shopId:
+          type: string
+          format: uuid
+          description: A live department.
+        name:
+          type: string
+          minLength: 1
+          description: Trimmed. Unique in your organization without regard to capital letters.
+        expireAt:
+          type: string
+          format: date-time
+          nullable: true
+        stageId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The stage the team works. It is taken from any other team that holds it.
+        leadIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Organization members who lead the team. Write-only; read `/team-lead`.
+    TeamUpdate:
+      type: object
+      description: Every field is optional. Only the fields you send are changed.
+      properties:
+        shopId:
+          type: string
+          format: uuid
+          description: A live department.
+        name:
+          type: string
+          minLength: 1
+        expireAt:
+          type: string
+          format: date-time
+          nullable: true
+        stageId:
+          type: string
+          format: uuid
+          nullable: true
+        leadIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The leads exactly. Left out, the leads stay; an empty list clears them. Write-only.
+        isArchived:
+          type: boolean
+          description: '`true` archives the team and detaches its workers, `false` restores it.'
+    TeamLead:
+      type: object
+      description: A member who leads a team. A row has no id.
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+          readOnly: true
+        teamId:
+          type: string
+          format: uuid
+        appUserId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: The lead's name.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     Shift:
       type: object
       properties:
@@ -24680,7 +25429,7 @@ components:
           readOnly: true
         isArchived:
           type: boolean
-          readOnly: true
+          description: '`true` once archived. On update, `true` archives and `false` restores.'
         archivedAt:
           type: string
           format: date-time
@@ -24689,14 +25438,114 @@ components:
         shopId:
           type: string
           format: uuid
-          readOnly: true
+          description: The department. A shift never moves to another one.
         name:
           type: string
-          readOnly: true
+          description: Unique in its department, archived shifts included.
         weekDayWorkHours:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/WeekDayWorkHours'
+        people:
+          type: array
           readOnly: true
+          description: The live workers on the shift, sorted by name. List and query reads answer it; `GET /shift/{id}` does not.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+    ShiftCreate:
+      type: object
+      required:
+      - shopId
+      - name
+      - weekDayWorkHours
+      properties:
+        shopId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          description: Trimmed. Unique in the department.
+        weekDayWorkHours:
+          $ref: '#/components/schemas/WeekDayWorkHours'
+      description: One shift. `POST /shift` also takes an array of these.
+    ShiftUpdate:
+      type: object
+      description: Every field is optional. Only the fields you send are changed.
+      properties:
+        shopId:
+          type: string
+          format: uuid
+          description: Only the shift's own department. Any other is refused.
+        name:
+          type: string
+          minLength: 1
+        weekDayWorkHours:
+          $ref: '#/components/schemas/WeekDayWorkHours'
+        isArchived:
+          type: boolean
+          description: '`true` archives the shift and takes its workers off it, `false` restores it.'
+    WeekDayWorkHours:
+      type: object
+      description: A week of hours keyed by weekday number, `"0"` Sunday to `"6"` Saturday. A weekday left out is a day off, and at least one day is needed. An update replaces the whole week.
+      additionalProperties:
+        type: object
+        required:
+        - startTime
+        - endTime
+        properties:
+          startTime:
+            type: string
+            pattern: ^\d{2}:\d{2}$
+            description: '`HH:mm`, local to the department.'
+          endTime:
+            type: string
+            pattern: ^\d{2}:\d{2}$
+            description: '`HH:mm`. Before `startTime` means an overnight day.'
+          breaks:
+            type: array
+            items:
+              type: object
+              required:
+              - startTime
+              - durationInSec
+              properties:
+                startTime:
+                  type: string
+                  pattern: ^\d{2}:\d{2}$
+                durationInSec:
+                  type: integer
+                  minimum: 1
+          timezone:
+            type: string
+            description: The department's IANA zone. The server stamps it.
+    WorkerShift:
+      type: object
+      description: The link that puts one worker on one shift in a department. A row has no id.
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+          readOnly: true
+        workerId:
+          type: string
+          format: uuid
+        shiftId:
+          type: string
+          format: uuid
+        shopId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     Shop:
       type: object
       properties:
@@ -24720,7 +25569,7 @@ components:
           readOnly: true
         isArchived:
           type: boolean
-          readOnly: true
+          description: '`true` once archived. On update, `true` archives and `false` restores.'
         archivedAt:
           type: string
           format: date-time
@@ -24728,13 +25577,245 @@ components:
           readOnly: true
         name:
           type: string
-          readOnly: true
+          description: Unique in your organization without regard to capital letters, archived departments included.
         timezone:
           type: string
+          description: An IANA time zone.
+        shiftId:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+          description: The hours shift. Set by the server.
+        defaultShiftId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The default shift, one of the department's own.
+        autoStopSessionCutoffAt:
+          type: string
+          format: date-time
+          nullable: true
           readOnly: true
         isProductionShop:
           type: boolean
-          readOnly: true
+        autoAssign:
+          type: boolean
+        roundingEnabled:
+          type: boolean
+        sessionChainingEnabled:
+          type: boolean
+        outOfSequenceWorkerStageAssignmentEnabled:
+          type: boolean
+        autoCheckOutEnabled:
+          type: boolean
+        autoCheckOutTime:
+          type: string
+          nullable: true
+          description: '`HH:mm` from `00:00` to `23:59`. A seconds part is accepted.'
+        payCycle:
+          type: string
+          enum:
+          - weekly
+          - bi-weekly
+        payCycleStartDate:
+          type: string
+          nullable: true
+          description: The first payday, `yyyy-MM-dd`.
+        checkInBeforeShiftStartGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        checkInAfterShiftStartGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        checkOutBeforeShiftEndGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        checkOutAfterShiftEndGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        deadTimeThreshold:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Whole minutes.
+        checkInSessionGapThresholdInSec:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        autoStopSessionHours:
+          type: integer
+          nullable: true
+          enum:
+          - 16
+          - 18
+          - 20
+          - 24
+          - null
+        costCode:
+          type: string
+          minLength: 1
+          nullable: true
+    ShopCreate:
+      type: object
+      required:
+      - name
+      - timezone
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Trimmed.
+        timezone:
+          type: string
+          description: An IANA time zone the server lists.
+        isProductionShop:
+          type: boolean
+        autoAssign:
+          type: boolean
+        roundingEnabled:
+          type: boolean
+        sessionChainingEnabled:
+          type: boolean
+        outOfSequenceWorkerStageAssignmentEnabled:
+          type: boolean
+        autoCheckOutEnabled:
+          type: boolean
+        autoCheckOutTime:
+          type: string
+          nullable: true
+          description: '`HH:mm` from `00:00` to `23:59`. A seconds part is accepted.'
+        payCycle:
+          type: string
+          enum:
+          - weekly
+          - bi-weekly
+        payCycleStartDate:
+          type: string
+          nullable: true
+          description: The first payday, `yyyy-MM-dd`.
+        checkInBeforeShiftStartGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        checkInAfterShiftStartGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        checkOutBeforeShiftEndGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        checkOutAfterShiftEndGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        deadTimeThreshold:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Whole minutes.
+        checkInSessionGapThresholdInSec:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        autoStopSessionHours:
+          type: integer
+          nullable: true
+          enum:
+          - 16
+          - 18
+          - 20
+          - 24
+          - null
+        costCode:
+          type: string
+          minLength: 1
+          nullable: true
+    ShopUpdate:
+      type: object
+      description: Every field is optional. Only the fields you send are changed.
+      properties:
+        name:
+          type: string
+          minLength: 1
+        timezone:
+          type: string
+        defaultShiftId:
+          type: string
+          format: uuid
+          nullable: true
+          description: '`null` or one of the department''s own shifts.'
+        isArchived:
+          type: boolean
+          description: '`true` archives the department, `false` restores it.'
+        isProductionShop:
+          type: boolean
+        autoAssign:
+          type: boolean
+        roundingEnabled:
+          type: boolean
+        sessionChainingEnabled:
+          type: boolean
+        outOfSequenceWorkerStageAssignmentEnabled:
+          type: boolean
+        autoCheckOutEnabled:
+          type: boolean
+        autoCheckOutTime:
+          type: string
+          nullable: true
+          description: '`HH:mm` from `00:00` to `23:59`. A seconds part is accepted.'
+        payCycle:
+          type: string
+          enum:
+          - weekly
+          - bi-weekly
+        payCycleStartDate:
+          type: string
+          nullable: true
+          description: The first payday, `yyyy-MM-dd`.
+        checkInBeforeShiftStartGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        checkInAfterShiftStartGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        checkOutBeforeShiftEndGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        checkOutAfterShiftEndGracePeriodInSec:
+          type: integer
+          minimum: 0
+          nullable: true
+        deadTimeThreshold:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Whole minutes.
+        checkInSessionGapThresholdInSec:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        autoStopSessionHours:
+          type: integer
+          nullable: true
+          enum:
+          - 16
+          - 18
+          - 20
+          - 24
+          - null
+        costCode:
+          type: string
+          minLength: 1
+          nullable: true
     CustomProperty:
       type: object
       properties:
