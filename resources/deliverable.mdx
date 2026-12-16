@@ -154,14 +154,13 @@ All read-only. BuildingSwell derives these from the tree on every read, so anyth
 
 ## Extra endpoints
 
-### Read a whole subtree
+### Read a whole tree
 
 ```http
 GET /deliverable/<id>/hierarchy
 ```
 
-Returns `{ "values": Deliverable[], "totalCount": number }` with the node and every
-node beneath it.
+Returns `{ "values": Deliverable[], "totalCount": number }` with every row of the tree the node belongs to: the root and everything beneath it, whichever node's `id` you pass. Archived rows are left out unless you send `includeArchived=true`. Other query parameters filter the rows like a list read does.
 
 ### Group by a domain dimension
 
@@ -330,7 +329,17 @@ X-API-Key: <your key>
 
 Send `dryRun: true` first. It writes nothing and answers `200` with `valid`, `stateToken`, `source`, `destination`, `crossOrder`, `movedNodeCount`, `inBranchDependencyCount`, `boundaryDependencies`, `errors` and `warnings`, among them. What the hierarchy's rules forbid comes back in `errors`. To commit, send the same body with `dryRun: false` and the `stateToken`; a hierarchy that changed since is refused. The commit answers `200` with the same fields and `applied: true`.
 
-Send `extractToRootOrder: true` in place of `newParentId` to make a component its own order, or `demoteToComponent: true` with `newParentId` to file an order under a parent as a component. Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract. Refusals: `400 "Provide either newParentId or extractToRootOrder, not both"`, `404 "Deliverable to move not found"`, `404 "Destination parent not found"`.
+Send `extractToRootOrder: true` in place of `newParentId` to make a component its own order, or `demoteToComponent: true` with `newParentId` to file an order under a parent as a component. An order sent with `newParentId` and no `demoteToComponent` is refused. Send `confirmDependencyRemoval: true` on the commit when the move removes dependencies that cross the moved branch's boundary.
+
+Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract. Refusals:
+
+- `400 "Provide either newParentId or extractToRootOrder, not both"`
+- `400 "stateToken is required when dryRun is false"`
+- `404 "Deliverable to move not found"` and `404 "Destination parent not found"`, when an id doesn't exist.
+- `400 "An order cannot be reparented as-is. Pass demoteToComponent to file it under a parent as a component."`
+- `409 "The hierarchy changed since this move was previewed. Refresh and try again."`
+- `400 "This move removes <n> dependenc(y|ies). Confirm removal to proceed."`, until you send `confirmDependencyRemoval: true`.
+- `403 "Access denied: 'update' not permitted on this deliverable"`, for a node or parent your role can't update.
 
 ### Move an order to another project
 
@@ -341,7 +350,7 @@ X-API-Key: <your key>
 { "projectId": "<projectId>", "reservations": "keep" }
 ```
 
-Send `projectId: null` to take the order out of its project. `reservations` is `keep` (the default) or `return`. Answers `200` with `{ "value": { "fromProjectId", "returned": [{ "itemId", "quantity" }] } }`. Needs `deliverable` update, with `projectId` writable for your role. Refusals: `404 "Order not found."`, `404 "Project not found."`, `400 "Only an order can move to another project."`, `400 "That project is archived. Restore it or pick another project."`, `403 "Your role can't change this order's project, so nothing changed."`.
+Send `projectId: null` to take the order out of its project. `reservations` is `keep` (the default) or `return`. Answers `200` with `{ "value": { "fromProjectId", "returned": [{ "itemId", "quantity" }] } }`. Needs `deliverable` update, with `projectId` writable for your role. Refusals: `404 "Order not found."`, `404 "Project not found."`, `400 "Only an order can move to another project."`, `400 "That project is archived. Restore it or pick another project."`, `403 "Your role can't change this order's project, so nothing changed."`. With `reservations: "return"` and an archived current project, `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`.
 
 ### Change a node's route
 
@@ -360,13 +369,28 @@ X-API-Key: <your key>
 
 Works on an `order`, `phase` or `component`. `routeId` defaults to the node's route. The preview answers `200` with `targetId`, `orderId`, `routeId`, `byMode`, `stateToken` and `defaultMode`. With `detail: true` and a `mode`, it answers that mode's full plan: `targetId`, `routeId`, `mode`, `counts`, `changes` and `notAdded`.
 
-To commit, send `mode` and the `stateToken` from the preview, without `dryRun`. A commit without a `stateToken` is refused with `400 "Preview the apply first."`. Needs `deliverable` update. Refusals: `400 "A route can only be applied to an order, phase, or component."`, `400 "This item has no route to apply."`, `400 "A mode is required for the detail."`.
+Needs `deliverable` update. The preview's refusals:
+
+- `403 "Access denied: 'update' not permitted on this deliverable"`, for a node your role can't update.
+- `404 "Deliverable not found"`, when the node isn't found.
+- `400 "A route can only be applied to an order, phase, or component."`
+- `400 "This item has no route to apply."`
+- `400 "A mode is required for the detail."`
+
+To commit, send `mode` and the `stateToken` from the preview, without `dryRun`. The commit answers `200` with `deliverable`, the updated node, and `counts`, `{ "added", "updated", "archived", "kept" }`: how many nodes the apply added, changed, archived and left alone. The commit's refusals:
+
+- `400 "Preview the apply first."`, with no `stateToken`.
+- `400 "Choose a mode to apply the route."`, with no `mode`.
+- `404 "Deliverable not found"`.
+- `400 "A route can only be applied to an order, phase, or component (got <type>)."`
+- `400 "This item has no route to apply again."`
+- `404 "Route not found"`, and `400 "\"<routeId>\" is not a route."`, for a `routeId` that isn't a route.
 
 ### Apply a route to many nodes
 
 Three calls, in order. Each takes the route's id in the path.
 
-1. `GET /deliverable/routes/<routeId>/usages?search=&offset=&limit=` lists the nodes the route is directly on. It answers `200` with `rows`, `total` and `orderTotal`, a row being `id`, `type`, `name`, `orderId`, `orderName`, `identifier`, `projectName`, `parentName` and `depth`. Refusal: `404 "Route not found"`.
+1. `GET /deliverable/routes/<routeId>/usages?search=&offset=&limit=` lists the nodes the route is directly on. It answers `200` with `rows`, `total` and `orderTotal`, a row being `id`, `type`, `name`, `orderId`, `orderName`, `identifier`, `projectName`, `parentName` and `depth`. Refusals: `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach, and `404 "Route not found"` when the id doesn't exist or isn't a route.
 2. `POST /deliverable/routes/<routeId>/apply-preview` with `{ "targetIds": ["<id>"] }` answers `200` with `rows` (`targetId`, `orderId`, `label`, `byMode`, `stateToken`) and `skipped` (`targetId`, `reason`, one of `not-found`, `not-authorized`, `no-longer-uses-route`). Refusals: `400 "Apply a route to up to 500 items at a time."`, `404 "Route not found"`, `400 "\"<routeId>\" is not a route."`.
 3. `POST /deliverable/routes/<routeId>/apply` with `{ "targetIds": ["<id>"], "mode": "merge", "stateTokens": { "<orderId>": "<stateToken>" } }` queues the run and answers `202` with `runId` and `activityId`. The run applies order by order in the background, and an order that changed since its token is recorded as failed. It needs a signed-in person, not an API key. Refusals: `403 "Applying a route to orders needs a signed-in user."`, `409 "You already have a route being applied to orders. Wait for it to finish, then try again."`, `400 "None of the picked items can be changed."`, `400 "Some of the picked items weren't in the preview. Preview them again."`, `400 "Apply a route to up to 500 items at a time."`.
 
@@ -381,7 +405,7 @@ X-API-Key: <your key>
 { "name": "Frame" }
 ```
 
-Renames a `component` on a route and its copies on the orders built from it. Copies on orders you can't edit keep their name. Answers `200` with `renamedOrderNodes` and `skippedOrders`. Needs `deliverable` update on the route. Refusals: `404 "Route not found"`, `404 "Component not found on this route"`, `400 "Only a component can be renamed this way."`, `400 "A component needs a name."`.
+Renames a `component` on a route and its copies on the orders built from it. Copies on orders you can't edit keep their name. Answers `200` with `renamedOrderNodes` and `skippedOrders`. Needs `deliverable` update on the route. Refusals: `403 "Access denied: 'update' not permitted on this deliverable"` for a route you can't update, `404 "Route not found"` when the id doesn't exist or isn't a route, `404 "Component not found on this route"`, `400 "Only a component can be renamed this way."`, `400 "A component needs a name."`.
 
 ## What you can write
 

@@ -1552,7 +1552,7 @@ paths:
     get:
       tags:
       - Deliverables
-      summary: Get a deliverable subtree
+      summary: Get the tree a deliverable belongs to
       description: |-
         Return the whole tree the node belongs to, flattened into one list: the root and every node beneath it, whichever node's `id` you pass. Archived nodes are left out unless you send `includeArchived=true`.
       parameters:
@@ -7981,6 +7981,15 @@ paths:
                           - step
                           - qcstep
                           description: Concept name.
+                        label:
+                          type: string
+                          description: The name the app shows for one node of this concept.
+                        pluralLabel:
+                          type: string
+                          description: The name the app shows for several.
+                        isRoot:
+                          type: boolean
+                          description: '`true` when a node of this concept can be a root, with no parent.'
                         kind:
                           type: string
                           enum:
@@ -8004,21 +8013,43 @@ paths:
                             description: Concept name.
                           description: Concepts that may nest under this one. Empty for leaves.
                         requires:
-                          type: array
-                          items:
-                            type: string
-                            description: Field path.
-                          description: Fields that must be present, for example `data.stageId`.
+                          type: object
+                          description: What a node of this concept must have to be valid. Only the keys that apply are present.
+                          properties:
+                            project:
+                              type: boolean
+                              description: '`true` when `data.projectId` must be set.'
+                            stageMaster:
+                              type: boolean
+                              description: '`true` when `data.stageId` must be set and not null.'
+                            qcTemplate:
+                              type: boolean
+                              description: '`true` when `data.qcTemplateId` must be set.'
+                            category:
+                              type: boolean
+                              description: '`true` when `data.category` must be set.'
                         dataFields:
                           type: array
                           items:
-                            type: string
-                            description: Field name.
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                                description: Key in `data`.
+                              required:
+                                type: boolean
+                                description: '`true` when the key must be present.'
                           description: Keys this concept recognises in `data`.
                         identifier:
-                          type: string
-                          description: How the identifier is produced, for example `ORD-` for orders.
-                          nullable: true
+                          type: object
+                          description: How the identifier is produced.
+                          properties:
+                            prefix:
+                              type: string
+                              description: Prefix of a generated identifier, for example `ORD-` for orders. Absent when the concept has none.
+                            auto:
+                              type: boolean
+                              description: '`true` when the identifier is generated.'
                         hasSchedule:
                           type: boolean
                           description: '`true` when the concept carries `schedule`.'
@@ -8352,6 +8383,11 @@ paths:
                     $ref: '#/components/schemas/ConceptNode'
                   rollup:
                     $ref: '#/components/schemas/TreeRollup'
+                  blocked:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ConceptNode'
+                    description: Nodes waiting on something, up to 25.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
