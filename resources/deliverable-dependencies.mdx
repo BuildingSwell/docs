@@ -21,6 +21,8 @@ Every property the API returns for a dependency.
 | `fromId` | UUID | Node the link runs from, the predecessor. **Required on create.** |
 | `toId` | UUID | Node the link runs to, the successor. **Required on create.** |
 | `lagTimeSec` | integer | Lag between the two nodes, in seconds. Negative values lead. Defaults to `0`. |
+| `isBroken` | boolean | `true` when both nodes have planned dates, the successor is neither `done` nor `closed`, and the link doesn't hold. A gap is never broken. Always `false` in a route, request or estimate. Read-only: a value you send is ignored. Defaults to `false`. |
+| `brokenBySec` | integer | How much later the successor would have to start (`fs`, `ss`) or end (`ff`, `sf`) for the link to hold, in seconds. `0` when not broken. Read-only. Defaults to `0`. |
 | `isArchived` | boolean | Archived links no longer affect scheduling. Defaults to `false`. |
 | `archivedAt` | date-time \| null | When the link was archived. Server-managed. |
 | `createdAt` | date-time | When the record was created. Server-managed. |

@@ -1218,6 +1218,636 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /deliverable/routes/catalog:
+    get:
+      tags:
+      - Deliverables
+      summary: List the routes a picker offers
+      description: |-
+        Return every live `route` as its id, name and department (`shopId`), ordered by name, at most 1,000. A member's normal `GET /deliverable` read returns no routes, so use this call to offer a route to choose from. It takes no query parameters. Needs `deliverable` read.
+      responses:
+        '200':
+          description: The routes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          description: Route id.
+                        name:
+                          type: string
+                          description: Route name.
+                        shopId:
+                          type: string
+                          format: uuid
+                          nullable: true
+                          description: Department (shop) the route belongs to. `null` when it has none.
+                  hasMore:
+                    type: boolean
+                    description: '`true` when there are more routes than the call returns.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/phase-templates/appearance:
+    get:
+      tags:
+      - Deliverables
+      summary: Read how phase templates look
+      description: |-
+        Return each phase template's name, color and flags, oldest template first, one per name (the first wins). A phase shows its template's color and icons, and a role without access to the phase library can still read them here. Needs `deliverable` read, not `template_phases`.
+      responses:
+        '200':
+          description: One entry per phase template name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      description: Phase template name.
+                    color:
+                      type: string
+                      nullable: true
+                      description: The stored palette color, or `null`.
+                    isProduction:
+                      type: boolean
+                      description: '`true` when the phase is a production phase.'
+                    isDeliveryPhase:
+                      type: boolean
+                      description: '`true` when the phase is a delivery phase.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/move:
+    post:
+      tags:
+      - Deliverables
+      summary: Move a deliverable under a new parent
+      description: |-
+        Move a node and everything beneath it under a new parent, extract a component into its own root order, or file an order under a parent as a component. Send `dryRun: true` first: the answer lists what moves, which dependencies go, and what the hierarchy's rules forbid in `errors`, and carries a `stateToken`. To commit, send the same body with `dryRun: false` and that `stateToken`; a hierarchy that changed since is refused rather than applied. Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - id
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  description: Node to move.
+                newParentId:
+                  type: string
+                  format: uuid
+                  description: New parent. Send this or `extractToRootOrder`, not both.
+                extractToRootOrder:
+                  type: boolean
+                  description: Make the node its own root order instead of moving it under a parent.
+                demoteToComponent:
+                  type: boolean
+                  description: File an order under `newParentId` as a component.
+                dryRun:
+                  type: boolean
+                  default: false
+                  description: '`true` previews and writes nothing.'
+                stateToken:
+                  type: string
+                  description: The `stateToken` from the preview. Required when `dryRun` is `false`.
+                confirmDependencyRemoval:
+                  type: boolean
+                  description: Confirm that dependency links crossing the move's boundary are removed.
+      responses:
+        '200':
+          description: The preview, or the committed move, which has the same fields plus `applied`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                    description: '`true` when the move is allowed.'
+                  stateToken:
+                    type: string
+                    description: Send it back to commit.
+                  source:
+                    type: object
+                    additionalProperties: true
+                    description: Where the node is now.
+                  destination:
+                    type: object
+                    additionalProperties: true
+                    description: Where it would go.
+                  extractToRootOrder:
+                    type: boolean
+                  demoteToComponent:
+                    type: boolean
+                  crossOrder:
+                    type: boolean
+                    description: '`true` when the move crosses from one order to another.'
+                  movedNodeCount:
+                    type: integer
+                    description: How many nodes travel with it.
+                  inBranchDependencyCount:
+                    type: integer
+                    description: Dependency links wholly inside the moved branch.
+                  boundaryDependencies:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                    description: Dependency links that cross the branch's edge and are removed.
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                        message:
+                          type: string
+                        nodeIds:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                    description: What the hierarchy's rules forbid.
+                  warnings:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  applied:
+                    type: boolean
+                    description: '`true` on a committed move only.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/{id}/project:
+    post:
+      tags:
+      - Deliverables
+      summary: Move an order to another project
+      description: |-
+        Move an `order` to another project, or out of its project with `projectId: null`. Say what happens to the order's reservations: `keep` them (the default) or `return` them. Needs `deliverable` update, with `projectId` writable for the caller's role. Only an `order` can move, and an archived project can't receive one.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - projectId
+              properties:
+                projectId:
+                  type: string
+                  format: uuid
+                  nullable: true
+                  description: Project to move the order to, or `null` to take it out of its project.
+                reservations:
+                  type: string
+                  enum:
+                  - keep
+                  - return
+                  description: What to do with the order's reservations. `keep` when left out.
+      responses:
+        '200':
+          description: Where the order came from and what went back.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      fromProjectId:
+                        type: string
+                        format: uuid
+                        nullable: true
+                        description: The project the order was in.
+                      returned:
+                        type: array
+                        description: The reservations returned. Empty when they stayed.
+                        items:
+                          type: object
+                          properties:
+                            itemId:
+                              type: string
+                              format: uuid
+                            quantity:
+                              type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/{id}/route-apply:
+    post:
+      tags:
+      - Deliverables
+      summary: Preview or apply a route on a node
+      description: |-
+        Apply a route again to an `order`, `phase` or `component`. Send `dryRun: true` to preview: the answer counts what each mode (`append`, `merge`, `replace`) would do and carries a `stateToken`. With `detail: true` and a `mode` it returns that mode's full plan. To commit, send the `mode` and the `stateToken` from the preview; a commit without a `stateToken` is refused with "Preview the apply first." `routeId` defaults to the node's own route. Needs `deliverable` update.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                routeId:
+                  type: string
+                  format: uuid
+                  description: Route to apply. Defaults to the node's `originTemplateId`.
+                mode:
+                  type: string
+                  enum:
+                  - append
+                  - merge
+                  - replace
+                  description: How to treat what is already there. Required to commit and for `detail`.
+                dryRun:
+                  type: boolean
+                  description: '`true` previews and writes nothing.'
+                detail:
+                  type: boolean
+                  description: With `dryRun` and `mode`, return that mode's full plan.
+                stateToken:
+                  type: string
+                  description: The `stateToken` from the preview. Required to commit.
+                materialsOnRouteChange:
+                  type: string
+                  enum:
+                  - replace
+                  description: Confirm that the route's materials replace the ones already there.
+                materialsVersion:
+                  type: string
+                  description: The `materialsVersion` the materials prompt gave.
+      responses:
+        '200':
+          description: |-
+            A preview (`targetId`, `orderId`, `routeId`, `byMode`, `stateToken`, `defaultMode`), with `detail` the plan (`targetId`, `routeId`, `mode`, `counts`, `changes`, `notAdded`), or after a commit the updated node under `deliverable` with its `counts`.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/routes/{routeId}/usages:
+    get:
+      tags:
+      - Deliverables
+      summary: List what a route is directly on
+      description: |-
+        Page through the nodes that use a route directly, for choosing where to apply it. Needs `deliverable` update on the route.
+      parameters:
+      - name: routeId
+        in: path
+        required: true
+        description: Route id.
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        in: query
+        required: false
+        description: Text to match, up to 200 characters.
+        schema:
+          type: string
+      - name: offset
+        in: query
+        required: false
+        description: Rows to skip. Defaults to `0`.
+        schema:
+          type: integer
+          minimum: 0
+      - name: limit
+        in: query
+        required: false
+        description: Rows to return. Defaults to `100`.
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: One page of usages.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        type:
+                          type: string
+                        name:
+                          type: string
+                        orderId:
+                          type: string
+                          format: uuid
+                        orderName:
+                          type: string
+                        identifier:
+                          type: string
+                        projectName:
+                          type: string
+                          nullable: true
+                        parentName:
+                          type: string
+                          nullable: true
+                        depth:
+                          type: integer
+                  total:
+                    type: integer
+                    description: Every usage that matches.
+                  orderTotal:
+                    type: integer
+                    description: How many orders those usages sit in.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/routes/{routeId}/apply-preview:
+    post:
+      tags:
+      - Deliverables
+      summary: Preview applying a route to many nodes
+      description: |-
+        For each picked node, count what each mode (`append`, `merge`, `replace`) would do, with a `stateToken` that covers the node's whole order. Up to 500 targets at a time. Needs `deliverable` update on the route.
+      parameters:
+      - name: routeId
+        in: path
+        required: true
+        description: Route id.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - targetIds
+              properties:
+                targetIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 5000
+                  items:
+                    type: string
+                    format: uuid
+                  description: Nodes to preview. More than 500 is refused.
+      responses:
+        '200':
+          description: One row per usable target, and the targets left out.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        targetId:
+                          type: string
+                          format: uuid
+                        orderId:
+                          type: string
+                          format: uuid
+                        label:
+                          type: string
+                        byMode:
+                          type: object
+                          additionalProperties: true
+                        stateToken:
+                          type: string
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        targetId:
+                          type: string
+                          format: uuid
+                        reason:
+                          type: string
+                          enum:
+                          - not-found
+                          - not-authorized
+                          - no-longer-uses-route
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/routes/{routeId}/apply:
+    post:
+      tags:
+      - Deliverables
+      summary: Apply a route to many nodes
+      description: |-
+        Queue a run that applies a route to the picked nodes, order by order, in the background. Send each order's `stateToken` from `POST /deliverable/routes/{routeId}/apply-preview`; an order that changed since its token is recorded as failed. Needs a signed-in person, not an API key, and `deliverable` update on the route.
+      parameters:
+      - name: routeId
+        in: path
+        required: true
+        description: Route id.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - targetIds
+              - mode
+              - stateTokens
+              properties:
+                targetIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 5000
+                  items:
+                    type: string
+                    format: uuid
+                  description: Nodes to apply the route to. More than 500 is refused.
+                mode:
+                  type: string
+                  enum:
+                  - append
+                  - merge
+                  - replace
+                  description: How to treat what is already there.
+                stateTokens:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Each order's `stateToken` from the preview, keyed by order id.
+      responses:
+        '202':
+          description: The run is queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runId:
+                    type: string
+                    format: uuid
+                  activityId:
+                    type: string
+                    format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /deliverable/routes/{routeId}/nodes/{nodeId}/rename:
+    post:
+      tags:
+      - Deliverables
+      summary: Rename a route component and its copies
+      description: |-
+        Rename a `component` on a route and the copies of it on the orders built from the route. Copies on orders the caller can't edit keep their name. A component on a route can't be renamed with `PATCH /deliverable/{id}`. Needs `deliverable` update on the route.
+      parameters:
+      - name: routeId
+        in: path
+        required: true
+        description: Route id.
+        schema:
+          type: string
+          format: uuid
+      - name: nodeId
+        in: path
+        required: true
+        description: Component id on the route.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  description: The new name.
+      responses:
+        '200':
+          description: What was renamed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  renamedOrderNodes:
+                    type: integer
+                    description: Copies on orders that took the new name.
+                  skippedOrders:
+                    type: integer
+                    description: Orders whose copy kept its name.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /deliverable/groups:
     post:
       tags:
@@ -1585,6 +2215,15 @@ paths:
           type: string
           format: uuid
       - $ref: '#/components/parameters/id'
+      - name: returnLeftovers
+        in: query
+        required: false
+        description: Send `false` to keep the order's reservations when it turns done. Left out, it reads `true`.
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
       requestBody:
         required: true
         content:
@@ -6305,6 +6944,16 @@ paths:
                   type: string
                   format: uuid
                   description: Route to apply.
+                mode:
+                  type: string
+                  enum:
+                  - append
+                  - merge
+                  - replace
+                  description: How to treat what is already there. Left out, the company default runs and nobody is asked.
+                stateToken:
+                  type: string
+                  description: The `stateToken` from `GET /concepts/deliverables/{id}/apply-route/plan`. A node that changed since is refused with `409`.
       responses:
         '200':
           description: The updated node.
@@ -6322,6 +6971,69 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /concepts/deliverables/{id}/apply-route/plan:
+    get:
+      tags:
+      - Concepts
+      summary: Plan a route apply
+      description: |-
+        Say what applying a route to a node would do in each mode, and give the `stateToken` that `POST /concepts/deliverables/{id}/apply-route` takes. `routeId` defaults to the node's own route; a node with none answers `hasRoute: false`, `stateToken: null` and `byMode: null`. Needs `deliverable` update.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: routeId
+        in: query
+        required: false
+        description: Route to plan. Defaults to the node's route.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The plan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deliverableId:
+                    type: string
+                    format: uuid
+                  routeId:
+                    type: string
+                    format: uuid
+                    nullable: true
+                  stateToken:
+                    type: string
+                    nullable: true
+                  hasRoute:
+                    type: boolean
+                  modesEnabled:
+                    type: boolean
+                  defaultMode:
+                    type: string
+                    enum:
+                    - append
+                    - merge
+                    - replace
+                  byMode:
+                    type: object
+                    nullable: true
+                    additionalProperties: true
+                    description: What each mode would do.
+                  archivedNames:
+                    type: array
+                    items:
+                      type: string
+                  archivedMore:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/RateLimited'
   /item:
@@ -14807,6 +15519,7 @@ components:
               - rework
               - on-hold
               - done
+              - closed
               description: Where the work stands right now.
             completed:
               type: number
@@ -15040,6 +15753,62 @@ components:
               type: boolean
               description: '`true` when any stage beneath this node has been reworked.'
               default: false
+            intakeOrigin:
+              type: string
+              enum:
+              - field_request
+              - estimate
+              nullable: true
+              description: Which intake record the tree came from, kept after release. `null` or missing for work that never came from a request or an estimate.
+            fullIdentifier:
+              type: array
+              items:
+                type: string
+              description: Identifier breadcrumb from the root down to this node.
+            fullType:
+              type: array
+              items:
+                type: string
+                enum:
+                - order
+                - field_request
+                - estimate
+                - route
+                - overhead
+                - template-phase
+                - phase
+                - component
+                - stage
+                - step
+                - qcstep
+                - group
+              description: '`type` breadcrumb from the root down to this node, the same rows as `fullPath`.'
+            routeIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+              description: Routes, and template phases a phase was built from, on this node's lineage or beneath it.
+            containedPhaseAndComponentLabels:
+              type: array
+              items:
+                type: string
+              description: Roots only. Names and identifiers of every phase and component in the tree.
+            inheritedWorkerIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+              description: People assigned on an ancestor.
+              default: []
+            hasBrokenLink:
+              type: boolean
+              description: '`true` when a broken dependency link leads to this node.'
+              default: false
+            containsBrokenLink:
+              type: boolean
+              description: '`true` when a broken dependency link leads to this node or a node beneath it.'
+              default: false
             groupIds:
               type: array
               items:
@@ -15269,6 +16038,27 @@ components:
 
             Stored as a plain string. It is not validated against the cost code list, and renaming an entry in that list does not change this value.
           nullable: true
+        reapplyRoute:
+          type: boolean
+          description: Apply the node's route again. Without `routeApplyMode` the call is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT`.
+        routeApplyMode:
+          type: string
+          enum:
+          - append
+          - merge
+          - replace
+          description: How to treat what is already there when the route is applied.
+        routeApplyStateToken:
+          type: string
+          description: The `stateToken` the route apply prompt gave. Send it with `routeApplyMode`.
+        materialsOnRouteChange:
+          type: string
+          enum:
+          - replace
+          description: Confirm that the new route's materials replace the ones already there.
+        materialsVersion:
+          type: string
+          description: The `materialsVersion` the materials prompt gave. Send it with `materialsOnRouteChange`.
     DeliverableSingleResponse:
       type: object
       properties:
@@ -15688,6 +16478,14 @@ components:
         lagTimeSec:
           type: integer
           description: Lag between the two nodes, in seconds. Negative values lead.
+          default: 0
+        isBroken:
+          type: boolean
+          description: '`true` when both nodes have planned dates, the successor is neither `done` nor `closed`, and the link does not hold. A gap is never broken. Always `false` in a route, request or estimate. Read-only.'
+          default: false
+        brokenBySec:
+          type: integer
+          description: How much later the successor would have to start (`fs`, `ss`) or end (`ff`, `sf`) for the link to hold, in seconds. `0` when not broken. Read-only.
           default: 0
         isArchived:
           type: boolean
@@ -17297,8 +18095,11 @@ components:
             - rework
             - put-on-hold
             - resume-work
+            - start-work
+            - close
+            - reopen
             description: |-
-              `complete` finishes the remaining quantity. `rework` sends the node back. `put-on-hold` and `resume-work` toggle the hold.
+              `complete` finishes the remaining quantity. `rework` sends the node back. `put-on-hold` and `resume-work` toggle the hold. `start-work` records the node as started with nothing completed. `close` sets the node and everything beneath it that is not done to `closed`. `reopen` makes closed work live again.
       - type: object
         description: Actions that take a quantity.
         required:
@@ -17740,6 +18541,62 @@ components:
         hasReworkedStages:
           type: boolean
           description: '`true` when any stage beneath this node has been reworked.'
+          default: false
+        intakeOrigin:
+          type: string
+          enum:
+          - field_request
+          - estimate
+          nullable: true
+          description: Which intake record the tree came from, kept after release. `null` or missing for work that never came from a request or an estimate.
+        fullIdentifier:
+          type: array
+          items:
+            type: string
+          description: Identifier breadcrumb from the root down to this node.
+        fullType:
+          type: array
+          items:
+            type: string
+            enum:
+            - order
+            - field_request
+            - estimate
+            - route
+            - overhead
+            - template-phase
+            - phase
+            - component
+            - stage
+            - step
+            - qcstep
+            - group
+          description: '`type` breadcrumb from the root down to this node, the same rows as `fullPath`.'
+        routeIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Routes, and template phases a phase was built from, on this node's lineage or beneath it.
+        containedPhaseAndComponentLabels:
+          type: array
+          items:
+            type: string
+          description: Roots only. Names and identifiers of every phase and component in the tree.
+        inheritedWorkerIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: People assigned on an ancestor.
+          default: []
+        hasBrokenLink:
+          type: boolean
+          description: '`true` when a broken dependency link leads to this node.'
+          default: false
+        containsBrokenLink:
+          type: boolean
+          description: '`true` when a broken dependency link leads to this node or a node beneath it.'
           default: false
         groupIds:
           type: array

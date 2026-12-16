@@ -227,7 +227,16 @@
               "POST /deliverable/root/{rootId}/progress/{id}",
               "POST /deliverable/root/{rootId}/schedule/{id}",
               "POST /deliverable/schedule/batch",
-              "GET /deliverable/{id}/hierarchy"
+              "GET /deliverable/{id}/hierarchy",
+              "GET /deliverable/routes/catalog",
+              "GET /deliverable/phase-templates/appearance",
+              "POST /deliverable/move",
+              "POST /deliverable/{id}/project",
+              "POST /deliverable/{id}/route-apply",
+              "GET /deliverable/routes/{routeId}/usages",
+              "POST /deliverable/routes/{routeId}/apply-preview",
+              "POST /deliverable/routes/{routeId}/apply",
+              "POST /deliverable/routes/{routeId}/nodes/{nodeId}/rename"
             ]
           },
           {
@@ -457,6 +466,7 @@
               "POST /concepts/deliverables",
               "PATCH /concepts/deliverables/{id}",
               "POST /concepts/deliverables/{id}/apply-route",
+              "GET /concepts/deliverables/{id}/apply-route/plan",
               "POST /concepts/orders/from-route",
               "GET /concepts/orders/{id}/context",
               "GET /concepts/routes/{id}",
