@@ -234,3 +234,6 @@ Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is 
 - [QC template](/resources/qc-template) lists the templates a schedule names.
 - [Form follow-up rules](/resources/form-followup-rule) raise a form after another is finished.
 - [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
+
+{/* api-check: code 403 "Action 'update' not allowed on form_schedule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this form_schedule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}

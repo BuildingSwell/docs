@@ -347,3 +347,8 @@ The session statements are `deliverable_work_session` read, create, update and d
 
 - [Timesheet](/resources/timesheet) reads sessions and check-ins together and approves a day.
 - [Attendance](/resources/attendance) checks people in and out.
+
+{/* api-check: code 400 "<task> is a <type>. Time can only be logged on stages and overheads." -- packages/server/src/features/timesheet/loggable-task.ts */}
+{/* api-check: code 400 "<task> is archived. Pick an active task." -- packages/server/src/features/timesheet/loggable-task.ts */}
+{/* api-check: code 400 "<task> belongs to a route template. Time can only be logged on an order's stages." -- packages/server/src/features/timesheet/loggable-task.ts */}
+{/* api-check: code 400 "<task> is part of a request or estimate. Time can be logged once it is approved or won." -- packages/server/src/features/timesheet/loggable-task.ts */}
