@@ -181,7 +181,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/stage" \
   -d '{ "name": "Floor Framing", "shopId": "<shopId>", "maxOrderCapacity": 10 }'
 ```
 
-It answers `201` with `{ "value": ... }`, the stage as the read above shows it. Send an array to create several: it answers `201` with `{ "values": [...] }`.
+It answers `201` with `{ "value": ... }`, the stage's stored fields. Only the reads return `numberOfSteps`, so the answer has none. Send an array to create several: it answers `201` with `{ "values": [...] }`.
 
 ### Archive a stage
 
@@ -201,7 +201,7 @@ curl -X PATCH "https://api.buildingswell.com/api/v2/stage/<stageId>" \
   -d '{ "isArchived": false }'
 ```
 
-It answers `200` with `{ "value": ... }`, the stage with its name back.
+It answers `200` with `{ "value": ... }`, the stage's stored fields, without `numberOfSteps`, which only the reads return.
 
 ## In the API
 

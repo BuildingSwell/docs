@@ -120,7 +120,7 @@ An empty or oversized list on the project call is refused with `400`, and a call
 
 ## Set one estimate on a project's materials
 
-`POST /bom-line/project/{id}/set-estimate` takes `{ "quantity", "lineIds"?, "itemIds"? }` with `quantity` above 0 and each list up to 1000. The named lines are set to `quantity`; an item in `itemIds` that has a line is set too, and one with none is given a line. It runs in one transaction and answers `200` with `{ "value": { "updated", "created" } }`. It needs **BOM line** update for `lineIds` and **BOM line** create for `itemIds`.
+`POST /bom-line/project/{id}/set-estimate` takes `{ "quantity", "lineIds"?, "itemIds"? }` with `quantity` above 0 and each list up to 1000. The named lines are set to `quantity`; an item in `itemIds` that has a line is set too, and one with none is given a line. It runs in one transaction and answers `200` with `{ "value": { "updated", "created" } }`. It needs **BOM line** update for `lineIds`, and **BOM line** create for `itemIds` and **BOM line** update when an item in `itemIds` already has a line.
 
 ```text
 400 "Pick at least one material to set the estimate on."
