@@ -91,6 +91,8 @@
               "resources/form-schedule",
               "resources/form-followup-rule",
               "resources/timesheet",
+              "resources/attendance",
+              "resources/worker-per-diem",
               "resources/codes",
               "resources/catalog-entry",
               "resources/worker",

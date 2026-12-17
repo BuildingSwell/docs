@@ -1,0 +1,86 @@
+---
+title: "Worker per diem"
+description: "How to read a person's per diem rows for a day and save a day's rows with POST /worker-per-diem/save-day."
+---
+
+A per diem row (`worker-per-diem`, **Per diem** in the app) is a daily allowance for one person on one date: a code, a positive amount, a note and an approved mark. A person can have several rows on one day. Codes come from [per diem codes](/resources/codes) at `/per-diem-code`.
+
+Base path: `/worker-per-diem` (relative to your instance's `/api/v2`). Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`. No feature switch guards `/worker-per-diem`.
+
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `workerId` | Person | The person the allowance is for. Every read returns it. |
+| `date` | Date | The day, `yyyy-MM-dd`. |
+| `code` | Per diem | The per diem code. It is referenced by value, and a row keeps a code that was removed since. |
+| `amount` | Amount | A number greater than zero. |
+| `description` | Note | Free text. |
+| `isApproved` | Approved | Whether the row is marked approved. |
+
+## Rules
+
+### The day's save is the only write
+
+The model serves no create, update or delete route of its own. `GET /worker-per-diem`, `GET /worker-per-diem/count`, `POST /worker-per-diem/count`, `POST /worker-per-diem/query`, `POST /worker-per-diem/group-and-count` and `GET /worker-per-diem/{id}` read rows. `POST /worker-per-diem/save-day` is the one write.
+
+### Saving a day replaces what the drawer shows
+
+A row whose `id` is already on that day is updated. Any other row is created, under its `id` when it has one, so a retried save changes nothing. Only the rows in `deletedIds` are deleted. Rows the caller cannot see, or added since the drawer loaded, stay. New rows list in the order saved, after the day's existing rows.
+
+```text
+400 "A per diem row id appears more than once."
+400 "A per diem row belongs to another day."
+400 "Per diem code not found."
+```
+
+### Saving needs the Timesheets update action
+
+The save needs `timesheets` update, and each row is then checked against the caller's per diem statements. A role that only reads per diem cannot save.
+
+## Common tasks
+
+### List per diem rows
+
+```bash
+curl "https://api.buildingswell.com/api/v2/worker-per-diem?workerId=<workerId>&date=2026-11-02" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `200` with `{ "values": [...], "hasMore": false }`, rows with the fields in the table above plus `id`, `organizationId`, `createdAt` and `updatedAt`. Main's environment has no per diem rows, so this page shows no response row. `GET /worker-per-diem/count` answers `{ "count": <number> }`.
+
+### Save a person's day
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/worker-per-diem/save-day" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workerId": "<workerId>",
+    "date": "2026-11-02",
+    "rows": [ { "code": "<code>", "amount": 55, "description": "Travel", "isApproved": false } ],
+    "deletedIds": ["<perDiemId>"]
+  }'
+```
+
+It answers `200` with `{ "values": [...] }`, the person's per diem rows for the day, each with the fields in the table above (among them `id`, `workerId`, `date`, `code` and `amount`). `rows` holds up to 100 rows, each with an optional `id` and `description` and `isApproved`. `deletedIds` holds up to 100 ids and defaults to none.
+
+## In the API
+
+`worker_per_diem` read is granted by the **Timesheets** module, which also grants `timesheets` update.
+
+{/* api-check: code 403 "Access denied to worker_per_diem" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 404 "No worker_per_diem with that id." -- packages/server/src/platform/api/factory/index.ts */}
+{/* api-check: code 403 "Action '<action>' not allowed on worker_per_diem" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Cannot create: data does not satisfy create permissions for worker_per_diem" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: '<action>' not permitted on this worker_per_diem" -- packages/server/src/core/model/index.ts */}
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| Read per diem rows | `GET /worker-per-diem`, `POST /worker-per-diem/query`, `GET /worker-per-diem/count`, `POST /worker-per-diem/count`, `POST /worker-per-diem/group-and-count`, `GET /worker-per-diem/{id}` | `worker_per_diem` read | `403 "Access denied to worker_per_diem"`; `404 "No worker_per_diem with that id."` for `GET /worker-per-diem/{id}`; `400 "groupByField is required and must contain only safe identifier tokens (letters, digits, underscores, dots)"` for `POST /worker-per-diem/group-and-count` |
+| Save a person's day | `POST /worker-per-diem/save-day` | `timesheets` update, `worker_per_diem` statements for each row | `400 "A per diem row id appears more than once."`; `400 "A per diem row belongs to another day."`; `400 "Per diem code not found."`; `403 "Forbidden"`, for a role without `timesheets` update; `403 "Action '<action>' not allowed on worker_per_diem"`, where `<action>` is the `create`, `update` or `delete` a row needs and your role lacks; `403 "Cannot create: data does not satisfy create permissions for worker_per_diem"` for a new row your role's `create` rows don't cover; `403 "Access denied: '<action>' not permitted on this worker_per_diem"`, where `<action>` is `update` or `delete`, for a row outside your role's rows |
+
+## Related
+
+- [Per diem codes](/resources/codes) define the codes a row may use.
+- [Timesheet](/resources/timesheet) reads the same day's check-ins and sessions, and `POST /timesheet/day` returns the day's `perDiems`.
