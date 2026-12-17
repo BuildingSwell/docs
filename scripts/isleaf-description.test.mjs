@@ -25,7 +25,9 @@ test("isLeaf is described in openapi.yaml and deliverable.mdx", () => {
 
 test("every isLeaf description says a direct child is a stage", () => {
   for (const text of [...yamlHits(), ...mdxHits()]) {
-    assert.ok(text.includes("direct children is a `stage`"), text);
+    assert.ok(text.includes("direct child is a `stage`"), text);
+    assert.ok(text.includes("whatever the node's own type") || text.includes("whatever the node''s own type"), text);
+    assert.ok(!text.includes("a phase, a component, or an order"), text);
     assert.ok(!text.includes("when the node has no children"), text);
   }
 });
