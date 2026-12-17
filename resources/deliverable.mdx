@@ -106,7 +106,7 @@ Orders store catalog-defined values at `data.properties.<key>`. Nonempty propert
 
 ### `computed`
 
-All read-only. BuildingSwell derives these from the tree on every read, so anything you send is ignored.
+All read-only. BuildingSwell recalculates these from the tree just after each write to it, so anything you send is ignored.
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
