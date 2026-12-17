@@ -64,7 +64,7 @@ See [archiving and deleting](/guides/archiving-and-deleting) for the full pictur
 ## Documents Hub and versions
 
 Version writes require document update permission. Attaching a link requires document
-read and target deliverable update permission.
+read and update permission on the target: `deliverable` update for a deliverable, `delivery` update when `entityId` is a delivery.
 
 Generic list and by-id reads default to `deliverableDocument=true`. Hub-only
 documents are therefore omitted from `GET /document` and can return `404` from
@@ -87,11 +87,11 @@ Creating a version requires `name` and at least one of `documentKey` or `documen
 
 Versions include `id`, `documentId`, `versionLabel`, `name`, `documentKey`, `documentUrl`, `mimeType`, `lastModifiedAt`, `metadata`, `isArchived`, `appUserId`, and standard organization/timestamp fields. Re-read download URLs when needed; they can expire.
 
-`POST /document/counts-by-deliverable` accepts `{ "deliverableIds": ["<uuid>"] }` (maximum 1,000 IDs). It returns `{ "values": [{ "groupId": "<deliverable-id>", "count": 2 }] }`, works with or without Documents Hub, and counts only accessible deliverables.
+`POST /document/counts-by-deliverable` accepts `{ "deliverableIds": ["<uuid>"] }` (maximum 1,000 IDs). It returns `{ "values": [{ "groupId": "<deliverable-id>", "count": 2 }] }` and counts only accessible deliverables.
 
 ## Purchase order and delivery paperwork
 
-Paperwork is a document linked to a purchase order (`entityType` `purchase_order`) or a delivery (`entityType` `delivery`): the vendor's PO PDF, a packing slip, a bill of lading. The record's own access decides who may read or add it, not the `document` permissions, and it does not need Documents Hub turned on.
+Paperwork is a document linked to a purchase order (`entityType` `purchase_order`) or a delivery (`entityType` `delivery`): the vendor's PO PDF, a packing slip, a bill of lading. The record's own access decides who may read or add it, not the `document` permissions.
 
 | What you want | Call | Permission | Answer and refusals |
 | --- | --- | --- | --- |
@@ -115,5 +115,5 @@ An entry needs a file (`documentKey` of a file already in storage) or both a `me
 
 `GET /document/entity/delivery/<deliveryId>` answered `{ "values": [] }` for a delivery with no paperwork on main's BTS environment.
 
-{/* api-check: code 403 "Action 'read' not allowed on purchase_order" -- packages/server/src/core/model/model-access.ts */}
-{/* api-check: code 403 "Action 'update' not allowed on purchase_order" -- packages/server/src/core/model/model-access.ts */}
+{/* api-check: code 403 "Action 'read' not allowed on purchase_order" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on purchase_order" -- packages/server/src/core/model/index.ts */}

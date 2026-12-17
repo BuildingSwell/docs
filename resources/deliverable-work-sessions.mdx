@@ -274,11 +274,15 @@ an archived task or a phase, component or order it was logged on before.
 400 "<task> is archived. Pick an active task."
 400 "<task> belongs to a route template. Time can only be logged on an order's stages."
 400 "<task> is part of a request or estimate. Time can be logged once it is approved or won."
+400 "This <department> time overlaps the <department> check-in from <time> to <time>. Someone can be checked in to only one department at a time, so change the hours of that check-in or of this time, then save."
+400 "This <department> time overlaps a check-in this person has in another department. Someone can be checked in to only one department at a time, so change this time, or ask someone who manages that department to change the check-in, then save."
 ```
 
-The last refusal applies when the save writes an open check-in for a person who
+The "This person is already checked in" refusal applies when the save writes an open check-in for a person who
 would then have more than one. Closing or deleting the old one in the same save is
 allowed, and a closed check-in is always allowed.
+
+The two overlap refusals apply when the day drawer's save writes closed time in one department that overlaps a closed check-in the same person has in another department, and that check-in can't move to hold the new time. The first names the other department and hours; the second is the answer when you can't read that check-in or its department.
 
 ### Delete sessions and keep the day in step
 
