@@ -81,7 +81,7 @@ another order's staging. When nothing is found the request is rejected:
 
 Pass a `fromLocationId` for that line to record the draw.
 
-A produce of a stocked item that has no destination is rejected the same way. The destination is the `outputLocationId` you send, else the stage's location, else the Location rules and the company's default:
+A produce of a stocked item rarely has no destination: it lands at the `outputLocationId` you send, else where the Location rules put it (the stage's location comes first), else the department's catch-all location. Only an organization with no department has nowhere to land, and the call answers:
 
 ```text
 400 "{sku} has nowhere to land. Set a location on the stage, or a default in Company settings."

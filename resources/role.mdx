@@ -90,7 +90,7 @@ Everything else in the table above is set by BuildingSwell.
 
   Permanently removes the role. This cannot be undone and there is no archive for roles.
 
-  Users assigned to the role keep pointing at an id that no longer resolves, which leaves them without permissions. Move them to another role first with `PATCH /organization-member/{id}`.
+  A role that users still hold is not deleted. The call answers `409 "This role is assigned to <n> users. Move those users to another role in Settings > Users before deleting it."`, or `409 "This role is assigned to 1 user. Move that user to another role in Settings > Users before deleting it."` for one user. Move them first with `PATCH /organization-member/{id}`.
 </Warning>
 
 See [archiving and deleting](/guides/archiving-and-deleting) for the full picture across resources.

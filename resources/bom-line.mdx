@@ -79,7 +79,7 @@ The calls for an order, a route and a project all answer `200` with `{ "value": 
 
 ## Change a line's item
 
-`POST /bom-line/{id}/item` and `POST /bom-line/output/{id}/item` take `{ "itemId": "<itemId>" }` and give a line (`bom_line`) or a part (`production_output`) a different item, for a wrong import match or a local SKU that is a known item. They answer `200` with `{ "value": ... }`. They need **BOM line** update and **Production output** update, and item update on each item involved. When the new item already has a line on the same order or route, the two lines merge, and the merge also needs **BOM line placement** update (**Production output placement** update for a part).
+`POST /bom-line/{id}/item` and `POST /bom-line/output/{id}/item` take `{ "itemId": "<itemId>" }` and give a line (`bom_line`) or a part (`production_output`) a different item, for a wrong import match or a local SKU that is a known item. They answer `200` with `{ "value": ... }`. They need **BOM line** update and **Production output** update, and item update on each item involved. When the new item already has a line on the same order or route, the two lines merge. A merge of two lines needs **BOM line placement** update only when the merged plan has placements. A merge of two parts needs **Production output placement** update when either part has placements.
 
 ```text
 404 "This line isn't on the order or route any more."

@@ -2117,11 +2117,11 @@ paths:
                 targetIds:
                   type: array
                   minItems: 1
-                  maxItems: 500
+                  maxItems: 5000
                   items:
                     type: string
                     format: uuid
-                  description: Nodes to apply the route to. More than 500 is refused.
+                  description: Nodes to apply the route to. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time."`.
                 mode:
                   type: string
                   enum:
@@ -5901,7 +5901,7 @@ paths:
       - Catalog entries
       summary: List catalog entries
       description: |-
-        Company-configured lists, such as pay types. Always pass `catalog` — without it you get every catalog at once.
+        Company-configured lists, such as pay types. Always pass `catalog`, without it you get every catalog at once.
 
         Inactive entries are returned like any other. Filter on `isActive` when you only want the ones still offered.
 
@@ -5966,9 +5966,9 @@ paths:
       - Catalog entries
       summary: Update a catalog entry
       description: |-
-        `catalog` cannot be changed — moving an entry between lists would retarget every record holding its code.
+        `catalog` cannot be changed, moving an entry between lists would retarget every record holding its code.
 
-        Changing `code` queues a background job that rewrites the stored references — for pay types, the `payTypes` on every timesheet record holding the old code. It is not instant.
+        Changing `code` queues a background job that rewrites the stored references, for pay types, the `payTypes` on every timesheet record holding the old code. It is not instant.
 
         Codes are case-insensitive within a catalog: with `OT` already present, creating `ot` is rejected as a duplicate. Across catalogs they are unrelated.
       parameters:
@@ -6314,7 +6314,7 @@ paths:
       description: |-
         Insert the cost code, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
 
-        Matching is by `id` — the one in the path. If the `code` you send already belongs to a different entry, the request is rejected with `409`.
+        Matching is by `id`, the one in the path. If the `code` you send already belongs to a different entry, the request is rejected with `409`.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -6350,7 +6350,7 @@ paths:
       description: |-
         **Destructive.** Permanently removes the entry from the list. There is no archive flag on a code and this cannot be undone.
 
-        Nothing else breaks, and nothing else changes either. Referenced by value from `project.costCode`, `stage.costCode`, `deliverable.costCode`, and work-session `metadata.costCode`. Those are plain string values with no foreign key behind them, so every record that already carries this code keeps it — the value simply stops appearing in the list. To retire a code while keeping it valid on existing records, `PATCH` it with `{ "isActive": false }` instead.
+        Nothing else breaks, and nothing else changes either. Referenced by value from `project.costCode`, `stage.costCode`, `deliverable.costCode`, and work-session `metadata.costCode`. Those are plain string values with no foreign key behind them, so every record that already carries this code keeps it, the value simply stops appearing in the list. To retire a code while keeping it valid on existing records, `PATCH` it with `{ "isActive": false }` instead.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -6681,7 +6681,7 @@ paths:
       description: |-
         Insert the union code, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
 
-        Matching is by `id` — the one in the path. If the `code` you send already belongs to a different entry, the request is rejected with `409`.
+        Matching is by `id`, the one in the path. If the `code` you send already belongs to a different entry, the request is rejected with `409`.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -6717,7 +6717,7 @@ paths:
       description: |-
         **Destructive.** Permanently removes the entry from the list. There is no archive flag on a code and this cannot be undone.
 
-        Nothing else breaks, and nothing else changes either. Referenced by value from `worker.unionCode` and work-session `metadata.unionCode`. Those are plain string values with no foreign key behind them, so every record that already carries this code keeps it — the value simply stops appearing in the list. To retire a code while keeping it valid on existing records, `PATCH` it with `{ "isActive": false }` instead.
+        Nothing else breaks, and nothing else changes either. Referenced by value from `worker.unionCode` and work-session `metadata.unionCode`. Those are plain string values with no foreign key behind them, so every record that already carries this code keeps it, the value simply stops appearing in the list. To retire a code while keeping it valid on existing records, `PATCH` it with `{ "isActive": false }` instead.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -7048,7 +7048,7 @@ paths:
       description: |-
         Insert the per diem code, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
 
-        Matching is by `id` — the one in the path. If the `code` you send already belongs to a different entry, the request is rejected with `409`.
+        Matching is by `id`, the one in the path. If the `code` you send already belongs to a different entry, the request is rejected with `409`.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -7084,7 +7084,7 @@ paths:
       description: |-
         **Destructive.** Permanently removes the entry from the list. There is no archive flag on a code and this cannot be undone.
 
-        Nothing else breaks, and nothing else changes either. Referenced by value from a person's per diem entries (`/worker-per-diem`). Those are plain string values with no foreign key behind them, so every record that already carries this code keeps it — the value simply stops appearing in the list. To retire a code while keeping it valid on existing records, `PATCH` it with `{ "isActive": false }` instead.
+        Nothing else breaks, and nothing else changes either. Referenced by value from a person's per diem entries (`/worker-per-diem`). Those are plain string values with no foreign key behind them, so every record that already carries this code keeps it, the value simply stops appearing in the list. To retire a code while keeping it valid on existing records, `PATCH` it with `{ "isActive": false }` instead.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -23802,7 +23802,7 @@ components:
           additionalProperties:
             type: integer
           description: |-
-            How this entry's paid time is split across pay types: pay-type `code` to seconds. Read-only, like every field on this resource: pay types are set in Building Swell and read from here. `null` until somebody classifies it, and always `null` on a work session. Nothing is derived — Building Swell never infers overtime from hours worked. Codes are referenced BY VALUE, so renaming a catalog entry rewrites them here in the background.
+            How this entry's paid time is split across pay types: pay-type `code` to seconds. Read-only, like every field on this resource: pay types are set in Building Swell and read from here. `null` until somebody classifies it, and always `null` on a work session. Nothing is derived, Building Swell never infers overtime from hours worked. Codes are referenced BY VALUE, so renaming a catalog entry rewrites them here in the background.
           example:
             REG: 28800
             OT: 3600
@@ -24409,7 +24409,7 @@ components:
         workerId:
           type: string
           format: uuid
-          description: Person record to link this user to. Pass `null` to unlink. Write-only — it is stored on the person, not on the membership.
+          description: Person record to link this user to. Pass `null` to unlink. Write-only, it is stored on the person, not on the membership.
           nullable: true
     OrganizationMemberSingleResponse:
       type: object

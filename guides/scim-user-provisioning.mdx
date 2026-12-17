@@ -52,7 +52,7 @@ The tokens made by setup hold all four permissions. Without the permission a cal
 
 ## The User
 
-A SCIM User carries `id`, `userName`, `externalId`, `name`, `displayName`, `emails`, `active` and `meta` (`resourceType`, `created`, `lastModified`, `location`).
+A SCIM User carries `schemas`, `id`, `userName`, `displayName`, `emails`, `active` and `meta` (`resourceType`, `created`, `lastModified`, `location`). It also carries `externalId` and `name` when your directory sent them.
 
 | Attribute | Required | Notes |
 | --- | --- | --- |
