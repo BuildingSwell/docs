@@ -234,6 +234,8 @@ remove. A record is `id`, `workerId`, `startDate`, `endDate`, `type`
 `payTypes` and `description`. Send `null` for `buildOrderId`, `stageId` and
 `overheadId`, and the task as `deliverableId`.
 
+On a session that already exists, an edit writes its dates, task, description and metadata and re-works its `shiftWorkHours`. It ignores a changed `workerId` or `shopId`: the session keeps the person and department it has.
+
 ```bash
 curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/save-day" \
   -H "X-API-Key: $BSWL_API_KEY" \

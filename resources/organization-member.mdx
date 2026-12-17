@@ -27,7 +27,7 @@ Every property the API returns for a user.
 | ----- | ---- | ----- |
 | `id` | UUID | Unique id of the membership. Server-managed. |
 | `organizationId` | UUID | Your organization. Taken from the API key, never from the request body. Read-only. |
-| `appUserId` | UUID | The user account behind this membership. **Required on create.** |
+| `appUserId` | UUID | The user account behind this membership. Set by the invite from the `email` you send; send it yourself only on a `PUT` upsert. |
 | `roleId` | UUID \| null | Role the user carries. |
 | `roleType` | enum | `admin` grants everything. `custom` follows `roleId`. One of `admin` \| `custom`. Defaults to `custom`. |
 | `status` | enum | Whether the user can sign in. One of `active` \| `deactivated`. Defaults to `active`. |
@@ -145,7 +145,8 @@ Everything else in the table above is set by BuildingSwell.
 
 | Field | On create | On update |
 | ----- | --------- | --------- |
-| `appUserId` | Required | No |
+| `email` | Required on `POST /organization-member`, which takes an `email` and no `appUserId` | No, set once on the invite |
+| `appUserId` | Not sent: the invite finds or creates the account from `email`. Required on `PUT /organization-member/<id>?update=<field>` for a new row | No |
 | `name` | Optional, new accounts only | Yes |
 | `roleId` | Optional | Yes |
 | `roleType` | Optional | Yes |

@@ -1946,10 +1946,11 @@ paths:
       - name: limit
         in: query
         required: false
-        description: Rows to return. Defaults to `100`.
+        description: Rows to return, from 1 to 15000. Defaults to `100`.
         schema:
           type: integer
           minimum: 1
+          maximum: 15000
       responses:
         '200':
           description: One page of usages.
@@ -8069,10 +8070,12 @@ paths:
       - $ref: '#/components/parameters/id'
       - name: blockedLimit
         in: query
-        description: How many blocked nodes to return.
+        description: How many blocked nodes to return, from 1 to 200.
         schema:
           type: integer
           default: 25
+          minimum: 1
+          maximum: 200
       responses:
         '200':
           description: The order context.

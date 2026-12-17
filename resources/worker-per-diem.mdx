@@ -77,7 +77,7 @@ It answers `200` with `{ "values": [...] }`, the person's per diem rows for the 
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| Read per diem rows | `GET /worker-per-diem`, `GET /worker-per-diem/count`, `GET /worker-per-diem/{id}` | `worker_per_diem` read | `403 "Access denied to worker_per_diem"`; `404 "No worker_per_diem with that id."` for `GET /worker-per-diem/{id}` |
+| Read per diem rows | `GET /worker-per-diem`, `POST /worker-per-diem/query`, `GET /worker-per-diem/count`, `POST /worker-per-diem/count`, `POST /worker-per-diem/group-and-count`, `GET /worker-per-diem/{id}` | `worker_per_diem` read | `403 "Access denied to worker_per_diem"`; `404 "No worker_per_diem with that id."` for `GET /worker-per-diem/{id}` |
 | Save a person's day | `POST /worker-per-diem/save-day` | `timesheets` update, `worker_per_diem` statements for each row | `400 "A per diem row id appears more than once."`; `400 "A per diem row belongs to another day."`; `400 "Per diem code not found."`; `403 "Forbidden"`, for a role without `timesheets` update; `403 "Action '<action>' not allowed on worker_per_diem"`, where `<action>` is the `create`, `update` or `delete` a row needs and your role lacks; `403 "Cannot create: data does not satisfy create permissions for worker_per_diem"` for a new row your role's `create` rows don't cover; `403 "Access denied: '<action>' not permitted on this worker_per_diem"`, where `<action>` is `update` or `delete`, for a row outside your role's rows |
 
 ## Related
