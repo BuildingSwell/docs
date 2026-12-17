@@ -111,9 +111,9 @@ Receiving records each counted line's `quantityCounted`, `quantityDamaged` and l
 400 "This delivery has been counted. Settle its lines in Reconcile, or use Post and close."
 ```
 
-- A delivery that is already in a final status (`{status}` is `cancelled`, `delivered` or `received`) can't be cancelled, with any `reason`.
+- A delivery that is already in a final status (`{status}` is `cancelled`, `delivered` or `received`) can't be canceled, with any `reason`.
 - `"Only an inbound..."` and `"...already arrived..."` apply only to `reason: "no_show"`: the first when the delivery is not inbound, the second when the trip has started or a stop has an arrival or departure.
-- The two receipt refusals apply to an inbound delivery with any `reason`: the first once anything has been received, the second once a line has a count, a held or damaged quantity or a reconcile reason. Finish such a delivery with receive and `"close": true`.
+- The two receipt refusals apply to an inbound delivery with any `reason`: the first once anything has been received, the second once a line has a counted, held or damaged quantity above zero, or a reconcile reason. A line counted at `0` (nothing came) doesn't block it. Finish such a delivery with receive and `"close": true`.
 
 ### Other lifecycle calls
 
@@ -124,11 +124,20 @@ Use `POST /delivery/{id}/start`, `/complete`, or `/cancel` for lifecycle transit
 A role gets `delivery` and `delivery_line` permissions from the **Logistics** module or the **Materials** module. **Logistics** includes `deliverable` read; **Materials** has no such requirement.
 
 Use `POST /delivery/{id}/archive` and `/restore` for archival. Both require
-delivery delete permission, and only a received, delivered, or cancelled trip
+delivery delete permission, and only a received, delivered, or canceled trip
 can be archived. Generic PATCH rejects `isArchived` and `archivedAt`.
 `plannedStartAt` and `plannedEndAt` are paired-group schedule projections; edit
 them through `PATCH /delivery/{id}/outbound`, which also takes the inbound header fields `fromVendorId`, `poNumber`, `expectedDate`, `confirmedShipDate` and `confirmedArrivalDate`. `POST /delivery/outbound` takes `poNumber`. `publicToken`,
-`deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, cargo counts, and `isLate` are read-only: a create that sends a non-null `cancelReason` or `publicToken`, or a truthy `startedByMotion`, is refused, and an edit is refused only when it changes one of the three to a different value.
+`deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, cargo counts, and `isLate` are read-only: a create that sends a non-null `cancelReason` or `publicToken`, or a truthy `startedByMotion`, is refused, and an edit is refused only when it changes one of the three to a different value:
+
+```text
+400 "cancelReason is set by the cancel action; it can't be set on create."
+400 "publicToken is server-minted; it can't be set on create."
+400 "startedByMotion is set by the start action; it can't be set on create."
+400 "cancelReason is set by the cancel action; it can't be changed through the generic delivery write."
+400 "publicToken is server-minted; it can't be set through the generic delivery write."
+400 "startedByMotion is set by the start action; it can't be changed through the generic delivery write."
+```
 
 <Warning>
   `DELETE /delivery/{id}` permanently removes the delivery and cascades to its

@@ -73,9 +73,7 @@ either, the company's Location rules decide, in order: this order's own staging
 location first, then the most on hand), the stage's location, the item's default
 location, the location with the most on hand. With no stock on hand, the no-stock
 rules run, then the department's fallback location. A use never draws from
-another order's staging. When nothing is found the request is rejected:
-
-Only an organization with no department can have nowhere to draw from, because every department has a catch-all location. The call then answers:
+another order's staging. Every department has a catch-all location, so only an organization with no department can have nowhere to draw from, and the call then answers:
 
 ```text
 400 "{sku} has nowhere to draw from. Pick a location, or set a default in Company settings."

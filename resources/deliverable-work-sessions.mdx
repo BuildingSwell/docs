@@ -38,7 +38,7 @@ Every property the API returns for a work session.
 | `lastUpdatedBy` | UUID \| null | Who last changed the session. |
 | `shiftWorkHours` | object \| null | The shift the record was worked against. Break times are local wall-clock, not UTC. |
 | `breakTimeInSec` | integer \| null | Unpaid break seconds that fall inside this record's start/end window. The database derives it whenever the record is written, from `startDate`, `endDate`, and `shiftWorkHours`. Read-only: it cannot be written, and it is `0` while the record is still open. |
-| `description` | string \| null | The note on why the time went where it did. `null` until somebody writes one. Send `null` or an empty text to clear it. |
+| `description` | string \| null | The note on why the time went where it did. `null` until somebody writes one. Send `null` to clear it. Through `save-day`, an empty text clears it too. |
 | `externalSource` | string \| null | System the session came from, for example `quickbase`. |
 | `externalSync` | string | Sync state for the external system. Defaults to `not synced`. |
 | `metadata` | object | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. |
@@ -347,8 +347,8 @@ The session statements are `deliverable_work_session` read, create, update and d
 {/* api-check: code 403 "Action '<action>' not allowed on attendance" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: '<action>' not permitted on this attendance" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Forbidden" -- packages/server/src/core/api/statement-gate.ts, mounted by checkInWriteGuards in features/timesheet/check-in-guards.ts */}
-{/* api-check: code 400 "<day> already has time in <departments> (<zone>). <department> is on <zone> time, and a day keeps one time zone. Log those hours on another day, or move the existing hours first." -- packages/server/src/features/deliverable/work-session/office-time.ts */}
-{/* api-check: code 400 "<day> would hold time in two time zones: <departments> (<zone>) and <departments> (<zone>). A day keeps one. Enter the hours for one department's day at a time." -- packages/server/src/features/deliverable/work-session/office-time.ts */}
+{/* api-check: code 400 "<day> already has time in <departments> (<zone>). <department> is on <zone> time, and a day keeps one time zone. Log those hours on another day, or move the existing hours first." -- packages/shared/src/v2/timesheet/day-clock.ts */}
+{/* api-check: code 400 "<day> would hold time in two time zones: <departments> (<zone>) and <departments> (<zone>). A day keeps one. Enter the hours for one department's day at a time." -- packages/shared/src/v2/timesheet/day-clock.ts */}
 {/* api-check: code 403 "Action 'create' not allowed on deliverable_work_session" -- packages/server/src/core/model/index.ts (reached from features/deliverable/work-session/office-time.ts createMany) */}
 {/* api-check: code 403 "Cannot create: data does not satisfy create permissions for deliverable_work_session" -- packages/server/src/core/model/index.ts */}
 
