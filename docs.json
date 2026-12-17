@@ -641,6 +641,7 @@
               "GET /inventory-transaction",
               "POST /inventory-transaction",
               "POST /inventory-transaction/stock-count",
+              "POST /inventory-transaction/stock-count/bulk",
               "GET /inventory-transaction/{id}",
               "POST /inventory-transaction/query",
               "GET /inventory-transaction/count",

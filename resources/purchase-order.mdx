@@ -164,7 +164,7 @@ The first applies when you change the order of a PO whose lines have any assignm
 
 ### A PO with an open delivery can't be archived
 
-`DELETE /purchase-order/{id}` archives the PO, and no request removes one. An archived PO leaves every Outstanding figure and is hidden from lists unless a filter asks for archived ones. It refuses while any delivery that is neither received nor cancelled carries its lines:
+`DELETE /purchase-order/{id}` archives the PO, and no request removes one. An archived PO leaves every Outstanding figure and is hidden from lists unless a filter asks for archived ones. It refuses while any delivery that is neither received nor canceled carries its lines:
 
 `400 "An open delivery still carries this purchase order's lines, so it can't be archived."`
 
@@ -464,6 +464,11 @@ These routes exist on `/purchase-order` and `/purchase-order-line` and are left 
 - `POST /purchase-order/import`, `GET /purchase-order/import-template`, `POST /purchase-order-line/import`, `GET` and `POST /purchase-order/export`, `GET` and `POST /purchase-order-line/export`: spreadsheet import and export for the app's import and export screens.
 - `DELETE /purchase-order/bulk`, `DELETE /purchase-order-line/bulk`, `DELETE /purchase-order-line-link/bulk`: there is no delete-many call, and they answer `403 "Not allowed to delete many records."`.
 - `POST /purchase-order/{id}/acknowledgment/read`: it reads a document saved in the caller's own import draft (`POST /import-draft` is mounted on this API) and fills the app's Record acknowledgment drawer. It belongs to the app's import screen, so this page leaves it out. Record the answer itself with `POST /purchase-order/acknowledgments`.
+- `GET /purchase-order/outstanding`: the breakdown behind an item's On order figure, read for an app screen.
+- `GET /purchase-order/by-owner` and `GET /purchase-order/by-owner/materials`: the per-item purchasing coverage the app shows on an order or a project, read for that screen.
+- `GET /purchase-order/open-lines`: the app's Lines view across purchase orders, read for that screen.
+- `GET /purchase-order/{id}/schedule-defaults`: the destination the app's schedule drawer starts with, read for that drawer.
+- `POST /purchase-order/acknowledgments/preview`: a preview that runs `POST /purchase-order/acknowledgments` and rolls it back, so the app's assistant can show what recording would change before anyone approves it.
 
 ## Related
 
