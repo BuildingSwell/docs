@@ -272,7 +272,7 @@ Another action union, rather than a patch of the `progress` object:
 
 `start-work` records the node as started with nothing completed. `close` sets the node and everything beneath it that is not `done` to `closed`; `done` work stays `done`. `reopen` makes closed work live again. A closed node accepts only `reopen`, `close` and `set-actual-dates`.
 
-Add `?returnLeftovers=false` to keep the order's reservations when it turns `done`. Left out, the query reads `true`.
+Add `?returnLeftovers=false` to keep the order's reservations when it turns `done` or `closed`. Left out, the query reads `true`.
 
 `set-percentage` is not allowed on `qcstep` nodes.
 
@@ -355,7 +355,7 @@ Send `projectId: null` to take the order out of its project. `reservations` is `
 
 ### Change a node's route
 
-`PATCH /deliverable/<id>` takes `originTemplateId` to link a route. To apply the node's current route again, send `originTemplateId` (the node's current route) with `reapplyRoute: true`: `{ "reapplyRoute": true }` alone applies nothing and answers `200`. A node that has a route and gets a new `originTemplateId`, or the current one with `reapplyRoute: true`, without `routeApplyMode`, is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT` and `context.routeApply`, which holds `byMode` (what each mode would do), `defaultMode` and a `stateToken`. Send the same `PATCH` again with `routeApplyMode` (`append`, `merge` or `replace`) and `routeApplyStateToken`. A `routeApplyStateToken` that no longer matches is answered `409 "Choose how the route is applied to what is already here."` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh token.
+`PATCH /deliverable/<id>` takes `originTemplateId` to link a route. To apply the node's current route again, send `originTemplateId` (the node's current route) with `reapplyRoute: true`: `{ "reapplyRoute": true }` alone applies nothing and answers `200`. An `order`, `phase` or `component` on an order that has a route and gets a new `originTemplateId`, or the current one with `reapplyRoute: true`, without `routeApplyMode`, is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT` and `context.routeApply` (an Integration Hub key is never asked and goes straight to the default mode), which holds `byMode` (what each mode would do), `defaultMode` and a `stateToken`. Send the same `PATCH` again with `routeApplyMode` (`append`, `merge` or `replace`) and `routeApplyStateToken`. A `routeApplyStateToken` that no longer matches is answered `409 "Choose how the route is applied to what is already here."` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh token.
 
 A route change that meets materials is answered `409` with the code `ROUTE_MATERIALS_PROMPT` and `context.routeMaterials`. Send the `PATCH` again with `materialsOnRouteChange: "replace"` and its `materialsVersion`. The body has no `routeId`: a field the schema does not know is dropped and the call answers `200` having done nothing.
 
@@ -374,6 +374,8 @@ Needs `deliverable` update. The preview's refusals:
 
 - `403 "Action 'update' not allowed on deliverable"`, for a role with no `deliverable` update, and `403 "Access denied: 'update' not permitted on this deliverable"`, for a node your role can't update. Only the preview checks update before the lookup, so a row-limited role gets `403` for an id outside its rows, never `404`. The preview's `404` and `400` texts follow.
 - `404 "Deliverable not found"`, when the node isn't found.
+- `404 "Deliverable or template deliverable not found"`, when the `routeId` doesn't exist.
+- `400 "\"<routeId>\" is not a route."`, when the `routeId` is not a route.
 - `400 "A route can only be applied to an order, phase, or component."`
 - `400 "This item has no route to apply."`
 - `400 "A mode is required for the detail."`
@@ -394,7 +396,7 @@ To commit, send `mode` and the `stateToken` from the preview, without `dryRun`. 
 
 Three calls, in order. Each takes the route's id in the path.
 
-1. `GET /deliverable/routes/<routeId>/usages?search=&offset=&limit=` lists the nodes the route is directly on. It answers `200` with `rows`, `total` and `orderTotal`, a row being `id`, `type`, `name`, `orderId`, `orderName`, `identifier`, `projectName`, `parentName` and `depth`. Refusals: `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach (both come before the lookup, so they win over `404`), and `404 "Route not found"` when the id doesn't exist or isn't a route.
+1. `GET /deliverable/routes/<routeId>/usages?search=&offset=&limit=` lists the nodes the route is directly on, leaving out archived nodes and any node your role can't update, so `total` and `orderTotal` count only those. It answers `200` with `rows`, `total` and `orderTotal`, a row being `id`, `type`, `name`, `orderId`, `orderName`, `identifier`, `projectName`, `parentName` and `depth`. Refusals: `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach (both come before the lookup, so they win over `404`), and `404 "Route not found"` when the id doesn't exist or isn't a route.
 2. `POST /deliverable/routes/<routeId>/apply-preview` with `{ "targetIds": ["<id>"] }` answers `200` with `rows` (`targetId`, `orderId`, `label`, `byMode`, `stateToken`) and `skipped` (`targetId`, `reason`, one of `not-found`, `not-authorized`, `no-longer-uses-route`). Refusals: `400 "Apply a route to up to 500 items at a time."`, `404 "Route not found"`, `400 "\"<routeId>\" is not a route."`, `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach, and `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all.
 3. `POST /deliverable/routes/<routeId>/apply` with `{ "targetIds": ["<id>"], "mode": "merge", "stateTokens": { "<orderId>": "<stateToken>" } }` queues the run and answers `202` with `runId` and `activityId`. The run applies order by order in the background, and an order that changed since its token is recorded as failed. An integration (connector) key can't start it; an ordinary API key can. Refusals: `403 "Applying a route to orders needs a signed-in user."` for an integration key or a call with no user, `404 "Route not found"`, `400 "\"<routeId>\" is not a route."`, `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach, `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `409 "You already have a route being applied to orders. Wait for it to finish, then try again."`, `400 "None of the picked items can be changed."`, `400 "Some of the picked items weren't in the preview. Preview them again."`, `400 "Apply a route to up to 500 items at a time."`.
 

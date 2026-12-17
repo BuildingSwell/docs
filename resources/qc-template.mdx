@@ -82,7 +82,7 @@ Each entry of a question's `rules` is a validation rule, checked against the fil
 | --- | --- | --- |
 | `id` | string | Unique id of the rule. |
 | `operator` | enum | `answered`, `equals`, `contains`, `matches`, `is`, `isNot`, `includes`, `excludes`, `photoCount`, `signed`, `min`, `max` or `tolerance`. |
-| `severity` | enum | `warn` never holds anything. `block` holds finishing an inspection and a request for approval, only when the organization has `formsValidationEnforcementEnabled` on. |
+| `severity` | enum | `warn` never holds anything. `block` holds finishing an inspection, a request for approval and approving, only when the organization has `formsValidationEnforcementEnabled` on. |
 | `message` | string | Up to 200 characters. Optional. |
 | `columnId` | string | The table column a rule on a table question applies to. Optional. |
 | `params` | object | What the operator compares against. Its shape depends on `operator`. Optional. |

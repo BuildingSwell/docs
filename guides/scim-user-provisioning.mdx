@@ -57,9 +57,9 @@ A SCIM User carries `id`, `userName`, `externalId`, `name`, `displayName`, `emai
 | Attribute | Required | Notes |
 | --- | --- | --- |
 | `id` | Answered only | The id of the link between your directory and the member, not the login's id |
-| `userName` | Yes | `400 "userName is required."` when empty. Unique in your SCIM setup, ignoring case |
+| `userName` | Yes | `400 "userName is required."` when empty, `400 "The SCIM request body is invalid."` when absent. Unique in your SCIM setup, ignoring case |
 | `externalId` | No | The identifier from your identity provider. Unique in your SCIM setup |
-| `displayName` | No | The member's name. Falls back to `name.formatted`, then the given and family name, then `userName` |
+| `displayName` | No | The member's name. A write falls back to `name.formatted`, then the given and family name, then `userName`. A read answers the `displayName` you sent, else the name you sent, else the account's display name |
 | `name` | No | `formatted`, `givenName` and `familyName` |
 | `emails` | No | One work email, primary. The one typed `work` is used, else the primary or first one, else `userName`. An email with no type counts as `work` |
 | `active` | No | `true` for an active member. Missing on `PUT` means `true` |

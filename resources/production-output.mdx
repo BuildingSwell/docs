@@ -81,9 +81,19 @@ another order's staging. When nothing is found the request is rejected:
 
 Pass a `fromLocationId` for that line to record the draw.
 
+A produce of a stocked item that has no destination is rejected the same way. The destination is the `outputLocationId` you send, else the stage's location, else the Location rules and the company's default:
+
+```text
+400 "{sku} has nowhere to land. Set a location on the stage, or a default in Company settings."
+```
+
+{/* api-check: code 400 "{sku} has nowhere to land. Set a location on the stage, or a default in Company settings." -- packages/server/src/features/production/production.service.ts */}
+
+`POST /production/node/{id}/record-remaining` reaches it as well.
+
 Correct a recorded actual with `POST /production/adjust-actual`: `{ "stampDeliverableId": "<uuid>", "kind": "consume", "itemId": "<uuid>", "delta": -2 }`. `kind` is `consume` or `produce`; the nonzero signed delta adds or reverses usage/output. `fromLocationId` names where the stock moves. Send `"via": "mark"` when the change comes from the Mark consumed or Mark produced action; it is the only value accepted. `POST /production/adjust-actual` answers `200` with `{ "value": { "ok": true } }`. A reversal is refused when less was recorded than you take back: `400 "Can't reverse {n}. Only {n} recorded as used here."` for a consume and `400 "Can't reverse {n}. Only {n} recorded as made here."` for a produce. A produce reversal also needs the stock back: `400 "Can't reverse {n} produced. Only {n} on hand at that location."` when less than that is on hand where the part landed. These actions require item update permission.
 
-`GET /production/order/{id}/status` and `GET /production/order/{id}/entries` read an order's production status and trace. Use the order deliverable ID. Each status line includes `defaultLocationId`, where a consume without a `fromLocationId` would draw from when the item has a default location, and `locationChoices`, the department's locations (`locationId`, `name`, `onHand`) to pick from when it has none.
+`GET /production/order/{id}/status` and `GET /production/order/{id}/entries` read an order's production status and trace. Use the order deliverable ID. Each status line includes `defaultLocationId`, the location a consume without a `fromLocationId` would draw from, resolved for that line by this order's staging, the Location rules and the department's fallback (`null` when none applies), and `locationChoices`, the department's locations (`locationId`, `name`, `onHand`) to pick from when it has none.
 
 ## Record what is still owed
 
@@ -95,10 +105,36 @@ curl "https://api.buildingswell.com/api/v2/production/node/<orderId>/remaining" 
 ```
 
 ```json
-{ "value": { "nodes": [], "needsLocation": [] } }
+{
+  "value": {
+    "nodes": [
+      {
+        "deliverableId": "<nodeId>",
+        "label": "Cut",
+        "used": [
+          {
+            "itemId": "<itemId>",
+            "sku": "STR-002",
+            "name": "Galvanized strut 41 x 41 mm",
+            "quantity": 8,
+            "planned": 8,
+            "recorded": 0,
+            "unitMeasureId": "<unitMeasureId>",
+            "unitLabel": "FT",
+            "fromLocationId": "<locationId>",
+            "locationChoices": []
+          }
+        ],
+        "made": [],
+        "processed": []
+      }
+    ],
+    "needsLocation": []
+  }
+}
 ```
 
-That answer is for an order with nothing owed on main's test data; a node with work left lists it in `nodes`.
+That answer is main's test data, shortened to the first node of three: each node lists what it still owes in `used`, `made` and `processed`.
 
 `POST /production/node/{id}/record-remaining` takes `{ "fraction"?, "locationByItem"?, "itemIds"? }` and records what is still owed under the node in one transaction. `locationByItem` maps an item id to the location it was drawn from. A material with nowhere to draw from is skipped and returned in `needsLocation` instead of refusing; post it again with `itemIds` and `locationByItem`. It needs item update and answers `200` with `{ "value": { "used", "made", "processed", "needsLocation", "deliverableId", "label" } }`. It is refused with the consume and produce refusals above. A finished order needs nothing: it records nothing.
 

@@ -128,7 +128,7 @@ delivery delete permission, and only a received, delivered, or cancelled trip
 can be archived. Generic PATCH rejects `isArchived` and `archivedAt`.
 `plannedStartAt` and `plannedEndAt` are paired-group schedule projections; edit
 them through `PATCH /delivery/{id}/outbound`, which also takes the inbound header fields `fromVendorId`, `poNumber`, `expectedDate`, `confirmedShipDate` and `confirmedArrivalDate`. `POST /delivery/outbound` takes `poNumber`. `publicToken`,
-`deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, cargo counts, and `isLate` are read-only: a create or edit that sends `cancelReason`, `startedByMotion` or `publicToken` is refused.
+`deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, cargo counts, and `isLate` are read-only: a create that sends a non-null `cancelReason` or `publicToken`, or a truthy `startedByMotion`, is refused, and an edit is refused only when it changes one of the three to a different value.
 
 <Warning>
   `DELETE /delivery/{id}` permanently removes the delivery and cascades to its
