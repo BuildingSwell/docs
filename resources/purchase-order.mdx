@@ -1,0 +1,484 @@
+---
+title: "Purchase orders"
+description: "A buyer's order to one vendor: its lines, the assignments that give a line's quantity to orders, projects or stock, scheduling onto deliveries, and vendor acknowledgments."
+---
+
+A purchase order (**Purchase order** in the app, `type` `purchase_order`) is the buyer's order to one vendor. It has a number, a vendor, an optional order or project it is for, and lines. A line (`purchase_order_line`, **Line**) is one thing ordered, in the vendor's unit. An assignment (`purchase_order_line_link`, **Assigned to**) gives a share of one line to an order, a project or stock.
+
+Base paths: `/purchase-order`, `/purchase-order-line` and `/purchase-order-line-link` (relative to your instance's `/api/v2`). The [standard endpoints](/guides/standard-endpoints) provide reads and writes, subject to the constraints below. All three paths need **Purchasing** turned on for your organization: when it is off, every call under them answers `403 "Purchasing is not enabled for this organization."`.
+
+**Search columns** (`/purchase-order`): `name`, `number`, `notes`, `sourceProjectRef`, `requisitionNumber`, `orderReferences`
+
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `purchase_order` | Purchase order | The buyer's order to one vendor, for example "PO 4410 · Acme Supply". |
+| `number` on `/purchase-order` | PO number | The shop's one identifier for a PO, typed or minted as `PO-00012`. The system's own `identifier` is never shown in the app. |
+| `purchase_order_line` | Line | One thing ordered on a PO, in the vendor's unit. |
+| `sourceLineNumber` on `/purchase-order-line` | Line | The number the vendor's paper gives a line, unique within its PO. |
+| `lifecycleStatus` on `/purchase-order` | Draft, Ordered, Canceled | The part of a PO's state a person sets: `draft`, `ordered` or `cancelled`. |
+| `status` on `/purchase-order` | Draft, Ordered, Partially received, Received, Canceled | What a PO shows: its lifecycle status, with `partially_received` and `received` worked out from receipts. Read only. |
+| `baseUnitsPerSourceUnit` on `/purchase-order-line` | Conversion | Base units in one unit of the line. Nothing counts as on order until it is set. |
+| `vendorStatus` on `/purchase-order-line` | Unconfirmed, Vendor confirmed, Substitute offered | Whether the vendor has answered the line: `unconfirmed`, `accepted`, `substitute_offered`. |
+| `purchase_order_line_link` | Assigned to | A share of one line given to an order, a project or stock. What no assignment holds is the remainder. |
+| `closedShortQuantity` on `/purchase-order-line` | Closed short | Quantity on a line the vendor will never send, with `closedShortReason`: `vendor_cant_supply` ("Vendor can't supply"), `not_needed` ("No longer needed"), `other` ("Other"). |
+| `method` on `POST /purchase-order/schedule` | Vendor delivery, Will-call pickup | How scheduled quantity arrives: `vendor_delivery` or `will_call`. |
+| `sourceSystem` on `/purchase-order` | Source | Where the PO came from: `building_swell`, `coupa`, `kojo`, `quickbooks`, `erpnext`, `procuredesk` or `other`. |
+
+An acknowledgment is the vendor's answer to a PO: a status per line, backordered and short quantities, a revised price, confirmed dates and its own number. You record it with `POST /purchase-order/acknowledgments`.
+
+## How it fits
+
+```text
+purchase_order  (vendor, optional order or project)
+  └─ purchase_order_line  (material, vendor's unit, conversion)
+       └─ purchase_order_line_link  (order, project or stock)
+```
+
+A scheduled line becomes a line on an inbound [delivery](/resources/delivery). Owner, Outstanding, Scheduled, Unscheduled and Backordered keep their meaning from [materials](/resources/inventory-stock): this page uses them and does not redefine them.
+
+## Fields
+
+### Purchase order
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | uuid | Unique record ID. Optional on create. |
+| `identifier` | string | The system ID, `PO-00012`. Read only after create. |
+| `name` | string | `"{number} · {vendor}"`, or the number alone while there is no vendor. Worked out and ignored when sent. |
+| `number` | string \| null | PO number. Blank takes the minted `PO-00012` style number. |
+| `vendorId` | uuid \| null | The vendor. |
+| `lifecycleStatus` | string | `draft`, `ordered`, `cancelled`. `draft` when not sent. |
+| `status` | string | `draft`, `ordered`, `partially_received`, `received`, `cancelled`. Read only. |
+| `sourceSystem` | string | `building_swell`, `coupa`, `kojo`, `quickbooks`, `erpnext`, `procuredesk`, `other`. |
+| `revision` | integer | The source's revision of the PO, 1 or more. |
+| `orderedAt` | date-time \| null | When it was ordered. Stamped with now on ordering unless sent. |
+| `deliverableId` | uuid \| null | The order, or a component of one, the PO is for. |
+| `projectId` | uuid \| null | The project. The order's project when `deliverableId` is set. |
+| `sourceProjectRef` | string \| null | The source's job number. |
+| `requisitionNumber` | string \| null | The source's requisition, 200 characters at most. A reference, not a link. |
+| `notes` | string \| null | Free text. |
+| `metadata` | object | Free data, `{}` when not sent. |
+| `vendorName`, `orderName`, `ownerOrderName`, `projectName` | string \| null | The names of the vendor, the order, the component's order and the project. Read only. |
+| `forOrderId` | uuid \| null | The order a component rolls up to. Read only. |
+| `lineCount`, `unconfirmedLineCount`, `confirmedLineCount`, `backorderedLineCount`, `inReconcileLineCount`, `closedShortLineCount` | integer | Counts of live lines. A line is unconfirmed only while it still has something to come. Read only. |
+| `nextExpectedArrival`, `needByDate` | date-time \| null | The next arrival and the earliest need-by among lines still to come. Read only. |
+| `anyLate` | boolean | Any delivery carrying quantity still to come is late. Read only. |
+| `orderIds`, `projectIds` | uuid[] | The orders and projects the PO and its lines touch. Filter with `{ "orderIds": { "inc": ["<orderId>"] } }`. Read only. |
+| `acknowledgmentNumber` | string \| null | The newest acknowledgment document's number. Read only. |
+| `isArchived`, `archivedAt` | boolean; date-time \| null | Archive state. `archivedAt` is read only. |
+
+`organizationId`, `createdAt` and `updatedAt` are read only. A list returns live rows only unless the filter names `isArchived`.
+
+### Purchase order line
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `purchaseOrderId` | uuid | The PO. Required on create, never changeable. |
+| `itemId` | uuid \| null | The material. |
+| `rawDescription` | string \| null | The typed description of an unmatched line, at least 1 character. |
+| `sourceLineNumber` | string \| null | Line number, unique within its PO. |
+| `vendorPartNumber` | string \| null | The vendor's part number. |
+| `sourceQuantity` | number | Ordered, in the line's unit, 0 to 1,000,000,000. |
+| `sourceUnit` | string \| null | The line's unit, free text. |
+| `baseUnitsPerSourceUnit` | number \| null | Conversion, above 0. |
+| `conversionConfirmedById`, `conversionConfirmedAt` | uuid \| null; date-time \| null | Who confirmed the conversion and when. Read only. |
+| `unitPrice` | number \| null | Price per line unit, 0 or more. Absent from every answer without **View costs**. |
+| `needByDate` | date-time \| null | The line's own need-by, a calendar date. |
+| `closedShortQuantity`, `closedShortReason` | number; string \| null | Closed short and why: `vendor_cant_supply`, `not_needed`, `other`. |
+| `vendorStatus`, `vendorStatusAt`, `vendorStatusSource` | string; date-time \| null; string \| null | `unconfirmed`, `accepted`, `substitute_offered`; the stamp's time; and what set it: `acknowledgment`, `packing_slip`, `integration`, `person`. New lines are `unconfirmed`. |
+| `backorderedQuantity`, `backorderDate` | number; date-time \| null | The vendor's backorder as given. |
+| `cancelledAt` | date-time \| null | When the line was canceled. |
+| `sortOrder` | integer | Position. The next one when not sent. |
+| `notes` | string \| null | Free text. |
+| `quantities` | object | `orderedBase`, `received`, `extraToStock`, `closedShort`, `outstanding`, `scheduledOutstanding`, `inTransitOutstanding`, `confirmedOutstanding`, `unscheduledOutstanding`, `backordered`, `nextExpectedArrival`. In base units, summed over owners. Read only. |
+| `itemSku`, `itemName`, `purchaseOrderNumber` | string \| null | The material's SKU and name and the PO's number. Read only. |
+
+### Assignment
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `purchaseOrderLineId` | uuid | The line. Required on create, never changeable. |
+| `deliverableId` | uuid \| null | The order, or a component of one, it is for. |
+| `projectId` | uuid \| null | The project it is for. With `deliverableId` also `null`, the assignment is to stock. |
+| `quantity` | number | Base units of the line's material, above 0. |
+
+## Rules
+
+### A PO number names one live PO
+
+A PO's `number` is unique among the shop's live POs, whatever the vendor. Numbers are compared trimmed and in any case, so `4410` and `4410 ` clash and `po-7` and `PO-7` clash. Creating or editing a PO with a taken number refuses with:
+
+`400 "Another purchase order already has the number {number}."`
+
+A PO made with no number takes the minted `PO-00012` style number. Clearing the number on an edit falls back to the minted one. Archived POs don't hold a number: restoring one refuses with the same message when a live PO has taken its number.
+
+<Note>
+  Most ERP systems scope a PO number to the vendor. Here it is one list per shop.
+</Note>
+
+### A person moves a PO between draft, ordered and canceled
+
+`lifecycleStatus` is `draft`, `ordered` or `cancelled`, and a person sets it with `PATCH /purchase-order/{id}`. New POs are `draft` unless the request says otherwise. `partially_received` and `received` come only from receipts, and no request sets them.
+
+Ordering needs a vendor and a PO number:
+
+`400 "A purchase order needs a vendor and a PO number before it can be ordered."`
+
+Ordering stamps `orderedAt` with now unless the request gives one or the PO already has one. A canceled PO is out of every Outstanding and On order figure.
+
+### A PO with receipts can't be canceled
+
+Canceling is refused while material is on the PO or an open delivery still carries its lines. Received quantity wins when both apply.
+
+`400 "Material has been received against this purchase order, so it can't be canceled. Close its lines short instead."`
+
+`400 "An open delivery still carries this purchase order's lines. Cancel or remove them first."`
+
+### Once a PO's lines ride a delivery, who it is for is fixed
+
+While any of a PO's lines is on a delivery that isn't canceled, the PO's vendor, order and project can't change, and it can't go back to `draft`.
+
+`400 "This purchase order's lines are on deliveries, so its vendor, order and project can't change. Move ownership on the lines instead."`
+
+`400 "This purchase order's lines are on deliveries, so it can't go back to Draft."`
+
+### A PO for an order takes the order's project
+
+A PO may name an order, or a component of one, in `deliverableId`. Its `projectId` is then the order's project, read on every write, and ordering a draft reads it again. A PO with no order may name a project directly. With neither, it is a stock PO whose lines can be assigned anywhere.
+
+`400 "That order belongs to another project. A purchase order for an order takes the order's project."`
+
+`400 "That order is archived. Restore it or pick another order."`
+
+The second refusal applies when you newly name an archived order. When an order moves to another project, every PO naming the order or one of its components moves with it in the same write, unless such a PO already has lines on deliveries: the order's project change is then refused with `400 "Purchase order {number} is for this order and already has lines on deliveries, so the order can't change projects."`.
+
+### Assignments hold a PO's order and project in place
+
+`400 "This purchase order's lines are assigned, so its order can't change. Move those assignments first."`
+
+`400 "This purchase order's lines are assigned to orders or projects, so its project can't change. Remove those assignments first."`
+
+The first applies when you change the order of a PO whose lines have any assignment. The second applies when you change its project while a line is assigned to an order or a project. Assignments to stock don't hold the project.
+
+### A PO with an open delivery can't be archived
+
+`DELETE /purchase-order/{id}` archives the PO, and no request removes one. An archived PO leaves every Outstanding figure and is hidden from lists unless a filter asks for archived ones. It refuses while any delivery that is neither received nor canceled carries its lines:
+
+`400 "An open delivery still carries this purchase order's lines, so it can't be archived."`
+
+### A line needs a material or a description
+
+A line is for a material (`itemId`) or, while unmatched, for a typed description (`rawDescription`). A line without a material is outside Outstanding and On order until someone matches it.
+
+`400 "A purchase order line needs either a material or a description."`
+
+`400 "A quantity can't be more than 1,000,000,000."`
+
+`400 "That purchase order doesn't exist."`
+
+`400 "A line can't move to another purchase order. Remove it and add it there."`
+
+A quantity can't be negative, and a conversion must be above zero. A line with a material and no part number takes the part number the material's approved source for the PO's vendor gives, when there is one.
+
+### A line number is unique within its PO
+
+A `sourceLineNumber` names one live line of its PO, compared trimmed and in any case. Restoring an archived line refuses the same way when a live line has its number. Lines list in the order they were added.
+
+`409 "Line {number} is already on this PO."`
+
+### A line's conversion fills in once and a person confirms it
+
+When you omit `baseUnitsPerSourceUnit`, it fills from a known pairing of the material and the line's unit: 1 for the material's base unit, the material's units per purchase for its purchase unit, otherwise the factor a person last confirmed for that material and unit. With no known pairing it stays `null`. When you set it, the number is a person's confirmation, stamped with who and when in `conversionConfirmedById` and `conversionConfirmedAt`. Sending `null` clears the conversion and the confirmation. Moving the material or the unit without a conversion drops the old factor. Ordered quantity in base units is `sourceQuantity` times the conversion, and `quantities.orderedBase` is `null` while the conversion is unset.
+
+### A line on a delivery keeps its material and conversion
+
+While any delivery that isn't canceled carries a line, changing its material, clearing its conversion or archiving it refuses with:
+
+`400 "This line is on deliveries, so its material, conversion and presence are fixed. Change those deliveries first."`
+
+### A line can't be canceled while a delivery still expects it
+
+Setting `cancelledAt` refuses while any delivery that isn't received or canceled carries the line. A canceled line leaves Outstanding, and what was received stays.
+
+`400 "An open delivery still expects this line. Shrink or cancel it before canceling the line."`
+
+### Closed short never exceeds what is still to come
+
+Raising `closedShortQuantity` is checked against what was ordered and not received, counted per owner so over-receipt to stock owes nothing. The check runs only when the figure rises, and a line with no conversion has nothing to compare.
+
+`400 "Only {n} of this line can be closed short: the rest of what was ordered has been received."`
+
+`400 "Change the ordered quantity first, then close the line short."`
+
+`400 "{n} of this line is assigned to orders, projects or stock, more than the {m} that would be left. Reduce those assignments first."`
+
+`400 "Only {n} of this line's {owner} quantity is unscheduled, so {m} can't be moved away from it. Shrink or cancel its Expected deliveries first."`
+
+The second applies when the request also changes the ordered quantity or the conversion. The third applies when cutting what a line orders or closes short would take it below what is assigned. The fourth applies when the edit takes quantity from an owner that has it scheduled; `{owner}` reads `stock`, `project` or `order`, the owner's type.
+
+### A person's vendor status is stamped
+
+Changing `vendorStatus` records the time in `vendorStatusAt` and what set it in `vendorStatusSource`. A request that doesn't say is a `person`. A write that leaves the status as it is leaves the stamp as it is.
+
+### Prices need View costs
+
+A line's `unitPrice` is read and written only by a caller with **View costs** (an admin not testing as a role also qualifies). Without it:
+
+- Every response from `/purchase-order`, `/purchase-order-line` and `/purchase-order-line-link` leaves `unitPrice` out, at any depth.
+- A read that filters, sorts, groups, searches or selects the price refuses. This guard is mounted on the whole `/api/v2` router, so it covers any read that reaches a purchase order line price, not only these three paths.
+- A write that sets a price refuses.
+
+`403 "Prices need View costs. Remove the price from the filter, sort or select, or list the fields of the purchase order line join."`
+
+`403 "Prices need View costs. Save the line without a unit price."`
+
+<Note>
+  Most ERP systems hide the price column on screen. Here the field is removed from every answer.
+</Note>
+
+### An assignment changes one line at a time
+
+Writing several assignments in one request refuses whole. That covers a list in `POST /purchase-order-line-link`, `PATCH /purchase-order-line-link/bulk` and `PUT /purchase-order-line-link/bulk`. Each write is checked against the line as it stands. `POST /purchase-order/lines/{id}/ownership/move` moves quantity between owners and is not one of the refused calls.
+
+`400 "Change a purchase order line's assignments one at a time."`
+
+### An assignment is for an order or a project, never both
+
+An assignment names an order (or a component of one), a project, or neither (stock).
+
+`400 "An assignment is for an order or a project, not both. An order's project is read from the order."`
+
+`400 "An assignment can't move to another line. Remove it and assign the other line."`
+
+### Assignments stay inside the PO's own order and project
+
+`400 "This purchase order is for one order, so its lines go only to that order, its components, the project, or stock."`
+
+`400 "This purchase order is for one project, so its lines are assigned only to that project's orders, the project itself, or stock."`
+
+A PO with no project can be assigned anywhere.
+
+### Assignments never exceed what was ordered
+
+The sum of a line's assignments is at most ordered minus closed short, in base units. What no assignment holds is the remainder, and it belongs to the PO's order, else the PO's project, else stock.
+
+`400 "Only {n} of this line can be assigned; {m} is on order and {k} is already assigned."`
+
+`400 "Confirm this line's unit conversion before assigning its quantity."`
+
+### An owner gives up only what it has unscheduled
+
+Shrinking or removing an assignment, or moving quantity between owners, takes quantity from an owner only up to what that owner has Unscheduled. Received quantity is reserved stock and is never relinked here.
+
+`400 "Only {n} of this line's {owner} quantity is unscheduled, so {m} can't be moved away from it. Shrink or cancel its Expected deliveries first."`
+
+### Scheduling adds to a new delivery or an Expected one
+
+`POST /purchase-order/schedule` moves quantity from Unscheduled to Scheduled. With no `deliveryId` it makes a new inbound delivery from the lines' vendor, going to `toLocationId`. With one, the lines join that delivery and the header fields aren't written to it. The destination (`toLocationId`), `method` (`vendor_delivery` or `will_call`) and `expectedDate` are required even when `deliveryId` is given; a body without them is refused by the schema, with zod's message. Send 1 to 500 lines, each with a quantity above zero in base units.
+
+`400 "Lines can only be added to an Expected inbound delivery."`
+
+`400 "That delivery comes from another vendor. Add lines only to an Expected delivery from the same vendor."`
+
+`400 "That delivery goes to another destination."`
+
+`400 "That delivery doesn't exist."`
+
+`400 "Counting has started on that delivery. Schedule onto another one."`
+
+`400 "A delivery comes from one vendor. Schedule each vendor's lines separately."`
+
+`400 "A purchase order line to schedule doesn't exist."`
+
+`400 "{line} isn't on order, so it can't be scheduled."`
+
+`400 "Match {line} to a material and confirm its unit conversion before scheduling it."`
+
+`400 "Only {n} of {line} is unscheduled for {owner}, so {m} can't be scheduled."`
+
+`400 "Only a will-call pickup has a collector."`
+
+In these texts `{line}` is `{sku} on PO {number}`, or `a line on PO {number}` when the line has no SKU, and the PO reads `PO (no number)` when it has no number. Each PO line, owner and release number is one delivery line, in the material's base unit. A repeat on an existing delivery grows its line. A line may name an `owner`; without one it takes the line's remainder owner. Send `expectedDate` as a calendar date (`"2026-12-20"`) and the delivery keeps that day. Send it with a time (`"2026-12-20T12:00:00.000Z"`) and the delivery keeps that moment. The call works out which you sent from the value itself, so there is no field to set for it.
+
+### An acknowledgment only updates
+
+`POST /purchase-order/acknowledgments` takes a list of 1 to 500 acknowledgments with at most 2,000 lines in all. Each names a PO by `purchaseOrderId` or by `number`, and each line a PO line by `purchaseOrderLineId` or by `sourceLineNumber`. What matches nothing comes back in `unmatched` and the rest still applies.
+
+`400 "Each line needs a purchaseOrderLineId or a sourceLineNumber."`
+
+`400 "Name the purchase order by id or by its number."`
+
+`400 "Send at most 2000 lines per request."`
+
+`400 "That purchase order line doesn't exist."`
+
+`400 "At most {n} of line {no} can be backordered. The rest has arrived, is closed short, or is on a truck that is moving or being counted."`
+
+Recording an acknowledgment updates line vendor status, backordered and closed-short quantities, a revised price, the PO's acknowledgment document and confirmed dates on a delivery that already exists. It never creates a delivery. Sending the same file again changes values in place and creates nothing.
+
+- A status in the answer replaces the line's, stamped with the answer's `source`: `acknowledgment` (the default) or `person`. A `person` answer is a status set by hand, not the vendor's answer, so it skips writing the PO's acknowledgment document. A line with no status keeps its own. `confirmIfUnconfirmed` confirms the line only when it is still unconfirmed, and is ignored beside a status.
+- A blank quantity is "not given". A backorder quantity replaces the line's backorder and `0` clears it. Closed short defaults to the reason `vendor_cant_supply`.
+- A backorder with a date comes back in `backorderOffers`, shaped as the lines of `POST /purchase-order/schedule`. Nothing is scheduled.
+- Confirmed ship and arrival dates are written to the delivery the answer names, else to the only open inbound delivery holding the line. A line with dates and no single open delivery comes back in `ambiguous`: send the answer again with `deliveryId`. When two lines confirm different dates for one delivery, neither is written and the delivery comes back in `conflictingDates`.
+
+### A backorder or a close short makes room on Expected deliveries first
+
+Closing a line short takes its quantity out of Unscheduled first, and a backorder needs its quantity Unscheduled beside it. What Unscheduled can't hold comes off the line's Expected deliveries that nobody has started counting, latest arrival first (the confirmed date, else the requested one; an undated delivery counts as latest). A delivery line that shrinks to nothing is removed from its delivery, and a delivery left with no lines is canceled. A delivery in transit or part counted keeps its quantity: that is for Reconcile to settle. An unchanged backorder moves no delivery, so sending the same answer after the backorder was scheduled leaves that delivery alone.
+
+`400 "At most {n} of line {no} can be backordered. The rest has arrived, is closed short, or is on a truck that is moving or being counted."` When the line has no number, `line {no}` reads `this line`.
+
+The answer names what moved in the answer's `value`:
+
+- `trimmedDeliveryIds`: the Expected deliveries that lost quantity and still carry something.
+- `cancelledDeliveryIds`: the deliveries it emptied and canceled.
+- `trucks`: the same deliveries named, each `{ deliveryId, identifier, name, cancelled, lines }`, where `lines` is the quantity that came off per PO line (`{ purchaseOrderLineId, quantity }`, in base units).
+- `conflictingDates`: deliveries whose lines confirmed different ship or arrival dates, each `{ deliveryId, delivery, kind, purchaseOrderLineIds }` with `kind` `ship` or `arrival`. That date is not written.
+
+The `delivery` permission isn't asked for the trimming: it follows from the line change you were already allowed to make. Writing a confirmed date on a delivery does need `delivery` update.
+
+## Common tasks
+
+### Create a purchase order
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/purchase-order" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "number": "4410", "vendorId": "<vendorId>", "lifecycleStatus": "ordered", "deliverableId": "<orderId>" }'
+```
+
+The call answers `201` with `{ "value": ... }`, the new PO as stored, without the worked-out fields (`status`, `vendorName`, the line counts, `nextExpectedArrival`, `anyLate`, `needByDate` and the other computed ones). `name` is stored, so it is returned. Its `projectId` is the order's project. Read `GET /purchase-order/{id}` for the worked-out fields.
+
+### Add a line
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/purchase-order-line" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "purchaseOrderId": "<purchaseOrderId>", "itemId": "<itemId>", "sourceLineNumber": "1", "sourceQuantity": 10, "sourceUnit": "box", "baseUnitsPerSourceUnit": 12 }'
+```
+
+The call answers `201` with `{ "value": ... }`, the new line as stored, without `quantities` or the other computed fields. Read `GET /purchase-order-line/{id}` for them.
+
+### Assign part of a line to an order
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/purchase-order-line-link" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "purchaseOrderLineId": "<purchaseOrderLineId>", "deliverableId": "<orderId>", "quantity": 24 }'
+```
+
+The call answers `201` with `{ "value": ... }`, the assignment. Remove it with `DELETE /purchase-order-line-link/{id}`, which answers `204` and returns its quantity to the line's remainder.
+
+### Schedule lines on a delivery
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/purchase-order/schedule" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "toLocationId": "<locationId>", "method": "vendor_delivery", "expectedDate": "2026-12-20T12:00:00.000Z", "lines": [{ "purchaseOrderLineId": "<purchaseOrderLineId>", "quantity": 60 }] }'
+```
+
+The call answers `200` with `{ "value": { "delivery": ..., "lines": [...] } }`: the delivery and its delivery lines.
+
+### Record a vendor acknowledgment
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/purchase-order/acknowledgments" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '[{ "number": "4410", "lines": [{ "sourceLineNumber": "1", "vendorStatus": "accepted", "confirmedArrivalDate": "2026-12-20T12:00:00.000Z" }] }]'
+```
+
+The call answers `200` with `{ "value": ... }`; among its fields are `updatedLineIds`, `updatedDeliveryIds`, `trimmedDeliveryIds`, `cancelledDeliveryIds`, `trucks`, `conflictingDates`, `ambiguous`, `backorderOffers` and `unmatched`.
+
+### Cancel or archive a purchase order
+
+`PATCH /purchase-order/{id}` with `{ "lifecycleStatus": "cancelled" }` cancels it and answers `200` with `{ "value": ... }`, the PO as stored, with `name` but without its computed fields such as `status`, `vendorName` and the line counts (read `GET /purchase-order/{id}` for them). `DELETE /purchase-order/{id}` archives it and answers `204` with no body. Both refuse as the rules above say.
+
+### Query with the filter in the body
+
+A long filter goes in the body of `POST /purchase-order/query`, `POST /purchase-order-line/query` or `POST /purchase-order-line-link/query`. The body takes the options the list takes in its query string: `filter`, `search`, `page`, `pageSize`, `orderBy`, `select`, and any field as a filter.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/purchase-order/query" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "orderIds": { "inc": ["<orderId>"] }, "pageSize": 50 }'
+```
+
+It answers `200` with `{ "values": [...], "hasMore": false }`, the same answer as `GET /purchase-order`. The same body on `POST /purchase-order-line/query` answers lines, and on `POST /purchase-order-line-link/query` answers assignments.
+
+### Count purchase orders
+
+```bash
+curl "https://api.buildingswell.com/api/v2/purchase-order/count" \
+  -H "X-API-Key: <key>"
+```
+
+```json
+{ "count": 0 }
+```
+
+## In the API
+
+Every call is signed in and needs **Purchasing** on for your organization. Permissions come from the **Purchasing** module, which grants `purchase_order`, `purchase_order_line` and `purchase_order_line_link` on each action. A refusal answers `{ "error": { "message", "code", "requestId" } }`.
+
+| You want | Call | Permission | Answers | Refused with |
+| --- | --- | --- | --- | --- |
+| List purchase orders a page at a time, or with the query in the body | `GET /purchase-order`, `POST /purchase-order/query` | `purchase_order` read | `200 { values, hasMore }` | `403 "Access denied to {subject}"` with `purchase_order` as the subject; `403 "Prices need View costs. Remove the price from the filter, sort or select, or list the fields of the purchase order line join."` |
+| List purchase order lines a page at a time, or with the query in the body | `GET /purchase-order-line`, `POST /purchase-order-line/query` | `purchase_order_line` read | `200 { values, hasMore }` | `403 "Access denied to {subject}"` with `purchase_order_line` as the subject; `403 "Prices need View costs. Remove the price from the filter, sort or select, or list the fields of the purchase order line join."` |
+| List assignments a page at a time, or with the query in the body | `GET /purchase-order-line-link`, `POST /purchase-order-line-link/query` | `purchase_order_line_link` read | `200 { values, hasMore }` | `403 "Access denied to {subject}"` with `purchase_order_line_link` as the subject; `403 "Prices need View costs. Remove the price from the filter, sort or select, or list the fields of the purchase order line join."` |
+| Count rows a filter matches, or count per value of `groupByField` | `GET /purchase-order/count`, `POST /purchase-order/count`, `POST /purchase-order/group-and-count`, and the same three on `/purchase-order-line` and `/purchase-order-line-link` | read, as above | `200 { count }`; `200 { values, hasMore }`, each `{ groupId, count }` | `403 "Access denied to {subject}"`; `403 "Prices need View costs. Remove the price from the filter, sort or select, or list the fields of the purchase order line join."` |
+| Read one | `GET /purchase-order/{id}`, `GET /purchase-order-line/{id}`, `GET /purchase-order-line-link/{id}` | read, as above | `200 { value }` | `404` when none; `403 "Access denied to {subject}"`; `400 "Invalid uuid"` |
+| Add one, or a list (all or none) | `POST /purchase-order`, `POST /purchase-order-line`, `POST /purchase-order-line-link` | `purchase_order`, `purchase_order_line` or `purchase_order_line_link` create | `201 { value }`; a list `201 { values }` | `400 "Another purchase order already has the number {number}."`; `400 "A purchase order needs a vendor and a PO number before it can be ordered."`; `400 "That order belongs to another project. A purchase order for an order takes the order's project."`; `400 "That order is archived. Restore it or pick another order."`; `400 "A purchase order line needs either a material or a description."`; `400 "A quantity can't be more than 1,000,000,000."`; `400 "That purchase order doesn't exist."`; `409 "Line {number} is already on this PO."`; `403 "Prices need View costs. Save the line without a unit price."`; `400 "Change a purchase order line's assignments one at a time."` for a list of assignments; `404 "That purchase order line doesn't exist."` for an assignment naming a line that isn't there; `400 "An assignment is for an order or a project, not both. An order's project is read from the order."`; `400 "Only {n} of this line can be assigned; {m} is on order and {k} is already assigned."`; `400 "Confirm this line's unit conversion before assigning its quantity."` |
+| Change one, or restore it with `isArchived` false | `PATCH /purchase-order/{id}`, `PATCH /purchase-order-line/{id}`, `PATCH /purchase-order-line-link/{id}` | update on the subject; delete as well when the body sets `isArchived` true (PO, line) | `200 { value }` | as adding, plus `403 "Access denied: 'update' not permitted on this purchase_order"` (or `this purchase_order_line`, `this purchase_order_line_link`) for a row outside the caller's update rows; `400 "Material has been received against this purchase order, so it can't be canceled. Close its lines short instead."`; `400 "An open delivery still carries this purchase order's lines. Cancel or remove them first."`; `400 "This purchase order's lines are on deliveries, so its vendor, order and project can't change. Move ownership on the lines instead."`; `400 "This purchase order's lines are on deliveries, so it can't go back to Draft."`; `400 "This purchase order's lines are assigned, so its order can't change. Move those assignments first."`; `400 "This purchase order's lines are assigned to orders or projects, so its project can't change. Remove those assignments first."`; `400 "An open delivery still carries this purchase order's lines, so it can't be archived."`; `400 "This line is on deliveries, so its material, conversion and presence are fixed. Change those deliveries first."`; `400 "An open delivery still expects this line. Shrink or cancel it before canceling the line."`; `400 "Only {n} of this line can be closed short: the rest of what was ordered has been received."`; `400 "Change the ordered quantity first, then close the line short."`; `400 "{n} of this line is assigned to orders, projects or stock, more than the {m} that would be left. Reduce those assignments first."`; `400 "Only {n} of this line's {owner} quantity is unscheduled, so {m} can't be moved away from it. Shrink or cancel its Expected deliveries first."`; `400 "A line can't move to another purchase order. Remove it and add it there."`; `400 "An assignment can't move to another line. Remove it and assign the other line."`; `404` when none; when the body sets `isArchived` true, `403 "Access denied: 'delete' not permitted on this purchase_order"` (or `this purchase_order_line`) for a row outside the caller's delete rows |
+| Change every PO or line a filter matches with one patch, all or none | `PATCH /purchase-order/bulk?<filter>`, `PATCH /purchase-order-line/bulk?<filter>` | update on each | `200 { values }` | as changing one; `400 { error: "No filter provided for updateMany" }` |
+| Change every assignment a filter matches | `PATCH /purchase-order-line-link/bulk`, `PUT /purchase-order-line-link/bulk` | `purchase_order_line_link` update | never succeeds | `400 "Change a purchase order line's assignments one at a time."` |
+| Add or change under a given `id` | `PUT /purchase-order/{id}?update=<field>`, `PUT /purchase-order-line/{id}?update=<field>`, `PUT /purchase-order-line-link/{id}?update=<field>`; `PUT /purchase-order/bulk` and `PUT /purchase-order-line/bulk` for a list | create when the id is new, update when it exists | `200 { value }`; `200 { values }` | as adding or changing one |
+| Archive a PO or a line | `DELETE /purchase-order/{id}`, `DELETE /purchase-order-line/{id}` | for a PO, `purchase_order` update and `purchase_order` delete; for a line, `purchase_order_line` update and `purchase_order_line` delete (the call archives the row as a `PATCH` with `isArchived` true does) | `204`; the row stays, archived | `400 "An open delivery still carries this purchase order's lines, so it can't be archived."`; `400 "This line is on deliveries, so its material, conversion and presence are fixed. Change those deliveries first."`; `403 "Action 'update' not allowed on purchase_order"` or `403 "Action 'update' not allowed on purchase_order_line"` without update; `403 "Access denied: 'update' not permitted on this purchase_order"` (or `this purchase_order_line`) for a row outside the caller's update rows; `403 "Action 'delete' not allowed on {subject}"` without delete, with `purchase_order` or `purchase_order_line` as the subject; `403 "Access denied: 'delete' not permitted on this purchase_order"` (or `this purchase_order_line`) for a row outside the caller's delete rows |
+| Remove an assignment | `DELETE /purchase-order-line-link/{id}` | `purchase_order_line_link` delete | `204`; the row is removed and its quantity returns to the remainder | `400 "Only {n} of this line's {owner} quantity is unscheduled, so {m} can't be moved away from it. Shrink or cancel its Expected deliveries first."`; `404` when none |
+| Read a PO's line quantities | `GET /purchase-order/{id}/quantities` | `purchase_order` read and `purchase_order_line` read | `200 { value: { purchaseOrderId, lines } }`, each line split per owner | `404 "Purchase order not found."` |
+| Schedule PO lines on a delivery | `POST /purchase-order/schedule` | `purchase_order_line` update, and `delivery` create (or `delivery` update on `deliveryId`) | `200 { value: { delivery, lines } }` | `400 "Only a will-call pickup has a collector."`; `400 "A purchase order line to schedule doesn't exist."`; `400 "{line} isn't on order, so it can't be scheduled."`; `400 "Match {line} to a material and confirm its unit conversion before scheduling it."`; `400 "A delivery comes from one vendor. Schedule each vendor's lines separately."`; `400 "Only {n} of {line} is unscheduled for {owner}, so {m} can't be scheduled."`; `400 "That delivery doesn't exist."`; `400 "Lines can only be added to an Expected inbound delivery."`; `400 "That delivery comes from another vendor. Add lines only to an Expected delivery from the same vendor."`; `400 "That delivery goes to another destination."`; `400 "Counting has started on that delivery. Schedule onto another one."` |
+| Rename a release; send `{ "deliveryLineIds": ["<deliveryLineId>"], "releaseNumber": "R-2" }` (1 to 500 ids; a blank or `null` number clears it) | `POST /purchase-order/{id}/release` | `purchase_order_line` update, and `delivery` update on each delivery | `200 { value }`: the renamed delivery lines | `400 "Only this purchase order's scheduled lines take its release numbers."`; `400 "An archived line isn't on a truck any more, so it has no release to change."` |
+| Move PO quantity between owners; send `{ "from": { "type": "stock" }, "to": { "type": "order", "deliverableId": "<orderId>" }, "quantity": 10 }` (an owner is `{ "type": "order", "deliverableId" }`, `{ "type": "project", "projectId" }` or `{ "type": "stock" }`) | `POST /purchase-order/lines/{id}/ownership/move` | `purchase_order_line_link` update | `200 { value }`: the line's owner rows after the move | `400 "Select a different order, project or stock to assign it to."`; `404 "That purchase order line doesn't exist."`; `400 "Confirm this line's unit conversion before assigning its quantity."`; `400 "Received quantity is already reserved and can't be reassigned here."`; `400 "Only {n} of this line is assigned to {owner}."`; `400 "Only {n} of this line is unscheduled for {owner}. The rest is on expected deliveries; reassign those delivery lines instead."`; `400 "{n} is more than is assigned to {owner} on this line."` |
+| Record vendor acknowledgments | `POST /purchase-order/acknowledgments` | `purchase_order_line` update; `purchase_order` update when an answer sends `acknowledgmentNumber` or `acknowledgmentFile`; `delivery` update when the answer writes a confirmed date on a delivery | `200 { value: { updatedLineIds, updatedDeliveryIds, trimmedDeliveryIds, cancelledDeliveryIds, trucks, conflictingDates, ambiguous, backorderOffers, unmatched } }` | `400 "Each line needs a purchaseOrderLineId or a sourceLineNumber."`; `400 "Name the purchase order by id or by its number."`; `400 "Send at most 2000 lines per request."`; `400 "That purchase order line doesn't exist."`; `400 "At most {n} of line {no} can be backordered. The rest has arrived, is closed short, or is on a truck that is moving or being counted."`; `403 "Action 'update' not allowed on purchase_order"` for an `acknowledgmentNumber` or `acknowledgmentFile` without `purchase_order` update; `403 "Prices need View costs. Save the line without a unit price."` for a `unitPrice` without View costs; the close-short refusals of a line change when an answer sets `closedShortQuantity`: `400 "Only {n} of this line can be closed short: the rest of what was ordered has been received."`, `400 "Change the ordered quantity first, then close the line short."`, `400 "{n} of this line is assigned to orders, projects or stock, more than the {m} that would be left. Reduce those assignments first."` |
+
+In `Only {n} of this line's {owner} quantity is unscheduled, ...` the owner reads `stock`, `project` or `order`. In every other message with `{owner}` (`... is unscheduled for {owner}, so {m} can't be scheduled.`, `Only {n} of this line is assigned to {owner}.`, `Only {n} of this line is unscheduled for {owner}. ...`, `{n} is more than is assigned to {owner} on this line.`) it reads `stock`, `that project` or `that order`. In the scheduling texts, `{line}` is `{sku} on PO {number}`, or `a line on PO {number}` when the line has no SKU.
+
+Permissions that are modules: `delivery` create and update come from **Logistics** or **Materials**. Prices need **View costs**, which is its own permission.
+
+{/* api-check: skip 400 "Choose where the delivery goes before scheduling it." -- the request schema requires `toLocationId` and refuses first */}
+{/* api-check: skip 400 "Pick at least one line to schedule." -- the request schema requires 1 to 500 lines and refuses first */}
+{/* api-check: skip 400 "Only {n} of {sku} on PO {number} is unscheduled for {owner}, so {n} can't be scheduled." -- materials.md words the same refusal as purchasing.md and the code do, with {line} for the line and {m} for the second number; the row quotes that text */}
+{/* api-check: skip 400 "{sku} on PO {number} isn't on order, so it can't be scheduled." -- materials.md words the same refusal as purchasing.md does, with {line} for the line; the row quotes purchasing.md's text and defines {line} below the table */}
+{/* api-check: skip 400 "Match {sku} on PO {number} to a material and confirm its unit conversion before scheduling it." -- materials.md words the same refusal as purchasing.md does, with {line} for the line; the row quotes purchasing.md's text and defines {line} below the table */}
+{/* api-check: skip 400 "Schedule a quantity above zero on each line." -- the request schema requires a positive `quantity` and refuses first */}
+{/* api-check: skip 400 "Enter a quantity greater than zero." -- the request schema requires a positive `quantity` and refuses first */}
+{/* api-check: skip permission `purchase_order_line` read -- the purchase order row lists purchase orders only */}
+{/* api-check: skip permission `purchase_order_line_link` read -- the purchase order row lists purchase orders only */}
+{/* api-check: skip permission `purchase_order` read -- the line and assignment rows list their own subject only */}
+{/* api-check: skip permission `purchase_order_line_link` read -- the purchase order line row lists lines only */}
+
+## Not in this API
+
+These routes exist on `/purchase-order` and `/purchase-order-line` and are left out here:
+
+- `POST /purchase-order/import`, `GET /purchase-order/import-template`, `POST /purchase-order-line/import`, `GET` and `POST /purchase-order/export`, `GET` and `POST /purchase-order-line/export`: spreadsheet import and export for the app's import and export screens.
+- `DELETE /purchase-order/bulk`, `DELETE /purchase-order-line/bulk`, `DELETE /purchase-order-line-link/bulk`: there is no delete-many call, and they answer `403 "Not allowed to delete many records."`.
+- `POST /purchase-order/{id}/acknowledgment/read`: it reads a document saved in the caller's own import draft (`POST /import-draft` is mounted on this API) and fills the app's Record acknowledgment drawer. It belongs to the app's import screen, so this page leaves it out. Record the answer itself with `POST /purchase-order/acknowledgments`.
+- `GET /purchase-order/outstanding`: the breakdown behind an item's On order figure, read for an app screen.
+- `GET /purchase-order/by-owner` and `GET /purchase-order/by-owner/materials`: the per-item purchasing coverage the app shows on an order or a project, read for that screen.
+- `GET /purchase-order/open-lines`: the app's Lines view across purchase orders, read for that screen.
+- `GET /purchase-order/{id}/schedule-defaults`: the destination the app's schedule drawer starts with, read for that drawer.
+- `POST /purchase-order/acknowledgments/preview`: a preview that runs `POST /purchase-order/acknowledgments` and rolls it back, so the app's assistant can show what recording would change before anyone approves it.
+
+## Related
+
+- [Inventory stock](/resources/inventory-stock): stock figures and the Outstanding, Scheduled and Unscheduled words.
+- [Deliveries](/resources/delivery) and [delivery lines](/resources/delivery-line): what a scheduled PO line becomes.
+- [Vendors](/resources/vendor), [items](/resources/item) and [BOM lines](/resources/bom-line), whose `purchaseOrderId` links to a PO by its number.
+{/* api-check: skip permission `purchase_order_line` delete -- DELETE /purchase-order/{id} archives the PO row alone; no line is deleted, so only `purchase_order` delete applies */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this purchase_order" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this purchase_order" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on purchase_order" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on purchase_order_line" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'delete' not allowed on purchase_order" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'delete' not allowed on purchase_order_line" -- packages/server/src/core/model/index.ts */}
