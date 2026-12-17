@@ -127,8 +127,6 @@ POST /concepts/deliverables
 PATCH /concepts/deliverables/:id
 POST /concepts/orders/from-route
 POST /concepts/deliverables/:id/apply-route
-POST /concepts/root/:rootId/progress/:id/plan
-POST /concepts/root/:rootId/progress/:id/apply
 ```
 
 ## Intentional doc omissions
