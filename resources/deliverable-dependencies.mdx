@@ -23,6 +23,7 @@ Every property the API returns for a dependency.
 | `lagTimeSec` | integer | Lag between the two nodes, in seconds. Negative values lead. Defaults to `0`. |
 | `isBroken` | boolean | `true` when both nodes have planned dates, the successor is neither `done` nor `closed`, and the link doesn't hold. A gap is never broken. Always `false` in a route, request or estimate. Read-only: a value you send is ignored. Defaults to `false`. |
 | `brokenBySec` | integer | How much later the successor would have to start (`fs`, `ss`) or end (`ff`, `sf`) for the link to hold, in seconds. `0` when not broken. Read-only. Defaults to `0`. |
+| `strength` | enum | How strongly the link holds in scheduling: `weak`, `medium` or `strong`. Worked out live from the levels of the two items and your organization's link strength setting, never stored. Returned on reads; a value you send is ignored. Read-only. |
 | `isArchived` | boolean | Archived links no longer affect scheduling. Defaults to `false`. |
 | `archivedAt` | date-time \| null | When the link was archived. Server-managed. |
 | `createdAt` | date-time | When the record was created. Server-managed. |

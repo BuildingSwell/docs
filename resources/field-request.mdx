@@ -79,14 +79,16 @@ Send a new link and Revoke requester access need **View requests** and either **
 
 ### A canceled or declined request refuses some calls
 
-A canceled or declined request refuses four calls: the reviewer save, an update of its root (`type` `field_request`), a create under it and a move into or out of it. Other calls, such as updating a phase under it or deleting the root, aren't refused for that reason. An approved request becomes an ordinary `order`, and only the reviewer save refuses it. Each call refuses in its own way:
+A canceled or declined request refuses every call that updates its root (`type` `field_request`), creates work under it or moves work into or out of it: the reviewer save, `PATCH` and `PUT /deliverable/{id}`, `PATCH` and `PUT /deliverable/bulk`, `POST /deliverable`, `POST /concepts/deliverables`, `POST /deliverable/move`, and a `PATCH` or `PUT` that changes `parentId`. Other calls, such as updating a phase under it or deleting the root, aren't refused for that reason. An approved request becomes an ordinary `order`, and only the reviewer save refuses it. Each call refuses in its own way:
 
 | Call | Canceled or declined request | Approved request |
 | --- | --- | --- |
 | `PATCH /field-request/<requestId>/request` (reviewer edit) | `409` | `409` |
-| `PATCH /deliverable/{id}` on the request's root | `400` | Allowed, as for any order |
-| `POST /deliverable` under the request | `400` | Allowed |
+| `PATCH` or `PUT /deliverable/{id}` on the request's root | `400` | Allowed, as for any order |
+| `PATCH` or `PUT /deliverable/bulk` with the request's root among the rows | `400` | Allowed |
+| `POST /deliverable` or `POST /concepts/deliverables` under the request | `400` | Allowed |
 | `POST /deliverable/move` into or out of the request | `400` | Allowed |
+| `PATCH` or `PUT` of `parentId` that carries work into or out of the request | `400` | Allowed |
 
 ```text
 409 "This request was canceled and can't be changed."
@@ -97,7 +99,7 @@ A canceled or declined request refuses four calls: the reviewer save, an update 
 400 "A canceled or declined request can't be changed, so work can't be moved into or out of it."
 ```
 
-The `409` texts come from the reviewer save. The canceled and declined `400` texts come from `POST /deliverable` and `PATCH /deliverable/{id}`. `POST /deliverable/move` into or out of a canceled or declined request answers the last `400`.
+The `409` texts come from the reviewer save. The canceled and declined `400` texts come from the update and create calls above. `POST /deliverable/move` and a write that changes `parentId` into or out of a canceled or declined request answer the last `400`.
 
 ## Common tasks
 
