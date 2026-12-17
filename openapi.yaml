@@ -21616,7 +21616,7 @@ components:
                 description: Tag id.
             isLeaf:
               type: boolean
-              description: '`true` when the node has no children.'
+              description: '`true` when at least one of the node''s direct children is a `stage`: a phase, a component, or an order that holds stages itself. `false` for a node with no children (a `step`, say), for a `stage`, and for a node whose stages sit further down.'
               default: true
             projectId:
               type: string

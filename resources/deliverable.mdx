@@ -128,7 +128,7 @@ All read-only. BuildingSwell derives these from the tree on every read, so anyth
 | `combinedTagIds` | string[] | Every tag anywhere beneath this node. |
 | `workerIds` | UUID[] | People assigned directly to this node. |
 | `tags` | string[] | Tags on this node itself. |
-| `isLeaf` | boolean | `true` when the node has no children. Defaults to `true`. |
+| `isLeaf` | boolean | `true` when at least one of the node's direct children is a `stage`: a phase, a component, or an order that holds stages itself. `false` for a node with no children (a `step`, say), for a `stage`, and for a node whose stages sit further down. Defaults to `true`. |
 | `projectId` | UUID \| null | Project this tree belongs to. |
 | `date` | string \| null | Effective date for the node. |
 | `isAtRisk` | boolean | `true` when the node is trending late. Defaults to `false`. |
