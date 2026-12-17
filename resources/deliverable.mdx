@@ -46,7 +46,7 @@ Every property the API returns for a deliverable.
 | `costCode` | string \| null | Cost code. Trimmed on write, and an empty string is rejected: send a non-empty string or `null`. Stored as a plain string and not validated against the [cost code list](/resources/codes). |
 | `schedule` | object \| null | Scheduled window for the node. Present on `order` nodes only. Read-only. |
 | `progress` | object \| null | Progress for the node. Present on `order` nodes only. Write it through the progress action endpoint rather than by patching this object. Read-only. |
-| `computed` | object | Values BuildingSwell derives from the tree on every read. All read-only: anything you send here is ignored. |
+| `computed` | object | Values BuildingSwell recalculates from the tree just after each write to it. All read-only: anything you send here is ignored. |
 | `alertType` | enum | Highest-priority alert state for the node. One of `on-hold` \| `late` \| `at-risk` \| `no-risk`. Derived on every read, and returned at the top level rather than inside `computed`. Read-only. |
 | `alertTypeOrdinal` | integer | `alertType` as a sortable number: 0 no-risk, 1 at-risk, 2 late, 3 on-hold. Sort on this rather than on `alertType`, whose values are not alphabetical. Read-only. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
@@ -106,7 +106,7 @@ Orders store catalog-defined values at `data.properties.<key>`. Nonempty propert
 
 ### `computed`
 
-All read-only. BuildingSwell derives these from the tree on every read, so anything you send is ignored.
+All read-only. BuildingSwell recalculates these from the tree just after each write to it, so anything you send is ignored.
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
@@ -128,7 +128,7 @@ All read-only. BuildingSwell derives these from the tree on every read, so anyth
 | `combinedTagIds` | string[] | Every tag anywhere beneath this node. |
 | `workerIds` | UUID[] | People assigned directly to this node. |
 | `tags` | string[] | Tags on this node itself. |
-| `isLeaf` | boolean | `true` when the node has no children. Defaults to `true`. |
+| `isLeaf` | boolean | `true` when at least one direct child is a `stage`, whatever the node's own type. `false` otherwise: for a node with no children, for a node whose only children are steps or QC steps, and for a node whose stages sit further down. Despite its name, `isLeaf` doesn't mean the node has no children. Reads `true` only until the node's computed fields are first calculated, which happens just after it's created. |
 | `projectId` | UUID \| null | Project this tree belongs to. |
 | `date` | string \| null | Effective date for the node. |
 | `isAtRisk` | boolean | `true` when the node is trending late. Defaults to `false`. |
@@ -147,8 +147,8 @@ All read-only. BuildingSwell derives these from the tree on every read, so anyth
 | `containsBrokenLink` | boolean | `true` when a broken dependency link leads to this node or a node beneath it. Defaults to `false`. |
 
 <Note>
-  `alertType` and `alertTypeOrdinal` are derived the same way but are returned at
-  the **top level** of the record, not inside `computed`. They are in the
+  `alertType` and `alertTypeOrdinal` are derived on every read instead, and are
+  returned at the **top level** of the record, not inside `computed`. They are in the
   [field table](#fields) above.
 </Note>
 
