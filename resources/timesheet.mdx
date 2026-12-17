@@ -406,12 +406,13 @@ archived task or one under a route template.
 ```
 
 Time goes on a stage or an overhead, never on an order or a project. The Check-in
-writes, `POST /deliverable/work-sessions/office-time`,
-`POST /deliverable/work-sessions/save-day` and `POST /timesheet/assign-task`, refuse a
-task that is not loggable with `400`: it
-names the task and says it is not a stage or overhead, is archived, belongs to a
-route template, or is part of a request or estimate that is not yet approved or
-won.
+writes `POST /deliverable/work-sessions/office-time`,
+`POST /deliverable/work-sessions/save-day` and `POST /timesheet/assign-task` refuse
+new time on a task that is not loggable, with a `400` that names the task and says
+why: it is not a stage or overhead, is archived, belongs to a route template, or is
+part of a request or estimate that is not yet approved or won. Office-time and
+save-day still let you change time the person's day already holds on an archived
+task or one that is not a stage, and taking time off a task is never refused for these reasons.
 
 ### Common tasks
 
