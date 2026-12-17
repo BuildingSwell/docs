@@ -25,7 +25,7 @@ Every property the API returns for a document.
 | `isArchived` | boolean | Archive state. |
 | `metadata` | object | Document metadata. |
 | `appUserId` | UUID \| null | Who uploaded the document. |
-| `deliverableDocument` | boolean | `true` when the document is scoped to a specific deliverable rather than the whole order. |
+| `deliverableDocument` | boolean | `true` when the file is a build document, which the Documents tab lists. |
 | `lastModifiedAt` | date-time \| null | When the underlying file last changed. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
 | `updatedAt` | date-time | When the record last changed. Server-managed. |
@@ -38,7 +38,7 @@ Every property the API returns for a document.
 
 ## Download links
 
-A document no longer carries `documentKey` or `documentUrl`. The storage key and the time-limited download link are on its versions: read them from `GET /document/{id}/hub-detail`. Links expire, so store the `documentKey` and re-read the document when you need a fresh link.
+A document no longer carries `documentKey` or `documentUrl`. The storage key and the time-limited download link are on its versions: read them from `GET /document/{id}/hub-detail`. Links expire, so store the `documentKey` and re-read `GET /document/{id}/hub-detail` when you need a fresh link.
 
 ## Generic writes
 
