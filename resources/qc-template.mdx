@@ -1,11 +1,11 @@
 ---
 title: "QC template"
-description: "Published versions of QC templates."
+description: "Versions of form templates: their questions, approval settings and due dates."
 ---
 
-A QC template version is the set of questions an inspection set gets filled from.
-Templates are versioned, so this resource lists versions rather than templates:
-`qcTemplateId` is the template, and `versionNumber` is the revision.
+A QC template version (**Template** and **Version** in the app, type `qc-template`) is the set of questions an inspection set gets filled from, with the settings that go with them: approval, due dates and who is assigned. Templates are versioned, so this resource lists versions rather than templates: `qcTemplateId` is the template, and `versionNumber` is the revision. A published version never changes. Editing a live template starts a new draft version, and a new entry starts on the highest-numbered published version.
+
+Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`; a call without the permission it needs answers `403` with `missingPermissions`. Reads need `qc_template_version` read. **Form Templates** grants it, and so do **Form Entries**, **Form Triggers**, **Form Schedules**, **Form Follow-ups**, **Orders**, **View requests**, **Manage estimates** and **View budgets**.
 
 **Search columns:** `name`
 
@@ -25,8 +25,20 @@ Every property the API returns for a QC template version.
 | `requiresPassFail` | boolean | `true` when the template ends in a pass/fail verdict rather than being questions-only. Read-only. |
 | `externallyFillable` | boolean | `true` when the set can be filled by someone outside your organization. Defaults to `false`. Read-only. |
 | `captureLocationOnSubmit` | boolean | `true` when submitting a set records the submitter's location. Defaults to `false`. Read-only. |
+| `requiresApproval` | boolean | `true` when entries from this version are decided by signatures, never by Pass or Fail. Read-only. |
+| `approvalMode` | enum | How signatures add up: `any_one`, `all` or `ordered`. Read-only. |
+| `defaultApprovers` | UUID[] | User ids and role ids new entries take as their approvers. Read-only. |
+| `nudgeAfterHours` | number \| null | Hours before an unanswered request reminds its approvers. `null` means never. Read-only. |
+| `nudgeRepeats` | boolean | `true` to repeat the reminder every `nudgeAfterHours`. Read-only. |
+| `escalateAfterNudges` | number \| null | Reminders before the request escalates. `null` means never. Read-only. |
+| `escalationTarget` | UUID \| null | Who an escalation goes to. Read-only. |
+| `dueOffsetDays` | number \| null | Days after an entry starts that it is due. `null` means no due date. Read-only. |
+| `reminderLeadDays` | number[] | Days before the due date that reminders go. Read-only. |
+| `defaultAssignees` | UUID[] | User ids and role ids new entries take as their assignees. Read-only. |
+| `isFieldRequestForm` | boolean | `true` when the version is a field request form. It never combines with `requiresPassFail`. Read-only. |
+| `documentControl` | object \| null | The override for the header the printed form shows. `null` uses the organization's. Read-only. |
 | `questions` | object[] \| null | The template's questions, in display order. See [`questions`](#questions) below. Read-only. |
-| `template` | object | The parent template this version belongs to: `id`, `organizationId`, `createdAt`, `updatedAt`. The same id as `qcTemplateId`. Read-only. |
+| `template` | object | The parent template this version belongs to: `id`, `isArchived`, `archivedAt`, `archivedById`, `defaultCategoryId` and `defaultSubcategoryId`. The same id as `qcTemplateId`. Read-only. |
 | `createdAt` | date-time | When the version was created. Read-only. |
 | `updatedAt` | date-time | When the version last changed. Read-only. |
 
@@ -40,7 +52,15 @@ An array, in the order the questions are shown. Each entry:
 | `type` | string | How the question is answered, for example `text`. Set by the template editor. |
 | `title` | string | The question itself. |
 | `description` | string | Extra guidance for whoever fills it in. Empty when unset. |
-| `options` | object[] | Choices for the question, each `{ id, title }`. Present even for types that take no choices, where the titles are empty. |
+| `options` | object[] | Choices for the question, each `{ id, title }`, and `writeIn` on a write-in choice. Present even for types that take no choices, where the titles are empty. |
+| `required` | boolean | `true` when the question must be answered. Present when set. |
+| `minPhotos`, `minDocuments` | number | The fewest photos or documents a question needs. Present when set. |
+| `unit`, `decimals` | string, number | A `number` question's unit and the decimals it is shown and compared at. Present when set. |
+| `presentation` | enum | How a choice question is shown: `auto`, `buttons`, `dropdown` or `list`. Present when set. |
+| `includeTime`, `roleId`, `defaultToCurrentUser`, `restrictToWorkers` | | Per-type settings, such as a date question's time or a person question's default. Present when set. |
+| `media` | object | A file attached to an `instruction` block: `image` and `document`, each `{ key, name }`. Present when set. |
+| `mapping` | object | On a field request form, where the answer lands on the request. Present when set. |
+| `rules` | object[] | The question's validation rules. See [`rules`](#rules). Present when set. |
 
 ```json
 [
@@ -54,16 +74,59 @@ An array, in the order the questions are shown. Each entry:
 ]
 ```
 
+### `rules`
+
+Each entry of a question's `rules` is a validation rule, checked against the filled answers.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | string | Unique id of the rule. |
+| `operator` | enum | `answered`, `equals`, `contains`, `matches`, `is`, `isNot`, `includes`, `excludes`, `photoCount`, `signed`, `min`, `max` or `tolerance`. |
+| `severity` | enum | `warn` never holds anything. `block` holds finishing an inspection, a request for approval and approving, only when the organization has `formsValidationEnforcementEnabled` on. |
+| `message` | string | Up to 200 characters. Optional. |
+| `columnId` | string | The table column a rule on a table question applies to. Optional. |
+| `params` | object | What the operator compares against. Its shape depends on `operator`. Optional. |
+
 <Warning>
-  **Read and delete only.** `POST /qc-template` always fails server-side, and
-  `PATCH /qc-template/{id}` accepts the request but writes nothing. Build and edit
-  templates in the BuildingSwell app, and use this resource to read and to remove
-  versions.
+  **Read only.** This resource registers only the reads below. The standard write routes aren't registered, so there is no create, update, upsert or delete: build and edit templates in the BuildingSwell app, and use this resource to read versions. There is no call that deletes a template version.
 </Warning>
 
 Available endpoints: `GET /qc-template`, `GET /qc-template/{id}`,
-`GET /qc-template/count`, `POST /qc-template/count`, `POST /qc-template/query`,
-`POST /qc-template/group-and-count`, and `DELETE /qc-template/{id}`.
+`GET /qc-template/by-template`, `GET /qc-template/count`, `POST /qc-template/count`, `POST /qc-template/query`,
+`POST /qc-template/group-and-count`.
+
+## One row per template
+
+`GET /qc-template/by-template` answers one row per template: its latest published version, searchable by name with `search` and filterable by the version's fields. A template with no published version is left out, and archived templates are left out unless you send `includeArchived=true`. `select` may name columns only: an aggregate answers `400 "by-template selects columns only."`. It needs the same **Form Templates** read as the list.
+
+```bash
+curl "https://api.buildingswell.com/api/v2/qc-template/by-template?select=id,qcTemplateId,name&pageSize=2" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+A real answer, with the template's id fields left out of `template`:
+
+```json
+{
+  "values": [
+    {
+      "id": "<versionId>",
+      "qcTemplateId": "<templateId>",
+      "name": "Daily safety check",
+      "versionNumber": 1,
+      "template": { "id": "<templateId>", "isArchived": false }
+    },
+    {
+      "id": "<versionId>",
+      "qcTemplateId": "<templateId>",
+      "name": "Daily toolbox talk",
+      "versionNumber": 1,
+      "template": { "id": "<templateId>", "isArchived": false }
+    }
+  ],
+  "hasMore": true
+}
+```
 
 ## Pass/fail versus questions-only
 
@@ -80,14 +143,12 @@ you only want versions in use:
 GET /qc-template?isDraft=false
 ```
 
-## Deleting
+## Approval settings
 
-<Warning>
-  **`DELETE /qc-template/{id}` is destructive.**
+A version asks for approval with `requiresApproval` and sets how it works with `approvalMode`, `defaultApprovers` and an optional reminder and escalation ladder (`nudgeAfterHours`, `nudgeRepeats`, `escalateAfterNudges`, `escalationTarget`). Each entry takes these settings from the version it was filled on, so a template edit reaches no request already open. A version can use the Overall check (`requiresPassFail`), approval (`requiresApproval`) or be a field request form (`isFieldRequestForm`). Approval and field request forms never combine with the Overall check.
 
-  Permanently removes the template version. This cannot be undone.
+## Related
 
-  QC sets reference a version through `templateId`, and that link is `ON DELETE RESTRICT`, so the call comes back as `409` while any set still points at this version.
-</Warning>
-
-See [archiving and deleting](/guides/archiving-and-deleting) for the full picture across resources.
+- [QC inspection set](/resources/qc-inspection-set) lists the forms filled from a version.
+- [Form schedules](/resources/form-schedule) and [form follow-up rules](/resources/form-followup-rule) name templates.
+- [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
