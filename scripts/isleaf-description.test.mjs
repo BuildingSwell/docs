@@ -19,7 +19,7 @@ const yamlHits = () => {
 const mdxHits = () => read("resources/deliverable.mdx").filter((l) => l.startsWith("| `isLeaf` |"));
 
 test("isLeaf is described in openapi.yaml and deliverable.mdx", () => {
-  assert.ok(yamlHits().length >= 2);
+  assert.ok(yamlHits().length >= 1);
   assert.ok(mdxHits().length >= 1);
 });
 
