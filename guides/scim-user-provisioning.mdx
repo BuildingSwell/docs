@@ -134,7 +134,7 @@ The paths understood are `userName`, `externalId`, `displayName`, `active`, `nam
 
 - A changed `userName` that is an email address, and differs from the work email, must be able to sign in too, even when the work email stays the same: the same check as for a new address, with the same `400 "BuildingSwell can't sign in addresses on <domain> yet. Ask BuildingSwell to add the domain to your organization's single sign-on, then retry."`. A `userName` that is not an email address skips the check.
 - A changed work email moves the login to the new address when the account belongs to your organization alone and the SSO setting is on. The new address must be able to sign in as for provisioning. Otherwise `409 "Email cannot be changed because this account belongs to multiple organizations."` or `400 "Email cannot be changed for a password-based account."`.
-- The login's name changes only when the account belongs to one organization.
+- The login's name changes only when the account belongs to one organization. A `PUT` or `PATCH` that carries no `displayName` and no name resets that login's display name to `userName`.
 - `active: false` deactivates the member and `active: true` reactivates them. Neither changes the role.
 
 {/* api-check: skip 400 "The PatchOp schema is required." -- the server answers 400 "The SCIM request body is invalid." for a PATCH without the PatchOp schema (scim/router.ts parseBody) */}

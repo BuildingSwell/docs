@@ -75,6 +75,8 @@ location, the location with the most on hand. With no stock on hand, the no-stoc
 rules run, then the department's fallback location. A use never draws from
 another order's staging. When nothing is found the request is rejected:
 
+Only an organization with no department can have nowhere to draw from, because every department has a catch-all location. The call then answers:
+
 ```text
 400 "{sku} has nowhere to draw from. Pick a location, or set a default in Company settings."
 ```

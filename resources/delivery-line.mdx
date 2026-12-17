@@ -34,7 +34,7 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `rawDescription` | string \| null | Optional on create; see constraints below. |
 | `notes` | string \| null | Optional on create; see constraints below. |
 | `notInInventory` | boolean | An item not in inventory: recorded, never stock. Optional on create. |
-| `purchaseOrderLineId` | uuid \| null | The purchase order line this line receives against. Optional on create; see constraints below. |
+| `purchaseOrderLineId` | uuid \| null | The purchase order line this line receives against. Optional on create, but a create that sends a non-null value answers `400 "Schedule and assign purchase order lines from the purchase order, not the delivery line."`; schedule the line from the purchase order instead. |
 | `projectId` | uuid \| null | The project the line is for. Optional on create; see constraints below. |
 | `orderDeliverableId` | uuid \| null | The order (`type` `order` deliverable) the line is for. Optional on create; see constraints below. |
 | `releaseNumber` | string \| null | The buyer's release number this line was scheduled under. Trimmed, at most 100 characters. Optional on create. |

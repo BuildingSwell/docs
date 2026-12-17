@@ -168,7 +168,7 @@ are not one of them: `DELETE /worker/{id}` returns `403`.
 
 ## Why a delete comes back as 409
 
-A `409` with `code: "FK_VIOLATION"` means another record still points at the one
+A foreign-key `409` with `code: "FK_VIOLATION"` means another record still points at the one
 you are deleting, and the database is protecting it:
 
 ```json
@@ -180,8 +180,8 @@ you are deleting, and the database is protecting it:
 }
 ```
 
-The one you will actually hit is a project, which always owns a Jobsite. The answer
-is to archive, or to remove the referencing records first.
+The foreign-key `409` you will actually hit is a project, which always owns a Jobsite. The answer
+is to archive, or to remove the referencing records first. Other `409`s carry their own message: archiving a shift that is a department's default shift answers `409 "This shift is set as the default shift for a department and cannot be archived."`, and deleting an approved QC inspection set answers `409 "This form was approved, so it can't be deleted."` (a set with approval signatures: `409 "This form carries approval signatures, so it can't be deleted."`).
 
 ## Picking between them
 

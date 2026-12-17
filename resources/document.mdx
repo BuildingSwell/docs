@@ -79,7 +79,7 @@ explicit `deliverableDocument` filter on the generic list endpoint.
 | `POST /document/{id}/versions` | `{ name, documentKey?, documentUrl?, versionLabel?, mimeType?, lastModifiedAt? }`; returns `201 { value }` with the version. |
 | `POST /document/{id}/versions/{versionId}/archive` | No body; returns `{ value: { id, isArchived, currentVersionId } }`. |
 | `POST /document/{id}/versions/{versionId}/set-current` | No body; returns `{ value: { id, currentVersionId } }`. |
-| `POST /document/{id}/links` | `{ "entityType": "deliverable", "entityId": "<uuid>" }`; returns `201 { value }` with the link. |
+| `POST /document/{id}/links` | `{ "entityType": "deliverable", "entityId": "<uuid>" }`; `entityType` is always `"deliverable"`, also when `entityId` is a delivery (the link is stored as a `delivery` link); returns `201 { value }` with the link. |
 | `DELETE /document/links/{linkId}` | Removes the link, preserving the document; returns `204`. |
 | `POST /document/{id}/copy-mode` | `{ "copyMode": "none" }`, `copy`, or `reference`; returns `{ value }`. |
 
