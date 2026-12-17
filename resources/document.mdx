@@ -113,7 +113,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/document/entity/delivery/<del
 
 An entry needs a file (`documentKey` of a file already in storage) or both a `metadata.paperworkType` (`packing_slip`, `advance_ship_notice`, `bill_of_lading`, `proof_of_delivery` or `acknowledgment`) and a `documentNumber`. The same paper (type, issuer without regard to capital letters, and number) already recorded in your organization is reused: it is linked here and answers `alreadyRecorded` `true`, with `recordedOn` naming the other records you can read. A match needs an issuer. The call answers `201` with `values`, one entry per paper, each with `alreadyRecorded` and `recordedOn` among its fields.
 
-`GET /document/entity/delivery/<deliveryId>` answered `{ "values": [] }` for a delivery with no paperwork on main's BTS environment.
+`GET /document/entity/delivery/<deliveryId>` answers `{ "values": [] }` for a delivery with no paperwork.
 
 {/* api-check: code 403 "Action 'read' not allowed on purchase_order" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Action 'update' not allowed on purchase_order" -- packages/server/src/core/model/index.ts */}
