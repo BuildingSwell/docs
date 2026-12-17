@@ -111,6 +111,7 @@
               "resources/inventory-transaction",
               "resources/inventory-allocation",
               "resources/bom-line",
+              "resources/purchase-order",
               "resources/production-output",
               "resources/unit-measure",
               "resources/vendor",
