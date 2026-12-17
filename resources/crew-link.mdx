@@ -44,7 +44,7 @@ While the company setting "Ask users to link themselves to a crew member" is off
 
 ### Names match without accents, case or punctuation
 
-Two names match when they are equal after removing accents, lowering case, turning each run of punctuation or spaces into one space and trimming: "jose garcia" matches "José García", and "O'Brien" matches "O Brien". A login's name can match only if something is left after that. Matching uses names only.
+Two names match when they are equal after removing accents, lowering case, turning each run of punctuation or spaces into one space and trimming: "jose garcia" matches "José García", and "O'Brien" matches "O Brien". A login's name can match only if something is left after that. Matching uses names only. A login named with an email address, such as `jsmith@acme.com`, is compared as `jsmith acme com`, and it can never add itself to People: `canCreate` is `false` and `POST /crew-link/me` refuses it.
 
 ### A match is one, several, taken or none
 
@@ -91,7 +91,7 @@ curl "https://api.buildingswell.com/api/v2/crew-link/me" \
 
 `PUT /crew-link/me` with `{ "workerId": "<workerId>" }` links the signed-in member's own login to a person. It answers `200` with `{ "value": { "workerId", "workerName" } }`. It needs no People permission and names no other login.
 
-These calls act on the caller's own login, so they are for a member signed in to the app. An `X-API-Key` call is no member: it is refused `404 "User is not an active member of this organization."`. An integration links people with `PUT /crew-link/workers/<workerId>/user` or [`POST /crew-link/batch`](#link-or-add-many-logins).
+These calls act on the caller's own login, so they are for a member signed in to the app. An `X-API-Key` call is no member: while the company setting is on it is refused `404 "User is not an active member of this organization."`, and while it is off the setting's `403` comes first. An integration links people with `PUT /crew-link/workers/<workerId>/user` or [`POST /crew-link/batch`](#link-or-add-many-logins).
 
 ### Add yourself to People
 
