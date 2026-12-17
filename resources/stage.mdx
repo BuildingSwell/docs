@@ -42,9 +42,8 @@ Every property the API returns for a stage.
 
 ## Capacity
 
-`maxOrderCapacity` is how many orders the station holds at once. Planning uses it
-to tell you when a station is oversubscribed, so a value of `0` means the station
-takes no work rather than unlimited work.
+`maxOrderCapacity` is how many orders the station takes at once, a whole number of
+zero or more. It counts orders, not units of work done side by side.
 
 ## What you can write
 
