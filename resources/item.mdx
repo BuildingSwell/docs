@@ -67,7 +67,7 @@ An item with `isConsumable`, `shipLoose`, or `trackedOnly` set does not reserve 
 
 ## Own parts
 
-An item with an `ownerDeliverableId` is an own part: its SKU is unique only on that route or order, other orders never see it, and the shared item lists leave it out. Its stock stays on its order and out of storage and location totals, which `isLocal` on [inventory stock](/resources/inventory-stock) shows. A catalog item has no owner. Create an own part with `ownerDeliverableId` on `POST /item`, or share it to the catalog by sending `"ownerDeliverableId": null` on `PATCH /item/{id}`. The owner must be a top-level route or order, and a create that names any other deliverable is refused. The owner can be cleared, never set or moved afterward.
+An item with an `ownerDeliverableId` is an own part: its SKU is unique only on that route or order, other orders never see it, except the orders built from the route that owns it, and the shared item lists leave it out. Its stock stays on its order and out of storage and location totals, which `isLocal` on [inventory stock](/resources/inventory-stock) shows. A catalog item has no owner. Create an own part with `ownerDeliverableId` on `POST /item`, or share it to the catalog by sending `"ownerDeliverableId": null` on `PATCH /item/{id}`. The owner must be a top-level route or order, and a create that names any other deliverable is refused. The owner can be cleared, never set or moved afterward.
 
 ```text
 400 "An item's owner can only be cleared."

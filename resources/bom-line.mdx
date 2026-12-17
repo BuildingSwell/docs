@@ -57,7 +57,7 @@ The name and unit default from the item.
 | Line field | Notes |
 | --- | --- |
 | `flow` | `made`, `processed` or `used`. Required. A project takes `used` lines only. |
-| `itemId` or `newItem` | Send one. `newItem` is `{ sku, name?, type }` with `type` one of `raw_material`, `purchased`, `manufactured`. The SKU names the order's or route's own part first, then one its routes own, then the catalog item. When no item has the SKU, the call creates one: on an order or a route it is an [own part](/resources/item#own-parts) of that order or route, which the shared item lists leave out and other orders never see; on a project it is a catalog item. Only the project call creates catalog items. |
+| `itemId` or `newItem` | Send one. `newItem` is `{ sku, name?, type }` with `type` one of `raw_material`, `purchased`, `manufactured`. The SKU names the order's or route's own part first, then one its routes own, then the catalog item. When no item has the SKU, the call creates one: on an order or a route it is an [own part](/resources/item#own-parts) of that order or route, which the shared item lists leave out and other orders never see, except the orders built from that route; on a project it is a catalog item. Only the project call creates catalog items. |
 | `quantity` | Above 0. Required. On a route it is per order unit. |
 | `nodeDeliverableId` | The stage or step the line is placed at, or `null` for the owner level. Required. |
 | `source` | `new` or `order_level`. `order_level` is refused on a route. |

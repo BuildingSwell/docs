@@ -80,7 +80,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/inventory-transaction/stock-c
 400 "That location no longer exists."
 400 "That location is archived. Restore it or pick another."
 400 "{line}: A count can't be more than 1,000,000,000."
-404 "{line}: Material not found."
+404 "Line {n}: Material not found."
 403 "{line}: Access denied: 'update' not permitted on this item"
 ```
 
