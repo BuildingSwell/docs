@@ -35,7 +35,7 @@ Every property the API returns for a project.
 Only `name` is required:
 
 ```bash
-curl -X POST "https://app.buildingswell.com/api/v2/project" \
+curl -X POST "https://api.buildingswell.com/api/v2/project" \
   -H "X-API-Key: <key>" -H "Content-Type: application/json" \
   -d '{ "name": "Warehouse A", "costCode": "WH-A" }'
 ```
@@ -53,7 +53,7 @@ create the Jobsite yourself.
 Pass an address on create and it lands on that Jobsite:
 
 ```bash
-curl -X POST "https://app.buildingswell.com/api/v2/project" \
+curl -X POST "https://api.buildingswell.com/api/v2/project" \
   -H "X-API-Key: <key>" -H "Content-Type: application/json" \
   -d '{
         "name": "Warehouse A",
@@ -71,9 +71,19 @@ curl -X POST "https://app.buildingswell.com/api/v2/project" \
 
 - Every field inside it is optional, so a partial address is fine.
 - `country` accepts `US` and `CA`.
-- `PATCH`, `PUT`, and the bulk routes ignore the field rather than rejecting it.
+- `PATCH` refuses it with `400 "Unrecognized key(s) in object: 'jobsiteAddress'"`. `PUT` drops it.
 - It never comes back in a project response. Send the object with all fields
   blank, or leave it out, and the Jobsite is created without an address.
+
+Pass `jobsiteCoordinates` on create to place the Jobsite on the map:
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/project" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "name": "Warehouse A", "jobsiteCoordinates": { "latitude": 41.6528, "longitude": -83.5379 } }'
+```
+
+`jobsiteCoordinates` is create-only too. It needs both `latitude` (-90 to 90) and `longitude` (-180 to 180), or neither. `PATCH` refuses it with `400 "Unrecognized key(s) in object: 'jobsiteCoordinates'"`, `PUT` drops it, and it never comes back in a project response. A create answers `201 { value }` with the project.
 
 ## What you can write
 
@@ -89,10 +99,11 @@ Everything else in the table above is set by BuildingSwell.
 | `actualEndDate` | Optional | Yes |
 | `costCode` | Optional | Yes |
 | `jobsiteAddress` | Optional | No, create only |
+| `jobsiteCoordinates` | Optional | No, create only |
 
 ## Archive and restore
 
-There is no separate archive endpoint. Flip `isArchived` with a `PATCH`, and BuildingSwell handles the rest.
+Flip `isArchived` with a `PATCH`, and BuildingSwell handles the rest. `DELETE /project/{id}` archives too (see [Deleting](#deleting)).
 
 ```bash
 # Archive
@@ -108,6 +119,9 @@ When you archive:
 
 - `name` and `identifier` both get an ` - (archived <timestamp>)` suffix, where `<timestamp>` is the archive time in epoch milliseconds, so they stop colliding with your active projects. Match the suffix with a pattern, not a literal string.
 - `archivedAt` is stamped with the current time.
+- Every material reservation the project holds goes back to stock, logged as an archive. A restore doesn't take them back.
+
+Archiving needs the delete capability on projects (`project_v2`) as well as update: a role with update only is refused with `403 "Action 'delete' not allowed on project_v2"`.
 
 When you restore, the suffix comes off. If an active project has taken the original name or identifier in the meantime, the next free variant is used instead, for example `Warehouse A (1)`.
 
@@ -119,14 +133,8 @@ GET /project?isArchived=true
 
 ## Deleting
 
-<Warning>
-  **`DELETE /project/{id}` is destructive.**
+`DELETE /project/{id}` archives the project, exactly as `PATCH /project/{id}` with `{ "isArchived": true }` does: the same suffix on `name` and `identifier`, and the same release of reservations. It answers `204` with no body, and `204` again on a project that is already archived, which it leaves unchanged. No call deletes a project for good.
 
-  Permanently removes the project row. This is not the archive operation and it cannot be undone.
-
-  In practice this call fails with `409` for any project created through the API or the app. Every project owns at least one Jobsite location, and that link is `ON DELETE RESTRICT`, so the database refuses the delete while the Jobsite exists. Archive the project instead: `PATCH /project/{id}` with `{ "isArchived": true }`.
-
-  If the delete does go through, `qc_inspection_set.projectId` on any related QC entry is set to `null` and the entry itself is kept.
-</Warning>
+It needs the delete and update capabilities on projects (`project_v2`), and answers `403 "Action 'delete' not allowed on project_v2"` without delete, or `403 "Action 'update' not allowed on project_v2"` without update.
 
 See [archiving and deleting](/guides/archiving-and-deleting) for the full picture across resources.
