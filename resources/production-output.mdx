@@ -99,45 +99,6 @@ Correct a recorded actual with `POST /production/adjust-actual`: `{ "stampDelive
 
 ## Record what is still owed
 
-`GET /production/node/{id}/remaining?fraction=<0 to 1>` previews what completing an order node (order, phase, component, stage or step) would record: what is still owed under it, per node, and the materials that need a location. It needs item read and answers `200` with `{ "value": { "nodes": [...], "needsLocation": [...] } }`. `fraction` is above 0 and at most 1, for units sent ahead as a share of the node. An unknown node answers both lists empty.
-
-```bash
-curl "https://api.buildingswell.com/api/v2/production/node/<orderId>/remaining" \
-  -H "X-API-Key: $BSWL_API_KEY"
-```
-
-```json
-{
-  "value": {
-    "nodes": [
-      {
-        "deliverableId": "<nodeId>",
-        "label": "Cut",
-        "used": [
-          {
-            "itemId": "<itemId>",
-            "sku": "STR-002",
-            "name": "Galvanized strut 41 x 41 mm",
-            "quantity": 8,
-            "planned": 8,
-            "recorded": 0,
-            "unitMeasureId": "<unitMeasureId>",
-            "unitLabel": "FT",
-            "fromLocationId": "<locationId>",
-            "locationChoices": []
-          }
-        ],
-        "made": [],
-        "processed": []
-      }
-    ],
-    "needsLocation": []
-  }
-}
-```
-
-That answer is main's test data, shortened to the first node of three: each node lists what it still owes in `used`, `made` and `processed`.
-
 `POST /production/node/{id}/record-remaining` takes `{ "fraction"?, "locationByItem"?, "itemIds"? }` and records what is still owed under the node in one transaction. `locationByItem` maps an item id to the location it was drawn from. A material with nowhere to draw from is skipped and returned in `needsLocation` instead of refusing; post it again with `itemIds` and `locationByItem`. It needs item update and answers `200` with `{ "value": { "used", "made", "processed", "needsLocation", "deliverableId", "label" } }`. It is refused with the consume and produce refusals above. A finished order needs nothing: it records nothing.
 
 ```bash
