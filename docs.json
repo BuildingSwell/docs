@@ -119,6 +119,14 @@
             ]
           },
           {
+            "group": "Requests and estimates",
+            "icon": "inbox",
+            "pages": [
+              "resources/field-request",
+              "resources/estimate"
+            ]
+          },
+          {
             "group": "Delivery",
             "icon": "truck",
             "pages": [
