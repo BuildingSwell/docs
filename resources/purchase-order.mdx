@@ -118,7 +118,7 @@ A PO made with no number takes the minted `PO-00012` style number. Clearing the 
   Most ERP systems scope a PO number to the vendor. Here it is one list per shop.
 </Note>
 
-### A person moves a PO between draft, ordered and cancelled
+### A person moves a PO between draft, ordered and canceled
 
 `lifecycleStatus` is `draft`, `ordered` or `cancelled`, and a person sets it with `PATCH /purchase-order/{id}`. New POs are `draft` unless the request says otherwise. `partially_received` and `received` come only from receipts, and no request sets them.
 
@@ -138,7 +138,7 @@ Canceling is refused while material is on the PO or an open delivery still carri
 
 ### Once a PO's lines ride a delivery, who it is for is fixed
 
-While any of a PO's lines is on a delivery that isn't cancelled, the PO's vendor, order and project can't change, and it can't go back to `draft`.
+While any of a PO's lines is on a delivery that isn't canceled, the PO's vendor, order and project can't change, and it can't go back to `draft`.
 
 `400 "This purchase order's lines are on deliveries, so its vendor, order and project can't change. Move ownership on the lines instead."`
 
@@ -194,13 +194,13 @@ When you omit `baseUnitsPerSourceUnit`, it fills from a known pairing of the mat
 
 ### A line on a delivery keeps its material and conversion
 
-While any delivery that isn't cancelled carries a line, changing its material, clearing its conversion or archiving it refuses with:
+While any delivery that isn't canceled carries a line, changing its material, clearing its conversion or archiving it refuses with:
 
 `400 "This line is on deliveries, so its material, conversion and presence are fixed. Change those deliveries first."`
 
 ### A line can't be canceled while a delivery still expects it
 
-Setting `cancelledAt` refuses while any delivery that isn't received or cancelled carries the line. A canceled line leaves Outstanding, and what was received stays.
+Setting `cancelledAt` refuses while any delivery that isn't received or canceled carries the line. A canceled line leaves Outstanding, and what was received stays.
 
 `400 "An open delivery still expects this line. Shrink or cancel it before canceling the line."`
 
