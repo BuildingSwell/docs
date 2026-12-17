@@ -300,7 +300,7 @@ Shrinking or removing an assignment, or moving quantity between owners, takes qu
 
 `400 "Only a will-call pickup has a collector."`
 
-Each PO line, owner and release number is one delivery line, in the material's base unit. A repeat on an existing delivery grows its line. A line may name an `owner`; without one it takes the line's remainder owner. Send `expectedDate` as a calendar date (`"2026-12-20"`) and the delivery keeps that day. Send it with a time (`"2026-12-20T12:00:00.000Z"`) and the delivery keeps that moment. The call works out which you sent from the value itself, so there is no field to set for it.
+In these texts `{line}` is `{sku} on PO {number}`, or `a line on PO {number}` when the line has no SKU. Each PO line, owner and release number is one delivery line, in the material's base unit. A repeat on an existing delivery grows its line. A line may name an `owner`; without one it takes the line's remainder owner. Send `expectedDate` as a calendar date (`"2026-12-20"`) and the delivery keeps that day. Send it with a time (`"2026-12-20T12:00:00.000Z"`) and the delivery keeps that moment. The call works out which you sent from the value itself, so there is no field to set for it.
 
 ### An acknowledgment only updates
 

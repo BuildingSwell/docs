@@ -77,9 +77,9 @@ A requester link opens one request's page. Links stop working 30 days after the 
 
 Send a new link and Revoke requester access need **View requests** and either **Review requests** or **Intake settings**.
 
-### Requests that are over can't be changed
+### A canceled or declined request refuses some calls
 
-A canceled or declined request is read only: its root (`type` `field_request`) and everything new under it. An approved request becomes an ordinary `order`, and only the reviewer save refuses it. Each call refuses in its own way:
+A canceled or declined request refuses four calls: the reviewer save, an update of its root (`type` `field_request`), a create under it and a move into or out of it. Other calls, such as updating a phase under it or deleting the root, aren't refused for that reason. An approved request becomes an ordinary `order`, and only the reviewer save refuses it. Each call refuses in its own way:
 
 | Call | Canceled or declined request | Approved request |
 | --- | --- | --- |
