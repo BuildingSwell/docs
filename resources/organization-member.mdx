@@ -164,7 +164,7 @@ user account and read back as `appUser.name`, and `workerId` links the
 
   Permanently removes the membership, which cuts the user's access to your organization. This cannot be undone.
 
-  `DELETE /organization-member/{id}` and `DELETE /organization-member/bulk` are for BuildingSwell staff only. A call with a customer API key answers `403 "Forbidden"`.
+  `DELETE /organization-member/{id}` is for BuildingSwell staff only. A call with a customer API key answers `403 "Forbidden"`. `DELETE /organization-member/bulk` is refused for everyone: a customer API key answers `403 "Forbidden"`, and staff answer `403 "Not allowed to delete many records."`.
 
   To take access away reversibly, use `PATCH /organization-member/{id}/deactivate` instead. That keeps the membership and its history, and it can be reversed with `/reactivate`.
 </Warning>
