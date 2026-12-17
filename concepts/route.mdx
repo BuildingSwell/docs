@@ -304,9 +304,13 @@ curl "https://app.buildingswell.com/api/v2/concepts/deliverables/<orderId>/apply
 It answers `200` with `deliverableId`, `routeId`, `stateToken`, `hasRoute`,
 `modesEnabled`, `defaultMode`, `byMode`, `archivedNames` and `archivedMore`. `byMode`
 holds the counts of what each of `replace`, `append` and `merge` would add, update,
-archive and keep. `archivedNames` names what Replace and Merge would archive, up to
-50 each, and `archivedMore` counts the names left out. When the node has no route
-yet, `hasRoute` is `false` and `stateToken` and `byMode` are `null`.
+archive and keep. `archivedNames` is `{ "replace": [...], "merge": [...] }`, the names Replace and Merge
+would archive, up to 50 each, and `archivedMore` is `{ "replace": <n>, "merge": <n> }`,
+the count of names left out of each. `routeId` is always a route id. When the node has
+no route of its own and you send no `routeId`, the call answers
+`400 "Deliverable \"<id>\" has no route to apply."`. When the node has no route and you
+send a `routeId`, `hasRoute` is `false`, `stateToken` and `byMode` are `null`, and the
+name lists are empty.
 
 ### Apply a route again in a mode
 

@@ -130,14 +130,14 @@ GET /project?isArchived=true
 
 ## Deleting
 
-<Warning>
-  **`DELETE /project/{id}` is destructive.**
+`DELETE /project/{id}` archives the project, the same as `PATCH /project/{id}` with `{ "isArchived": true }`, and answers `204` with no body. No call deletes a project for good. The caller needs the same permission as the `PATCH`: update on projects.
 
-  Permanently removes the project row. This is not the archive operation and it cannot be undone.
+```http
+DELETE /project/<projectId>
+```
 
-  In practice this call fails with `409` for any project created through the API or the app. Every project owns at least one Jobsite location, and that link is `ON DELETE RESTRICT`, so the database refuses the delete while the Jobsite exists. Archive the project instead: `PATCH /project/{id}` with `{ "isArchived": true }`.
-
-  If the delete does go through, `qc_inspection_set.projectId` on any related QC entry is set to `null` and the entry itself is kept.
-</Warning>
+```http
+HTTP/1.1 204 No Content
+```
 
 See [archiving and deleting](/guides/archiving-and-deleting) for the full picture across resources.

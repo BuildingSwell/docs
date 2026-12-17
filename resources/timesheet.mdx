@@ -405,11 +405,20 @@ archived task or one under a route template.
 400 "startDate must not be after endDate"
 ```
 
-Time goes on a stage or an overhead, never on an order or a project. Every write
-that attaches time to a task refuses a task that is not loggable with `400`: it
-names the task and says it is not a stage or overhead, is archived, belongs to a
-route template, or is part of a request or estimate that is not yet approved or
-won.
+Time goes on a stage or an overhead, never on an order or a project. The
+Check-in writes `POST /deliverable/work-sessions/office-time`,
+`POST /deliverable/work-sessions/save-day` and `POST /timesheet/assign-task` refuse a
+task that is not loggable with `400`: it names the task and says it is not a stage or
+overhead, is archived, belongs to a route template, or is part of a request or estimate
+that is not yet approved or won. A write that only takes time off a task, or corrects
+time already logged, is let through for the ones its code relaxes. The plain
+`POST /deliverable/work-sessions` and `PATCH /deliverable/work-sessions/{id}` check
+only the request or estimate root, and only when your company has requests or estimates
+on: a new session, or an edit that moves a session onto other work, is refused when that
+work is part of a request or estimate that is not yet approved or won. They don't check
+the task's type or whether it is archived. `POST /deliverable/work-sessions/save` names
+the people whose save failed in `failedWorkerIds` rather than refusing the call for this
+reason.
 
 ### Common tasks
 

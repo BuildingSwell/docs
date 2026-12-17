@@ -107,7 +107,7 @@ first, some are refused outright.
 
 | Resource | `DELETE /<resource>/{id}` does this |
 | -------- | ----------------------------------- |
-| [Project](/resources/project) | Fails with `409` in practice. Every project owns a Jobsite, and that link is `ON DELETE RESTRICT`. Archive instead. |
+| [Project](/resources/project) | Archives the project, like `PATCH` with `isArchived: true`, and answers `204`. No call deletes a project for good. |
 | [Deliverable](/resources/deliverable) | Removes the node **and its whole subtree**. Relinks work sessions and QC entries onto the nearest surviving ancestor first. Refused with `400` when there is no ancestor and the subtree has time or QC on it. |
 | [Stage](/resources/stage) | Archives the stage; no call deletes one. The name takes an archive suffix, every team holding the stage lets go of it, and its steps, routes and orders stay. |
 | [Stage step](/resources/stage-step) | Archives the step and closes the gap in the stage's chain. No call deletes a step. |
@@ -180,8 +180,7 @@ you are deleting, and the database is protecting it:
 }
 ```
 
-The foreign-key `409` you will actually hit is a project, which always owns a Jobsite. The answer
-is to archive, or to remove the referencing records first. Other `409`s carry their own message: archiving a shift that is a department's default shift answers `409 "This shift is set as the default shift for a department and cannot be archived."`, and deleting an approved QC inspection set answers `409 "This form was approved, so it can't be deleted."` (a set with approval signatures: `409 "This form carries approval signatures, so it can't be deleted."`).
+The answer is to archive, or to remove the referencing records first. Other `409`s carry their own message: archiving a shift that is a department's default shift answers `409 "This shift is set as the default shift for a department and cannot be archived."`, and deleting an approved QC inspection set answers `409 "This form was approved, so it can't be deleted."` (a set with approval signatures: `409 "This form carries approval signatures, so it can't be deleted."`).
 
 ## Picking between them
 
@@ -191,7 +190,7 @@ is to archive, or to remove the referencing records first. Other `409`s carry th
     only want it out of the way. This is nearly always the right answer.
   </Card>
   <Card title="Delete when" icon="trash">
-    The record was a mistake: a duplicate order, a test project, a node created with
+    The record was a mistake: a duplicate order, a node created with
     the wrong type. Nothing real depends on it yet.
   </Card>
 </Columns>

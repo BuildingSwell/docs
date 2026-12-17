@@ -447,11 +447,7 @@ paths:
       - Projects
       summary: Delete a project
       description: |-
-        **Destructive.** Permanently removes the project row. This is not the archive operation and it cannot be undone.
-
-        In practice this call fails with `409` for any project created through the API or the app. Every project owns at least one Jobsite location, and that link is `ON DELETE RESTRICT`, so the database refuses the delete while the Jobsite exists. Archive the project instead: `PATCH /project/{id}` with `{ "isArchived": true }`.
-
-        If the delete does go through, `qc_inspection_set.projectId` on any related QC entry is set to `null` and the entry itself is kept.
+        Archives the project, the same as `PATCH /project/{id}` with `{ "isArchived": true }`: `name` and `identifier` take the archive suffix and `archivedAt` is stamped. No call deletes a project for good.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -8451,7 +8447,7 @@ paths:
       - Concepts
       summary: Plan a route apply
       description: |-
-        Say what applying a route to a node would do in each mode, and give the `stateToken` that `POST /concepts/deliverables/{id}/apply-route` takes. `routeId` defaults to the node's own route; a node with none answers `hasRoute: false`, `stateToken: null` and `byMode: null`. Needs `deliverable` update.
+        Say what applying a route to a node would do in each mode, and give the `stateToken` that `POST /concepts/deliverables/{id}/apply-route` takes. `routeId` defaults to the node's own route. A node with no route and no `routeId` sent answers `400 "Deliverable \"<id>\" has no route to apply."`; a node with no route and a `routeId` sent answers `hasRoute: false`, `stateToken: null` and `byMode: null`. Needs `deliverable` update.
       parameters:
       - $ref: '#/components/parameters/id'
       - name: routeId
@@ -8475,7 +8471,6 @@ paths:
                   routeId:
                     type: string
                     format: uuid
-                    nullable: true
                   stateToken:
                     type: string
                     nullable: true
@@ -8495,11 +8490,23 @@ paths:
                     additionalProperties: true
                     description: What each mode would do.
                   archivedNames:
-                    type: array
-                    items:
-                      type: string
+                    type: object
+                    properties:
+                      replace:
+                        type: array
+                        items:
+                          type: string
+                      merge:
+                        type: array
+                        items:
+                          type: string
                   archivedMore:
-                    type: integer
+                    type: object
+                    properties:
+                      replace:
+                        type: integer
+                      merge:
+                        type: integer
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
