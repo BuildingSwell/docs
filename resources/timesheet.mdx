@@ -1,18 +1,20 @@
 ---
 title: "Timesheet"
-description: "Read-only view over attendance check-ins and deliverable work sessions."
+description: "One read over check-ins and work sessions, and the calls that approve a day and edit its hours."
 ---
 
 Timesheets are one read across all your time-tracking records. Attendance
 check-ins and deliverable work sessions come back in a single shape, so payroll
 and reporting integrations only have to understand one row type.
 
-<Warning>
-  **Read-only.** Only `GET /timesheet`, `GET /timesheet/{id}`,
-  `GET /timesheet/count`, `POST /timesheet/count`, `POST /timesheet/query`, and
-  `POST /timesheet/group-and-count` exist. To write time, use
-  [work sessions](/resources/deliverable-work-sessions).
-</Warning>
+<Note>
+  The reads are `GET /timesheet`, `GET /timesheet/{id}`, `GET /timesheet/count`,
+  `POST /timesheet/count`, `POST /timesheet/query` and
+  `POST /timesheet/group-and-count`. A time entry itself has no create, update or
+  delete route: [edit a day](#edit-a-day) with the calls below, or write sessions
+  through [work sessions](/resources/deliverable-work-sessions) and check-ins
+  through [attendance](/resources/attendance).
+</Note>
 
 <Note>
   Check-in/out records carry `payTypes`: how that entry's paid time is split
@@ -57,6 +59,10 @@ Every property the API returns for a timesheet record.
 | `stageId` | UUID \| null | Always `null`. Kept in the shape for backward compatibility. Read-only. |
 | `buildOrderId` | UUID \| null | Always `null`. Kept in the shape for backward compatibility. Read-only. |
 | `overheadId` | UUID \| null | Always `null`. Kept in the shape for backward compatibility. Read-only. |
+| `description` | string \| null | The session's note on why the time went where it did. Sessions only: `null` on a check-in and until somebody writes one. Read-only here; write it through `POST /deliverable/work-sessions/save-day`. |
+| `overheadCategory` | string \| null | The overhead category of a work session on an overhead. `null` on a check-in and on a session on an order. Read-only. |
+| `overheadCategoryId` | UUID \| null | The id of `overheadCategory`. Read-only. |
+| `countsAsLabor` | boolean \| null | `true` on every work session unless its overhead category is marked otherwise (School, Absence and Absent by default). Read-only. |
 | `createdAt` | date-time | When the record was created. Read-only. |
 | `updatedAt` | date-time | When the record last changed. Read-only. |
 
@@ -226,7 +232,7 @@ Two rules make this work:
   **before** the joins that depend on it (`o` and `s`).
 
 ```bash
-curl "https://app.buildingswell.com/api/v2/timesheet?type=deliverable_work_session\
+curl "https://api.buildingswell.com/api/v2/timesheet?type=deliverable_work_session\
 &startDate:ge=2026-03-01&startDate:lt=2026-04-01\
 &join:deliverable%20as%20d:id,name,type,rootParentId,data,computed=deliverableId%20eq%20d.id\
 &join:deliverable%20as%20o:id,name,identifier=o.id%20eq%20d.rootParentId\
@@ -276,7 +282,231 @@ The split lives on the entry rather than on the day, so an entry that runs past
 midnight carries its own hours and its own classification. A day's total per
 pay type is the sum across that day's entries.
 
-`payTypes` is **read-only over the API**, like every other field on this
-resource. Pay types are set in Building Swell, on the check-in/out drawer's
-**Pay Types** tab, and read from here — so a payroll export can resolve each
-entry's split without anyone re-keying it.
+`payTypes` is read-only on the reads here. Pay types are set in Building Swell,
+on the check-in/out drawer's **Pay Types** tab, or by sending `payTypes` on an
+`attendance` record to `POST /deliverable/work-sessions/save-day`. They are read
+from here, so a payroll export can resolve each entry's split without anyone
+re-keying it.
+
+## Read time entries
+
+```bash
+curl "https://api.buildingswell.com/api/v2/timesheet?type=deliverable_work_session&pageSize=1" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<id>",
+      "startDate": "2026-11-02T12:00:00.000Z",
+      "endDate": "2026-11-02T16:00:00.000Z",
+      "workerId": "<workerId>",
+      "type": "deliverable_work_session",
+      "shopId": "<shopId>",
+      "isEdited": false,
+      "stageId": null,
+      "buildOrderId": null,
+      "overheadId": null,
+      "shiftWorkHours": { "endTime": "17:00", "timezone": "America/New_York", "startTime": "09:00" },
+      "externalSync": "not synced",
+      "deliverableId": "<deliverableId>",
+      "breakTimeInSec": 0,
+      "payTypes": null,
+      "rawStart": null,
+      "rawEnd": null,
+      "description": "Workshop assembly and inspection",
+      "overheadCategory": null,
+      "countsAsLabor": true,
+      "overheadCategoryId": null
+    }
+  ],
+  "hasMore": true
+}
+```
+
+## Edit a day
+
+A day is one person on one calendar day in a department's time zone. These calls
+read a day, change its hours and approve it. Each one that changes a day's hours
+sets the approvals of the days it touched back to not approved, once the
+check-ins are synced.
+
+### Rules
+
+#### Every write on a day needs the Timesheets update action
+
+Every write on a timesheet needs the `timesheets` update statement: the day
+total, the approval, adding or removing a task, office time, the drawer's save
+and delete, and the per diem save. A session or check-in write is not enough:
+those roles clock people in but cannot type anyone's hours. Row-level statements
+for sessions, check-ins and per diem then apply inside each write. The reads of a
+day need any one of `attendance`, `deliverable_work_session` or `timesheets`
+read.
+
+#### Approving a day approves it in every department named
+
+An approval belongs to one department. `POST /timesheet/approve-day` approves the
+person's day in each department you name, in one transaction. It works only where
+you can see the person and the departments, and only where your check-in and
+session update statements admit the person in every department named. A day has
+one current approval: approving again, or changing the note, updates the latest
+approval with the new note and approver. The approver is the last person to
+approve.
+
+```text
+400 "This person was not found, or you don't have access to them. Refresh the page and try again."
+400 "A department in this approval was not found, or you don't have access to it. Refresh the page and try again."
+403 "You can approve a day only where you can edit this person's time, in every department the day covers."
+400 "Expected a real date"
+```
+
+#### A typed day total sets the check-in and never the sessions
+
+`POST /timesheet/check-in-day-total` sets the day's check-in hours. The day's one
+check-in keeps its start and takes the end that makes its net time the typed time.
+A day with none gets one at the shift start. Zero removes it. A day with a running
+check-in, several check-ins, or a check-in outside the departments you send is
+refused.
+
+```text
+400 "Edit this day's check-ins in the day details."
+400 "These hours run into another check-in. Edit this day's check-ins in the day details."
+400 "This person has no department to check in to. Add the check-in in the day details."
+```
+
+#### Adding and removing a task
+
+`POST /timesheet/assign-task` adds a stage or overhead to a person's list, and
+writes the Planning assignment when you may change that stage's assignees.
+`POST /timesheet/remove-task` deletes the period's closed sessions on the task
+(at most 31 days), keeps the person's check-ins matched to the sessions that
+remain, and sends the affected days back for approval. A running session is never
+deleted, and the Planning assignment stays.
+
+Both calls need `deliverable_work_session` update on the person's department and
+the task: assign-task checks it as a session the person could be given, and
+remove-task checks the sessions it deletes. Assign-task refuses a task that can't
+take time. Remove-task skips those checks, so it still clears time logged on an
+archived task or one under a route template.
+
+```text
+400 "This task was not found, or you don't have access to it."
+400 "This person was not found, or you don't have access to them."
+400 "<task> is a <type>. Time can only be logged on stages and overheads."
+400 "<task> is archived. Pick an active task."
+400 "<task> belongs to a route template. Time can only be logged on an order's stages."
+400 "<task> is part of a request or estimate. Time can be logged once it is approved or won."
+403 "Action 'update' not allowed on deliverable_work_session"
+403 "Access denied: 'update' not permitted on this deliverable_work_session"
+403 "Access denied: this session's hours may not be changed"
+400 "Period must be at most 31 days"
+400 "startDate must not be after endDate"
+```
+
+Time goes on a stage or an overhead, never on an order or a project. The Check-in
+writes `POST /deliverable/work-sessions/office-time`,
+`POST /deliverable/work-sessions/save-day` and `POST /timesheet/assign-task` refuse
+new time on a task that is not loggable, with a `400` that names the task and says
+why: it is not a stage or overhead, is archived, belongs to a route template, or is
+part of a request or estimate that is not yet approved or won. Office-time and
+save-day still let you change time the person's day already holds on an archived
+task or one that is not a stage, and taking time off a task is never refused for these reasons.
+
+### Common tasks
+
+#### Read one person's days
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/timesheet/day" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "shopIds": ["<shopId>"], "from": "2026-11-02", "to": "2026-11-03", "workerId": "<workerId>" }'
+```
+
+It answers `200` with `{ "values": [...] }`, one entry per day: `workerId`, `date`,
+`exemptFromAssignments`, `records` (the day's check-ins), `shiftWorkHours` (the
+person's shift that day in each department you named, as `{ shopId, workHours }`)
+and `perDiems`. The period holds at most 31 days.
+
+```text
+400 "Period must be at most 31 days"
+400 "from must not be after to"
+```
+
+#### Approve a day
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/timesheet/approve-day" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "workerId": "<workerId>", "date": "2026-11-02", "shopIds": ["<shopId>"], "description": "Checked" }'
+```
+
+It answers `200` with `{ "approvedShopIds": ["<shopId>"] }`. `description` is
+required and may be empty.
+
+#### Set a day's check-in hours
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/timesheet/check-in-day-total" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "workerId": "<workerId>", "date": "2026-11-02", "durationInSec": 28800, "shopIds": ["<shopId>"] }'
+```
+
+It answers `200` with the counts of the day save: `savedCheckIns`,
+`deletedCheckIns`, `updatedSessions`, `createdSessions`, `deletedSessions`,
+`skippedOpenSessions`, `syncedAttendanceDays` and `resetApprovalDays`.
+`durationInSec` runs from 0 to 86400, and `shopIds` defaults to every department.
+
+#### Add a task to a person's list
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/timesheet/assign-task" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "workerId": "<workerId>", "deliverableId": "<stageId>" }'
+```
+
+It answers `200` with `assigned` (this call added the person to the stage's
+Planning assignment), `canAssignInPlanning` and `task`.
+
+#### Remove a task's sessions from a period
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/timesheet/remove-task" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "workerId": "<workerId>", "deliverableId": "<stageId>", "startDate": "2026-11-02", "endDate": "2026-11-08" }'
+```
+
+It answers `200` with `deletedSessions`, `skippedOpenSessions`,
+`syncedAttendanceDays` and `resetApprovalDays`.
+
+<Warning>
+  This deletes the closed sessions for good. A running session is skipped.
+</Warning>
+
+### In the API
+
+`timesheets` read and update are the **Timesheets** module's subject. That module also grants `attendance`, `deliverable_work_session`, `timesheet_record` (the time entry reads below) and `worker_per_diem`.
+
+{/* api-check: code 403 "Access denied to timesheet_record" -- packages/server/src/core/model/index.ts */}
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| Read time entries | `GET /timesheet`, `GET /timesheet/count`, `POST /timesheet/query`, `POST /timesheet/count`, `POST /timesheet/group-and-count` | `timesheet_record` read, which only the **Timesheets** module grants: a role with only **Attendance** can check people in but can't read the check-ins here | `403 "Access denied to timesheet_record"`; `400 "groupByField is required and must contain only safe identifier tokens"` |
+| Read one time entry | `GET /timesheet/{id}` | `timesheet_record` read, which only the **Timesheets** module grants | `403 "Access denied to timesheet_record"`; `404 "Time entry not found."` |
+| Read one person's days | `POST /timesheet/day` | `attendance`, `deliverable_work_session` or `timesheets` read (the **Timesheets** module grants all three) | `403 "Forbidden"`, for a role with none of them; `400 "Period must be at most 31 days"`; `400 "from must not be after to"`. A department the caller can't reach is dropped from the request; the call answers `200` with an empty list only when none of the departments remain or the worker isn't visible to the caller |
+| Approve a day | `POST /timesheet/approve-day` | `timesheets` update (the **Timesheets** module), and edit rights on the person | `403 "Forbidden"`, for a role without `timesheets` update; `400 "This person was not found, or you don't have access to them. Refresh the page and try again."`; `400 "A department in this approval was not found, or you don't have access to it. Refresh the page and try again."`; `403 "You can approve a day only where you can edit this person's time, in every department the day covers."`; `400 "Expected a real date"` |
+| Set a day's check-in hours | `POST /timesheet/check-in-day-total` | `timesheets` update (the **Timesheets** module), and `attendance` create, update or delete for the check-ins it writes: a day total of zero removes the check-in | `403 "Forbidden"`, for a role without `timesheets` update; `403 "Action '<action>' not allowed on attendance"` and `403 "Access denied: '<action>' not permitted on this attendance"`, for the create, update or delete the call needs; `400 "Edit this day's check-ins in the day details."`; `400 "These hours run into another check-in. Edit this day's check-ins in the day details."`; `400 "This person has no department to check in to. Add the check-in in the day details."`; `400 "A person in this save was not found, or you don't have access to them. Refresh the page and try again."`; `400 "A department in this save was not found, or you don't have access to it. Refresh the page and try again."` |
+| Add a task to a person's list | `POST /timesheet/assign-task` | `timesheets` update (the **Timesheets** module), and `deliverable_work_session` update | `403 "Forbidden"`, for a role without `timesheets` update; `400 "This task was not found, or you don't have access to it."`; `400 "This person was not found, or you don't have access to them."`; the four loggable-task `400`s above; `403 "Action 'update' not allowed on deliverable_work_session"`; `403 "Access denied: 'update' not permitted on this deliverable_work_session"` |
+| Remove a task's sessions | `POST /timesheet/remove-task` | `timesheets` update, `deliverable_work_session` update (both in the **Timesheets** module) | `403 "Forbidden"`, for a role without `timesheets` update; `400 "This task was not found, or you don't have access to it."`; `400 "This person was not found, or you don't have access to them."`; `400 "Period must be at most 31 days"`; `400 "startDate must not be after endDate"`; `403 "Action 'update' not allowed on deliverable_work_session"`; `403 "Access denied: 'update' not permitted on this deliverable_work_session"`; `403 "Access denied: this session's hours may not be changed"` |
+
+### Related
+
+- [Attendance](/resources/attendance) checks people in and out.
+- [Deliverable work sessions](/resources/deliverable-work-sessions) edit sessions and a day's hours.
+- [Worker per diem](/resources/worker-per-diem) holds the day's allowances.
