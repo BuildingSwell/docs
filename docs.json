@@ -96,6 +96,7 @@
               "resources/codes",
               "resources/catalog-entry",
               "resources/worker",
+              "resources/crew-link",
               "resources/role",
               "resources/organization-member",
               "resources/custom-property"
@@ -158,7 +159,8 @@
               "concepts/phase-template",
               "concepts/phase",
               "concepts/component",
-              "guides/start-an-order-from-a-route"
+              "guides/start-an-order-from-a-route",
+              "guides/scim-user-provisioning"
             ]
           },
           {
