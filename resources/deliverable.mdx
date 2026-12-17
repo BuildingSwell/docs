@@ -147,8 +147,8 @@ All read-only. BuildingSwell recalculates these from the tree just after each wr
 | `containsBrokenLink` | boolean | `true` when a broken dependency link leads to this node or a node beneath it. Defaults to `false`. |
 
 <Note>
-  `alertType` and `alertTypeOrdinal` are derived the same way but are returned at
-  the **top level** of the record, not inside `computed`. They are in the
+  `alertType` and `alertTypeOrdinal` are derived on every read instead, and are
+  returned at the **top level** of the record, not inside `computed`. They are in the
   [field table](#fields) above.
 </Note>
 
