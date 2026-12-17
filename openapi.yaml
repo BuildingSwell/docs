@@ -21464,7 +21464,7 @@ components:
         computed:
           type: object
           description: |-
-            Values BuildingSwell derives from the tree on every read. All read-only: anything you send here is ignored.
+            Values BuildingSwell recalculates from the tree just after each write to it. All read-only: anything you send here is ignored.
           properties:
             rootType:
               type: string

@@ -46,7 +46,7 @@ Every property the API returns for a deliverable.
 | `costCode` | string \| null | Cost code. Trimmed on write, and an empty string is rejected: send a non-empty string or `null`. Stored as a plain string and not validated against the [cost code list](/resources/codes). |
 | `schedule` | object \| null | Scheduled window for the node. Present on `order` nodes only. Read-only. |
 | `progress` | object \| null | Progress for the node. Present on `order` nodes only. Write it through the progress action endpoint rather than by patching this object. Read-only. |
-| `computed` | object | Values BuildingSwell derives from the tree on every read. All read-only: anything you send here is ignored. |
+| `computed` | object | Values BuildingSwell recalculates from the tree just after each write to it. All read-only: anything you send here is ignored. |
 | `alertType` | enum | Highest-priority alert state for the node. One of `on-hold` \| `late` \| `at-risk` \| `no-risk`. Derived on every read, and returned at the top level rather than inside `computed`. Read-only. |
 | `alertTypeOrdinal` | integer | `alertType` as a sortable number: 0 no-risk, 1 at-risk, 2 late, 3 on-hold. Sort on this rather than on `alertType`, whose values are not alphabetical. Read-only. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
