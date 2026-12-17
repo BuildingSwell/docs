@@ -1,13 +1,16 @@
 ---
 title: "Stage"
-description: "Reusable shop stations, scoped to a department."
+description: "Reusable shop stations, scoped to a department, and the calls that find, make, archive and restore them."
 ---
 
 A stage is a shop station you reuse across jobs, such as Welding or Paint. It
 belongs to one department (`shopId`).
 
 Deliverable stage nodes point at one through `data.stageId`. See
-[domain concepts](/concepts/overview) for how that linkage works.
+[domain concepts](/concepts/overview) for how that linkage works. A stage's steps are
+[stage steps](/resources/stage-step), type `stage-step`.
+
+Base path: `/stage` (relative to your instance's `/api/v2`). Every call authenticates with the `X-API-Key` header.
 
 **Search columns:** `name`
 
@@ -27,7 +30,8 @@ Every property the API returns for a stage.
 | `maxOrderCapacity` | integer | How many orders the station can hold at once. Zero or greater. **Required on create.** |
 | `costCode` | string \| null | Cost code. Trimmed on write, and an empty string is rejected: send a non-empty string or `null`. Stored as a plain string and not validated against the [cost code list](/resources/codes). |
 | `archivedAt` | date-time \| null | Archive time, cleared on restore. Server-managed. |
-| `isArchived` | boolean | Archived stations are hidden from list results unless you ask for them. Defaults to `false`. |
+| `numberOfSteps` | integer | How many live [steps](/resources/stage-step) the station has. Read-only, computed on read. |
+| `isArchived` | boolean | Whether the station is archived. A list, count or read returns archived stations too unless your filter asks for `isArchived` false. Defaults to `false`. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
 | `updatedAt` | date-time | When the record last changed. Server-managed. |
 
@@ -49,22 +53,190 @@ Everything else in the table above is set by BuildingSwell.
 | Field | On create | On update |
 | ----- | --------- | --------- |
 | `name` | Required | Yes |
-| `shopId` | Required | Yes |
+| `shopId` | Required | Only the department it already has |
 | `description` | Optional | Yes |
 | `maxOrderCapacity` | Required | Yes |
 | `costCode` | Optional | Yes |
 | `isArchived` | Optional | Yes |
 
-## Deleting
+## Rules
 
-<Warning>
-  **`DELETE /stage/{id}` is destructive.**
+### A name is unique in its department
 
-  Permanently removes the station. This is not the archive operation and it cannot be undone.
+No two stages of one department share a name, compared without regard to capital letters. A name is trimmed and every run of spaces becomes one before it is stored, so a name with different spacing is the same name. Two departments may each have a stage of the same name. A clash on create or rename is refused. A restore never clashes: it gives the stage a free name. A name that is empty once tidied is refused. A single-row create or edit (a `POST /stage` with an object, `PATCH /stage/<id>`, `POST /stage/resolve`) answers the 409 below. An array create, `PATCH /stage/bulk` and both `PUT` calls answer `409 "A resource with these values already exists."` for the same clash.
 
-  In practice this fails with `409` whenever a team or a route step is still assigned to the station, because those links are `ON DELETE NO ACTION`. Reassign them first, or archive the station instead.
+```text
+409 "Stage with that name already exists."
+400 "Please enter a Stage Name."
+```
 
-When the delete does go through, deliverable stage nodes are not protected: they point at a station through `data.stageId`, which is a JSON value rather than a foreign key, so those nodes keep an id that no longer resolves. Any QC entry referencing the station has its `stageId` set to `null`.
-</Warning>
+### A stage never moves to another department
 
-See [archiving and deleting](/guides/archiving-and-deleting) for the full picture across resources.
+`shopId` is set when the stage is created. An update that names a different one is refused. Sending the department it already has is accepted.
+
+```text
+400 "A stage can't be moved to another department."
+```
+
+### An archived stage can't be edited
+
+An update to an archived stage is refused, unless the update restores it by setting `isArchived` to false.
+
+```text
+400 "Can't update an archived stage."
+```
+
+### A stage is archived, never deleted
+
+`DELETE /stage/<stageId>` archives the stage. So does `PATCH /stage/<stageId>` with `isArchived` true and nothing else.
+
+- The name takes an archive suffix, ` - (archived <time>)`, so the name is free again in its department.
+- Every team holding the stage as its stage lets go of it: the team's stage becomes none.
+- The stage's steps stay as they are, and routes and orders built on the stage keep their stages.
+- Archiving needs **Stages** delete. A `PATCH` that sets `isArchived` together with other fields needs **Stages** update and delete both.
+
+```text
+400 "Can't update an archived stage."
+```
+
+`DELETE /stage/bulk` answers `403 "Not allowed to delete many records."`.
+
+<Note>
+  Most systems let you delete a record. Here no call deletes a stage, so a stage that a route, an order or a team once used is never lost.
+</Note>
+
+### Restoring picks a free name
+
+`PATCH /stage/<stageId>` with `{ "isArchived": false }` restores the stage and needs **Stages** update. It gets its name back without the suffix. When a live stage of its department already has that name in any capital letters, the name is followed by ` (1)`, or the first number that is free: `Cut (2)`. A restore never fails on a name clash. Teams that let go at archive time stay without it.
+
+### Renaming a stage renames it in the routes
+
+Saving a different `name` renames the stage node in every route built on the stage, archived routes included. Orders already created keep the names they were built with. Only a rename does this: archiving and restoring leave routes alone. The renaming person needs **Stages** update, not **Orders** update.
+
+## Find or make stages by name
+
+Route tools turn names into stages in one call. Each call takes `{ "stages": [{ "name": "<name>", "shopId": "<shopId>" }] }`, one to 500 names.
+
+- `POST /stage/match` finds, for each name, the live stage of that name in that department, or none. It changes nothing and needs only **Stages** read.
+- `POST /stage/resolve` does the same and makes a stage for each name its department lacks, with capacity `1` and no description. A name sent twice makes one stage. A stage made by the call has `created: true`.
+
+Both answer `200` with `{ "values": [...] }`, one row per name in the order you sent them: `{ name, shopId, stage }`, where `stage` is `{ id, name, shopId }` or `null`. The name is matched as it is stored: trimmed, in any case. An empty list, more than 500 names, an empty string as a name or a `shopId` that isn't an id answers `400`. A name of only spaces passes that check: `POST /stage/match` finds no stage for it, and `POST /stage/resolve` refuses it with `400 "Please enter a Stage Name."`.
+
+## Common tasks
+
+### Match names to stages
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/stage/match" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "stages": [{ "name": "Floor Framing", "shopId": "<shopId>" }] }'
+```
+
+It answers `200` with `{ "values": [{ "name", "shopId", "stage" }] }`, `stage` being `{ id, name, shopId }` for a match and `null` for none.
+
+### Make the stages a route needs
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/stage/resolve" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "stages": [{ "name": "Paint", "shopId": "<shopId>" }] }'
+```
+
+It answers `200` with `{ "values": [...] }`, the same rows as `match`, with `created: true` on a stage the call made.
+
+### Read a stage
+
+```bash
+curl "https://api.buildingswell.com/api/v2/stage/<stageId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{
+  "value": {
+    "id": "<stageId>",
+    "organizationId": "<organizationId>",
+    "shopId": "<shopId>",
+    "name": "Floor Framing",
+    "description": "Just a brief description of a Stage.",
+    "maxOrderCapacity": 10,
+    "costCode": null,
+    "isArchived": false,
+    "archivedAt": null,
+    "createdAt": "2026-05-05T21:05:56.542Z",
+    "updatedAt": "2026-05-05T21:05:56.542Z",
+    "numberOfSteps": 6
+  }
+}
+```
+
+### Create a stage
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/stage" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Floor Framing", "shopId": "<shopId>", "maxOrderCapacity": 10 }'
+```
+
+It answers `201` with `{ "value": ... }`, the stage's stored fields. Only the reads return `numberOfSteps`, so the answer has none. Send an array to create several: it answers `201` with `{ "values": [...] }`.
+
+### Archive a stage
+
+```bash
+curl -X DELETE "https://api.buildingswell.com/api/v2/stage/<stageId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `204` with no body.
+
+### Restore a stage
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/stage/<stageId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "isArchived": false }'
+```
+
+It answers `200` with `{ "value": ... }`, the stage's stored fields, without `numberOfSteps`, which only the reads return.
+
+## In the API
+
+**Stages** grants `stage` read, and so do **Build**, **Planning**, **Timesheets**, **Form Entries**, **Manage estimates**, **View budgets**, **View requests**, **Routes** and **Dashboards**. A read without `stage` read is refused with `403 "Access denied to stage"`. **Stages** also grants the create, update and delete each row names, and includes read on **Departments**.
+
+A stage write is checked twice. A caller who holds none of `stage` create, update or delete is refused first with `403 "Forbidden"`. A caller who holds some, but not the one the call needs, is refused with `403 "Action '<action>' not allowed on stage"`. A caller whose permission covers only some stages is refused on any other stage with `403 "Access denied: '<action>' not permitted on this stage"`, `'delete'` for an archive. A stage id that doesn't exist answers `404 "Stage with id <id> not found"`, or `404 "Entity with id <id> not found"` when the body has `isArchived`, to a caller whose permission covers every stage. A caller whose permission covers only some stages gets the `403 "Access denied: '<action>' not permitted on this stage"` above instead, because the permission check runs first.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| List, count, query or group stages | `GET /stage`, `POST /stage/query`, `GET /stage/count`, `POST /stage/count`, `POST /stage/group-and-count` | **Stages** (`stage` read) | `403 "Access denied to stage"` |
+| Read one stage | `GET /stage/<id>` | **Stages** (`stage` read) | `403 "Access denied to stage"`; `404 "No stage with that id."` |
+| Match names to stages | `POST /stage/match` | **Stages** (`stage` read) | `403 "Access denied to stage"`; `400` for an empty list, more than 500 names, an empty string as a name or a `shopId` that isn't an id |
+| Resolve names to stages | `POST /stage/resolve` | Any **Stages** write, and `stage` read; **Stages** (`stage` create) to make one | `403 "Forbidden"`; `403 "Access denied to stage"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
+| Create one stage | `POST /stage` with an object | **Stages** (`stage` create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
+| Create several stages | `POST /stage` with an array | **Stages** (`stage` create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "A resource with these values already exists."`; `400 "Please enter a Stage Name."` |
+| Edit, rename or restore one stage | `PATCH /stage/<id>` | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `404 "Stage with id <id> not found"`, or `404 "Entity with id <id> not found"` when the body has `isArchived`; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
+| Edit, rename or restore the stages a filter matches | `PATCH /stage/bulk?<filter>`, for example `PATCH /stage/bulk?name=Welding`, with one body applied to every match | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `400 "No filter provided for updateMany"` when the query has no filter; `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "A resource with these values already exists."`; `400 "Please enter a Stage Name."` |
+| Create or replace a stage by id | `PUT /stage/<id>`, `PUT /stage/bulk`, each with `?update=<columns>` naming the columns to overwrite when the id exists | **Stages**: `stage` create for an id that doesn't exist yet, `stage` update for one that does; `stage` delete too when the body has `isArchived` true. The body is the create body | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"` for a new id; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "A resource with these values already exists."`; `400 "Please enter a Stage Name."` |
+| Archive a stage | `DELETE /stage/<id>`, or `PATCH /stage/<id>` with `{ "isArchived": true }` | **Stages** (`stage` delete); `stage` update and `stage` delete both for a `PATCH` with other fields | `403 "Forbidden"`; `403 "Action 'delete' not allowed on stage"`; `403 "Action 'update' not allowed on stage"` for a `PATCH` with other fields; `403 "Access denied: 'delete' not permitted on this stage"`; `403 "Access denied: 'update' not permitted on this stage"` for a `PATCH` with other fields; `400 "Can't update an archived stage."`; `404 "Entity with id <id> not found"`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
+| Delete many stages | `DELETE /stage/bulk` | Any **Stages** write | `403 "Not allowed to delete many records."` |
+
+{/* api-check: skip 409 "Stage with that name already exists." -- only a single-row create or edit (POST /stage with an object, PATCH /stage/<id>, POST /stage/resolve) gives that text; an array create, PATCH /stage/bulk and both PUT calls answer the generic 409 "A resource with these values already exists." */}
+{/* api-check: skip 404 "No stage with that id." -- a list, count or query names no id, so no id can be missing */}
+{/* api-check: skip permission `stage` update -- DELETE sends only isArchived true, which asks for `stage` delete alone; update is needed only when a PATCH carries other fields */}
+{/* api-check: code 403 "Access denied to stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'create' not allowed on stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'delete' not allowed on stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Cannot create: data does not satisfy create permissions for stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 404 "Stage with id <id> not found" -- packages/server/src/features/stage/model.ts */}
+
+## Related
+
+- [Stage steps](/resources/stage-step) lists the steps of each stage.
+- [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
+- [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.
