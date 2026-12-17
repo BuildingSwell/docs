@@ -233,7 +233,7 @@ A link says one set answers another: the child is the form raised, the parent is
 409 "A chain of linked forms holds at most 1,000 forms, and this link would take it past that."
 ```
 
-Only the three `/links` calls need Linked forms and closure on: otherwise `403 "Linked forms and closure is not enabled for this organization."`, reads included. The setting guards those three calls, not the rest of `/qc-inspection-set`.
+The three `/links` calls need Linked forms and closure on as a whole: otherwise `403 "Linked forms and closure is not enabled for this organization."`, reads included. On the rest of `/qc-inspection-set` the setting only decides assignment and default due dates, and whether a create may name a `dueDate` (see [The due date is set at the start](#the-due-date-is-set-at-the-start)).
 
 ### An inspection is deleted under guards
 
@@ -428,7 +428,7 @@ curl "https://api.buildingswell.com/api/v2/qc-inspection?qcInspectionSetV2Id=<en
   -H "X-API-Key: $BSWL_API_KEY"
 ```
 
-It answers `200` with `{ "qcInspections": [...] }`. The key that checks these examples lacks **Form Entries** read on inspections, so this answer is unchecked.
+It answers `200` with `{ "qcInspections": [...] }`.
 
 ### The inspection's fields
 

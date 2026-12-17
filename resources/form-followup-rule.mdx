@@ -13,10 +13,10 @@ A refusal is `{ error: { code, message, requestId } }`. A call without the permi
 
 | API name | Label in the app | What it means |
 | --- | --- | --- |
-| `data.sourceTemplateId` | Source template | The template whose finished forms start a follow-up. It needs no live version: a draft-only source has nothing to finish yet, and the rule waits. |
-| `data.targetTemplateId` | Follow-up form | The template the follow-up is raised from. It needs a live version. |
-| `data.offsetDays` | Days after | A whole number from 0 to 3650. `0` raises the follow-up as soon as the form is finished. |
-| `data.relationshipType` | Effectiveness check, Re-inspection | How the raised form is linked to its source: `effectiveness_check` or `reinspection`. A corrective action is raised by a form-decided rule, not here. |
+| `sourceTemplateId` | Source template | The template whose finished forms start a follow-up. It needs no live version: a draft-only source has nothing to finish yet, and the rule waits. |
+| `targetTemplateId` | Follow-up form | The template the follow-up is raised from. It needs a live version. |
+| `offsetDays` | Days after | A whole number from 0 to 3650. `0` raises the follow-up as soon as the form is finished. |
+| `relationshipType` | Effectiveness check, Re-inspection | How the raised form is linked to its source: `effectiveness_check` or `reinspection`. A corrective action is raised by a form-decided rule, not here. |
 
 ## Fields
 
@@ -45,7 +45,7 @@ source template ──(form finished + offsetDays)──> form raised from targe
 
 ### A rule raises a form some days after a finish
 
-Each time a form on the source template is finished, every rule on that template starts a clock. One follow-up is raised at the finish plus `offsetDays`. A form is finished when it is submitted, given a verdict, or has its approval decided approved or failed. A rule only sees forms finished after the rule was saved, and it never back-fills.
+Each time a form on the source template is finished while **Scheduled forms** is on, every rule on that template starts a clock. A form finished while the setting is off starts no follow-up, not even after the setting is turned back on. One follow-up is raised at the finish plus `offsetDays`. A form is finished when it is submitted, given a verdict, or has its approval decided approved or failed. A rule only sees forms finished after the rule was saved, and it never back-fills.
 
 - A form failed, reopened and failed again is finished twice and gets a follow-up each time.
 - A voided source starts nothing.
@@ -84,7 +84,7 @@ The raised form starts on the target's latest live version with `triggerKey` `sc
 
 ### A follow-up that can't be raised is dropped
 
-When its time comes, a follow-up is skipped if the rule is gone or no longer names the source's template, the source was voided, the source was itself raised by a follow-up rule, the target is archived or has no live version, or the finish already has its follow-up. With Scheduled forms off it waits an hour and tries again.
+When its time comes, a follow-up is skipped if the rule is gone or no longer names the source's template, the source was voided, the source was itself raised by a follow-up rule, the target is archived or has no live version, or the finish already has its follow-up. A follow-up queued before Scheduled forms was turned off waits an hour and tries again, until the setting is back on.
 
 ### Only these calls write a rule
 
@@ -103,7 +103,7 @@ curl "https://api.buildingswell.com/api/v2/form-followup-rules?pageSize=1" \
 { "values": [], "hasMore": false }
 ```
 
-That is the real answer on the test environment, which holds no rules, so the shape of a rule row isn't shown here.
+An organization with no rules gets an empty page. Each rule in `values` has the properties listed under [Fields](#fields).
 
 ### Save a rule
 
@@ -121,7 +121,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/form-followup-rules" \
   }'
 ```
 
-It answers `201` with `{ "value": ... }`, the rule. No rule exists on main's BTS environment to copy a response from, so the page shows none.
+It answers `201` with `{ "value": ... }`, the rule.
 
 ### Replace a rule
 

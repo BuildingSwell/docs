@@ -13,16 +13,16 @@ A refusal is `{ error: { code, message, requestId } }`. A call without the permi
 
 | API name | Label in the app | What it means |
 | --- | --- | --- |
-| `data.templateId` | Template | The form template the schedule raises. |
-| `data.name` | Name | What the schedule is called, 1 to 200 characters after trimming. |
-| `preset` (on a save) | Repeat | The cadence: daily, weekly on one or more weekdays, monthly on a day of the month or on the first, second, third, fourth or last weekday, or yearly. Each carries an `interval` of 1 to 365, "every N". A save sends the cadence only as a preset; reads answer the stored rule in `data.rrule`. A monthly preset carries `on`: `{ "kind": "monthDay", "day": 15 }` for a day of the month (1 to 31), or `{ "kind": "nthWeekday", "nth": 2, "weekday": "TU" }` for a weekday (`nth` is 1, 2, 3, 4 or -1 for the last). |
-| `data.recurrenceMode` | Fixed, Floating | How the schedule finds its next date. `fixed` keeps to the calendar. `floating` keeps to completion: the next form is one period after the last was finished. |
-| `data.assignees` | Assigned to | User ids and role ids. A role is resolved each time a form is raised, so whoever holds it then gets the form. |
-| `data.shopId` | Department | The department whose clock the schedule keeps. |
-| `data.nextDueAt` | Next form | When the next form is due. `null` while paused, and for a floating schedule while its last form is unfinished. |
-| `data.pausedReason` | Paused | Why a schedule is paused: `manual`, `template_archived` or `template_draft`. With `data.pausedAt` and `data.pausedBy`. |
-| `data.missedCount`, `data.lastMissedAt` | Missed | How many windows went by while the last form was outstanding, and when. They are counted, not raised. |
-| `data.failedCount`, `data.lastFailedAt`, `data.lastFailure` | Failed | How many cycles came due and raised nothing, when, and why: `no_live_version`, `no_live_assignees` or `create_failed`. |
+| `templateId` | Template | The form template the schedule raises. |
+| `name` | Name | What the schedule is called, 1 to 200 characters after trimming. |
+| `preset` (on a save) | Repeat | The cadence: daily, weekly on one or more weekdays, monthly on a day of the month or on the first, second, third, fourth or last weekday, or yearly. Each carries an `interval` of 1 to 365, "every N". A save sends the cadence only as a preset; reads answer the stored rule in `rrule`. A monthly preset carries `on`: `{ "kind": "monthDay", "day": 15 }` for a day of the month (1 to 31), or `{ "kind": "nthWeekday", "nth": 2, "weekday": "TU" }` for a weekday (`nth` is 1, 2, 3, 4 or -1 for the last). |
+| `recurrenceMode` | Fixed, Floating | How the schedule finds its next date. `fixed` keeps to the calendar. `floating` keeps to completion: the next form is one period after the last was finished. |
+| `assignees` | Assigned to | User ids and role ids. A role is resolved each time a form is raised, so whoever holds it then gets the form. |
+| `shopId` | Department | The department whose clock the schedule keeps. |
+| `nextDueAt` | Next form | When the next form is due. `null` while paused, and for a floating schedule while its last form is unfinished. |
+| `pausedReason` | Paused | Why a schedule is paused: `manual`, `template_archived` or `template_draft`. With `pausedAt` and `pausedBy`. |
+| `missedCount`, `lastMissedAt` | Missed | How many windows went by while the last form was outstanding, and when. They are counted, not raised. |
+| `failedCount`, `lastFailedAt`, `lastFailure` | Failed | How many cycles came due and raised nothing, when, and why: `no_live_version`, `no_live_assignees` or `create_failed`. |
 
 ## Fields
 
@@ -140,7 +140,7 @@ curl "https://api.buildingswell.com/api/v2/form-schedules?pageSize=1" \
 { "values": [], "hasMore": false }
 ```
 
-That is the real answer on the test environment, which holds no schedules, so the shape of a schedule row isn't shown here.
+An organization with no schedules gets an empty page. Each schedule in `values` has the properties listed under [Fields](#fields).
 
 ### Save a schedule
 
@@ -162,7 +162,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/form-schedules" \
   }'
 ```
 
-It answers `201` with `{ "value": ... }`, the schedule, with its `rrule`, `timezone`, `dtstartLocal` and a first `nextDueAt` filled in, or `nextDueAt` `null` with `pausedReason` `template_draft` while the template has no live version. No schedule exists on main's BTS environment to copy a response from, so the page shows none.
+It answers `201` with `{ "value": ... }`, the schedule, with its `rrule`, `timezone`, `dtstartLocal` and a first `nextDueAt` filled in, or `nextDueAt` `null` with `pausedReason` `template_draft` while the template has no live version.
 
 ### Replace a schedule
 
