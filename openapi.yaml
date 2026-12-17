@@ -20215,6 +20215,162 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /crew-link/candidates:
+    get:
+      tags:
+      - Crew link
+      summary: Find people to link
+      description: |-
+        At most 20 claimable people whose name contains `q`. Without `self` it lists only the people your `worker` read shows, and none without it. With `self=1` it is the sign-in prompt's search: every claimable person, only for a signed-in member with no link while the company setting is on, refused with `403 "Linking yourself to a crew member is turned off for this company."`, `404 "User is not an active member of this organization."` (an API key too) and `409 "<Login> is already linked to <Person>."`. A `q` over 200 characters answers `400 "String must contain at most 200 character(s)"`.
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 200
+      - name: self
+        in: query
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200':
+          description: The matching people.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CrewMember'
+                required:
+                - values
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/users:
+    get:
+      tags:
+      - Crew link
+      summary: List every active login and its person
+      description: |-
+        One row per active login. A link to a person your `worker` read doesn't show reads as `null`. Needs **Users** read or `worker` read, else `403 "Forbidden"`.
+      responses:
+        '200':
+          description: The logins and their people.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        appUserId:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        workerId:
+                          type: string
+                          format: uuid
+                          nullable: true
+                        workerName:
+                          type: string
+                          nullable: true
+                required:
+                - values
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/users/{appUserId}/match:
+    get:
+      tags:
+      - Crew link
+      summary: Suggest a person for one login
+      description: |-
+        The match for the login's name among the people your `worker` read shows. Needs **Users** read or `worker` read, else `403 "Forbidden"`. Refused with `404 "User is not an active member of this organization."` and `400 "Invalid uuid"`.
+      parameters:
+      - name: appUserId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The match.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/CrewMatch'
+                required:
+                - value
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /crew-link/proposals:
+    get:
+      tags:
+      - Crew link
+      summary: Propose a person for each unlinked login
+      description: |-
+        One row per unlinked active login, in name order, matched among the people your `worker` read shows. Needs **Users** edit, else `403 "Forbidden"`.
+      responses:
+        '200':
+          description: The proposals.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        appUserId:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        match:
+                          $ref: '#/components/schemas/CrewMatch'
+                required:
+                - values
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 components:
   securitySchemes:
     ApiKeyAuth:

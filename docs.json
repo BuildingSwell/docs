@@ -458,7 +458,11 @@
               "PUT /crew-link/me",
               "POST /crew-link/me",
               "POST /crew-link/batch",
-              "PUT /crew-link/workers/{workerId}/user"
+              "PUT /crew-link/workers/{workerId}/user",
+              "GET /crew-link/candidates",
+              "GET /crew-link/users",
+              "GET /crew-link/users/{appUserId}/match",
+              "GET /crew-link/proposals"
             ]
           },
           {
