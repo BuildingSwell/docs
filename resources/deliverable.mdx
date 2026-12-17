@@ -415,7 +415,7 @@ X-API-Key: <your key>
 { "name": "Frame" }
 ```
 
-Renames a `component` on a route and its copies on the orders built from it. Copies on orders you can't edit keep their name. Answers `200` with `renamedOrderNodes` and `skippedOrders`. Needs `deliverable` update on the route. Refusals: `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `403 "Access denied: 'update' not permitted on this deliverable"` for a route you can't update (both come before the lookup, so they win over `404`), `404 "Route not found"` when the id doesn't exist or isn't a route, `404 "Component not found on this route"`, `400 "Only a component can be renamed this way."`, `400 "A component needs a name."` for a name of only spaces. An empty `name` fails the body's validation first and answers `400 "Too small: expected string to have >=1 characters"` with code `VALIDATION`.
+Renames a `component` on a route and its copies on the orders built from it. Copies on orders you can't edit keep their name. Answers `200` with `renamedOrderNodes` and `skippedOrders`. Needs `deliverable` update on the route. Refusals: `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `403 "Access denied: 'update' not permitted on this deliverable"` for a route you can't update (both come before the lookup, so they win over `404`), `404 "Route not found"` when the id doesn't exist or isn't a route, `404 "Component not found on this route"`, `400 "Only a component can be renamed this way."`, `400 "A component needs a name."` for a name of only spaces. An empty `name` fails the body's validation first and answers `400 "String must contain at least 1 character(s)"` with code `VALIDATION`.
 
 ## What you can write
 

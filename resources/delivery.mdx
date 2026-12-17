@@ -128,12 +128,14 @@ delivery delete permission, and only a received, delivered, or canceled trip
 can be archived. Generic PATCH rejects `isArchived` and `archivedAt`.
 `plannedStartAt` and `plannedEndAt` are paired-group schedule projections; edit
 them through `PATCH /delivery/{id}/outbound`, which also takes the inbound header fields `fromVendorId`, `poNumber`, `expectedDate`, `confirmedShipDate` and `confirmedArrivalDate`. `POST /delivery/outbound` takes `poNumber`. `publicToken`,
-`deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, cargo counts, and `isLate` are read-only: a create that sends a non-null `cancelReason` or `publicToken`, or a truthy `startedByMotion`, is refused, and an edit is refused only when it changes one of the three to a different value:
+`deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, cargo counts, and `isLate` are read-only: a create that sends a non-null `deliverableGroupId`, `cancelReason` or `publicToken`, or a truthy `startedByMotion`, is refused, and an edit is refused only when it changes one of those four to a different value:
 
 ```text
+400 "deliverableGroupId is set by the outbound service; it can't be set on create."
 400 "cancelReason is set by the cancel action; it can't be set on create."
 400 "publicToken is server-minted; it can't be set on create."
 400 "startedByMotion is set by the start action; it can't be set on create."
+400 "deliverableGroupId is set by the outbound service at create; it can't be changed through the generic delivery write."
 400 "cancelReason is set by the cancel action; it can't be changed through the generic delivery write."
 400 "publicToken is server-minted; it can't be set through the generic delivery write."
 400 "startedByMotion is set by the start action; it can't be changed through the generic delivery write."
