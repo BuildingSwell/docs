@@ -707,7 +707,6 @@
               "POST /production/produce",
               "POST /production/consume",
               "POST /production/adjust-actual",
-              "GET /production/node/{id}/remaining",
               "POST /production/node/{id}/record-remaining",
               "GET /production/order/{id}/status",
               "GET /production/order/{id}/entries"
@@ -797,9 +796,7 @@
               "POST /purchase-order-line-link/query",
               "GET /purchase-order-line-link/count",
               "POST /purchase-order-line-link/count",
-              "POST /purchase-order-line-link/group-and-count",
-              "PATCH /purchase-order-line-link/bulk",
-              "PUT /purchase-order-line-link/bulk"
+              "POST /purchase-order-line-link/group-and-count"
             ]
           },
           {
