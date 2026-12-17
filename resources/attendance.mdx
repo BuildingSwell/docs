@@ -3,7 +3,7 @@ title: "Attendance"
 description: "How to check people in to and out of a department with POST /attendance/check-in and POST /attendance/check-out, and what each refuses."
 ---
 
-A check-in (`attendance`, **Check-in** in the app) is one span a person is at work in one department: a start, and an end that is empty while it is open. These two calls start and end check-ins. Each call answers the check-in rows it wrote. You read the check-ins later through [timesheets](/resources/timesheet), where each one is a time entry with `type` `attendance`.
+A check-in (`attendance`, **Check-in** in the app) is one span a person is at work in one department: a start, and an end that is empty while it is open. These two calls start and end check-ins. Each call answers the check-in rows it wrote. You read the check-ins later through [timesheets](/resources/timesheet), where each one is a time entry with `type` `attendance`. That read needs the **Timesheets** module: **Attendance** alone lets a key check people in and out, not read the check-ins.
 
 Base path: `/attendance` (relative to your instance's `/api/v2`). Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`. No feature switch guards `/attendance`.
 
@@ -49,7 +49,7 @@ Every open check-in of the person ends at the given minute, and every open work 
 
 ### Check-in and check-out take the attendance action
 
-Check-in needs `attendance` create and check-out needs `attendance` update, checked before the body is read. A caller who holds a row filter must also be allowed to act on each worker and department. Check-in refuses a worker outside the filter before it reveals where the person is checked in. Check-out refuses unless every open check-in, and every department with an open session of the person, is in the caller's update scope. A role with only `timesheets` statements is refused `403`, even with update. Check-in with `override: true` also moves an open check-in, so it needs `attendance` update as well.
+Check-in needs `attendance` create and check-out needs `attendance` update, checked before the body is read. A caller who holds a row filter must also be allowed to act on each worker and department. Check-in refuses a worker outside the filter before it reveals where the person is checked in. Check-out refuses unless every open check-in, and every department with an open session of the person, is in the caller's update scope. A role with only `timesheets` statements is refused `403`, even with update. When the person already has an open check-in in this department, check-in with `override: true` moves its start, and that needs `attendance` update as well. For a person with nothing open, `override` is ignored and create is enough.
 
 The refusal is `403 "Action 'create' not allowed on attendance"` for check-in and `403 "Action 'update' not allowed on attendance"` for check-out (and for check-in with `override: true`). A caller whose row filter does not reach a worker or department is refused `403 "Access denied: 'create' not permitted on this attendance"` by check-in and `403 "Access denied: 'update' not permitted on this attendance"` by check-out.
 
@@ -92,7 +92,7 @@ curl "https://api.buildingswell.com/api/v2/timesheet?type=attendance&endDate:isn
   -H "X-API-Key: $BSWL_API_KEY"
 ```
 
-This lists the open check-ins. On main's environment the answer was empty when this page was written, so no response is shown here: see [timesheets](/resources/timesheet) for the fields.
+This lists the open check-ins, and needs the **Timesheets** module (`timesheet_record` read). Each row is a time entry: see [timesheets](/resources/timesheet) for the fields.
 
 ## In the API
 
@@ -105,7 +105,7 @@ This lists the open check-ins. On main's environment the answer was empty when t
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| Check people in | `POST /attendance/check-in` | `attendance` create, and `attendance` update when the body has `override: true` | `400 "This person is already checked in at another department. Check them out there before checking in again."`; `400 "This person is already checked in. Check them out before checking in again."`; `400 "This department is archived. Refresh the page and check in to an active department."`; `404 "Shop not found."`; `404 "Worker not found."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `403 "Action 'create' not allowed on attendance"`; `403 "Action 'update' not allowed on attendance"` with `override: true`; `403 "Access denied: 'create' not permitted on this attendance"`; `403 "Access denied: 'update' not permitted on this attendance"` with `override: true`, for a role whose `attendance` update is limited to some rows and the check-in it moves is outside them |
+| Check people in | `POST /attendance/check-in` | `attendance` create, and `attendance` update when `override: true` moves a check-in the person already has open here | `400 "This person is already checked in at another department. Check them out there before checking in again."`; `400 "This person is already checked in. Check them out before checking in again."`; `400 "This department is archived. Refresh the page and check in to an active department."`; `404 "Shop not found."`; `404 "Worker not found."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `403 "Action 'create' not allowed on attendance"`; `403 "Action 'update' not allowed on attendance"` when `override: true` moves an open check-in; `403 "Access denied: 'create' not permitted on this attendance"`; `403 "Access denied: 'update' not permitted on this attendance"` with `override: true`, for a role whose `attendance` update is limited to some rows and the check-in it moves is outside them |
 | Check people out | `POST /attendance/check-out` | `attendance` update | `404 "Shop not found."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `403 "Action 'update' not allowed on attendance"`; `403 "Access denied: 'update' not permitted on this attendance"` |
 
 ## Related

@@ -24,7 +24,7 @@ Base path: `/worker-per-diem` (relative to your instance's `/api/v2`). Every cal
 
 The model serves no create, update or delete route of its own. `GET /worker-per-diem`, `GET /worker-per-diem/count`, `POST /worker-per-diem/count`, `POST /worker-per-diem/query`, `POST /worker-per-diem/group-and-count` and `GET /worker-per-diem/{id}` read rows. `POST /worker-per-diem/save-day` is the one write.
 
-### Saving a day replaces what the drawer shows
+### Saving a day upserts the rows sent and deletes only `deletedIds`
 
 A row whose `id` is already on that day is updated. Any other row is created, under its `id` when it has one, so a retried save changes nothing. Only the rows in `deletedIds` are deleted. Rows the caller cannot see, or added since the drawer loaded, stay. New rows list in the order saved, after the day's existing rows.
 
@@ -47,7 +47,7 @@ curl "https://api.buildingswell.com/api/v2/worker-per-diem?workerId=<workerId>&d
   -H "X-API-Key: $BSWL_API_KEY"
 ```
 
-It answers `200` with `{ "values": [...], "hasMore": false }`, rows with the fields in the table above plus `id`, `organizationId`, `createdAt` and `updatedAt`. Main's environment has no per diem rows, so this page shows no response row. `GET /worker-per-diem/count` answers `{ "count": <number> }`.
+It answers `200` with `{ "values": [...], "hasMore": false }`, rows with the fields in the table above plus `id`, `organizationId`, `createdAt` and `updatedAt`. `GET /worker-per-diem/count` answers `{ "count": <number> }`.
 
 ### Save a person's day
 
