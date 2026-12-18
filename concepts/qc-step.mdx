@@ -1,0 +1,252 @@
+---
+title: "QC step"
+description: "What a QC step is, how it ties a stage to a QC form, and the rules every QC step write follows."
+---
+
+A QC step is a quality check inside a stage, backed by a QC form. It is a `deliverable`
+with `type` `qcstep`, shown as **QC Step** with an identifier like `QCS-00006`. The
+form is named in `data.qcTemplateId`. People fill the form in as inspections on a
+[QC inspection set](/resources/qc-inspection-set), which the app calls an entry.
+
+Use QC step nodes to read, and to add, the checks inside one route or order. For the
+stage that holds them, see [Stage](/concepts/stage).
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` `qcstep` | **QC Step**, `QCS-00006`; **Add QC step** creates one | A quality check in a stage, backed by a QC form. |
+| `deliverable.data.qcTemplateId` | the QC form | The QC form the check is filled in on. Returned by `GET /deliverable` and `GET /deliverable/{id}`, not by the concepts calls, and matches `qcTemplateId` (also `template.id`) on a [QC template](/resources/qc-template) version. |
+| `deliverable.data.required` | required QC step | `true` when the stage can't become Done until the form has been started. Absent or `false` means the check doesn't gate the stage. |
+| `deliverable.parentId` | the stage the check is in | The stage node the QC step sits under. |
+| `deliverable.quantity` | **Quantity** | How many units the check covers. |
+| `qc-inspection-set.deliverableId` | the entry's QC step | Ties an entry, or inspection set, to the QC step it was filled in for. |
+| `qc-inspection-set.status` | Pending, Passed, Failed, Information, Reworked | What an entry reads as. A QC step with no entry has nothing to read. |
+| `deliverable.computed.fullType` | not shown | The types from the root down to the QC step, such as `order`, `phase`, `stage`, `qcstep`. |
+
+## How it fits
+
+A QC step is a leaf. It sits under a stage, next to the stage's steps:
+
+```text
+order
+  phase
+    stage "Welding"          (deliverable, type stage)
+      step "Fit up"          (deliverable, type step)
+      qcstep "Weld inspection"  (deliverable, type qcstep, data.qcTemplateId)
+```
+
+## Rules
+
+### A QC step sits only under a stage
+
+A `qcstep` always has a `stage` as its parent, and a stage holds nothing else: never
+a phase, a component or another stage.
+
+- `POST /concepts/deliverables` refuses a QC step placed where it can't go, with `400 "QC Step cannot be placed under <Parent>. <Parent> may contain: <types>."`, and one with no parent with `400 "QC Step cannot be a root; it must be placed under one of: stage."`.
+- A move checks the same placement.
+- `POST /deliverable` and `PATCH /deliverable/{id}` check neither: a QC step written there can end up anywhere, and that is bad data from its writer.
+- `PATCH /concepts/deliverables/{id}` takes no `parentId`, so it can't place one.
+
+<Note>
+  Most ERP systems keep inspections in a separate quality module. Here a QC step is a
+  node in the order's tree, under its stage, so the check can hold the stage.
+</Note>
+
+### The concepts API requires a QC form
+
+`POST /concepts/deliverables` with `type` `qcstep` refuses a body whose `data` has no
+`qcTemplateId`: `400 "qcTemplateId: QC step requires a qcTemplateId."`. Send it inside
+`data`, never at the top of the body.
+
+- `POST /deliverable` and `PATCH /deliverable/{id}` don't check for a QC form: a QC step written there can have none.
+- A QC step with no QC form pairs, on a route apply, only with the node it was copied from. The one exception is an order built before nodes recorded where they were copied from: there, a re-apply also pairs a QC step with no form with a route QC step of exactly the same name that has no form either.
+
+### A QC step never takes a route
+
+A route applies to an order, a phase or a component. On a QC step, `originTemplateId`
+names a QC step, which marks a duplicate, never a route.
+
+- `POST /deliverable` and `PATCH /deliverable/{id}` refuse an `originTemplateId` that isn't a node of the same type with `400 "Cannot apply a Route to a deliverable of type \"qcstep\""`. `POST /concepts/deliverables` refuses it the same way when its body sends one.
+- `POST /concepts/deliverables/{id}/apply-route` refuses a QC step with `400 "A route can only be applied to an order, phase, or component (got qcstep)."`, and `POST /deliverable/{id}/route-apply` with `400 "A route can only be applied to an order, phase, or component."`.
+- A route apply still copies a route's QC steps onto the order, under the stages it adds. That is the route's apply, not a route on the QC step.
+
+### A route apply pairs QC steps by their QC form
+
+When a route is applied again, an order's QC step pairs with the route node it was
+copied from. Failing that, it pairs with a QC step that has the same QC form
+(`data.qcTemplateId`), never with one that has no form. On an order built before nodes
+recorded where they were copied from, a QC step with no form pairs with a route QC step
+of exactly the same name that has no form either. Other nodes pair by type and
+exact name. `POST /concepts/deliverables/{id}/apply-route` and
+`POST /deliverable/{id}/route-apply` run the apply.
+
+### A QC step moves only with its stage
+
+A phase, a component or a stage can move under another parent. A QC step moves only
+with its stage, keeping its `id` and `identifier`, so its inspections and QC history go
+with it.
+
+- `POST /deliverable/move` refuses a QC step as the thing to move.
+- `PATCH /deliverable/{id}` with a new `parentId` doesn't check the type of the QC step or of its destination. Use a move.
+
+### A link from a step to a QC step gates the stage
+
+Inside a stage, a link from a step to a QC step gates the stage on the check. A link
+joins two nodes of one tree: `fromId` to `toId`. See
+[Deliverable dependencies](/resources/deliverable-dependencies).
+
+### A required QC step must be started before its stage is done
+
+A stage that would become Done, directly or when its parent rolls up, is refused when
+a required QC step under it has no current QC form entry. Only that an entry exists
+counts, not its result. The refusal reads:
+`400 "This stage can't be completed yet. The required QC form \"<name>\" hasn't been started."`,
+or for several `400 "This stage can't be completed yet. The required QC forms \"<a>\", \"<b>\" haven't been started."`.
+
+- Only `POST /deliverable/root/{rootId}/progress/{id}` enforces it, including when the stage finishes by a roll-up. `PATCH /deliverable/{id}` with `progress` doesn't check it. A stage already Done is not checked again.
+- Rework retires a stage's earlier QC entries, so a reworked stage needs a fresh one.
+- Only an Integration Hub connector's key skips the check and is not refused; your own API key is refused like any caller. The answer lists the QC steps it skipped in `bypassedRequiredQcSteps`.
+
+### Progress is never set by percentage on a QC step
+
+`set-percentage` on a QC step is refused with
+`400 "set-percentage is not allowed on QC steps"`. Send the action to
+`POST /deliverable/root/{rootId}/progress/{id}`.
+
+### An inspection's quantity comes back when it goes
+
+A QC step keeps a pending pool of the quantity not yet inspected. Deleting an
+inspection with `DELETE /qc-inspection/{id}` gives its quantity back to the pool.
+Voiding a numbered entry, which `DELETE /qc-inspection-set/{id}` does when Form entry
+numbering is on, gives the entry's inspected quantity back too.
+
+## Common tasks
+
+Every example uses `https://api.buildingswell.com/api/v2` and an API key in
+`X-API-Key`. Responses are shortened to the fields that matter.
+
+### Find the QC steps in your trees
+
+```bash
+curl "https://api.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'qcstep'&pageSize=1&select=id,identifier,type,name,quantity,data,parentId,rootParentId" \
+  -H "X-API-Key: <key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<qcStepId>",
+      "identifier": "QCS-00006",
+      "type": "qcstep",
+      "name": "Design review",
+      "quantity": 1,
+      "data": { "qcTemplateId": "<qcTemplateId>" },
+      "parentId": "<stageNodeId>",
+      "rootParentId": "<orderId>"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The filter syntax is in [Querying](/guides/querying). To list one stage's QC steps,
+add `parentId eq '<stageNodeId>'`.
+
+### Add a QC step under a stage node
+
+Send the form in `data.qcTemplateId`. Add `"required": true` to `data` to make the
+check gate the stage.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "type": "qcstep", "name": "Weld inspection", "parentId": "<stageNodeId>",
+        "data": { "qcTemplateId": "<qcTemplateId>", "required": true } }'
+```
+
+It answers `201` with the QC step's compact record: among them `id`, `type`, `name`,
+`risk` and, when set, `identifier`, `quantity`, `parentId` and `rootParentId`. Read
+the rest with `GET /deliverable/{id}`.
+
+### Gate a stage on a QC step
+
+Create a link from a step to the QC step in the same stage, as
+[Deliverable dependencies](/resources/deliverable-dependencies) shows. Make the QC
+step required by sending `data.required` with `PATCH /concepts/deliverables/{id}`:
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/concepts/deliverables/<qcStepId>" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "data": { "required": true } }'
+```
+
+It answers `200` with the QC step's compact record, as in the create above.
+
+## In the API
+
+Branch on `error.code`, not on the message. See
+[response format](/guides/response-format). Besides the refusals in its row, a call
+answers `403` with `missingPermissions` when the caller lacks the permission in its
+row, and `400` with `details` for a body or query of the wrong shape.
+
+`deliverable` permissions on a QC step come from the module of its tree: **Orders** on
+an order's tree, **Routes** on a route's tree. Under a request or an estimate, read
+comes from **View requests**, or from **Manage estimates** or **View budgets**, and
+writes come from **Review requests** or **Manage estimates**. Every `deliverable`
+read also needs **Projects** read and **Departments** read, or it answers
+`403 "No project access"` or `403 "No shop access"`. Orders, View requests, Manage
+estimates and View budgets include both; **Routes** doesn't include **Projects**
+read. `PATCH /deliverable/{id}` and `POST /deliverable/move` answer
+`403 "Access denied: 'update' not permitted on this deliverable"` for a row outside
+the caller's update permission, and the `/concepts/deliverables` calls answer
+`400 "Deliverable \"<id>\" not found."` for a row that is missing or that the caller
+can't read. Reading a QC form needs `qc_template_version` read, which **Form
+Templates**, **Form Entries**, **Form Triggers**, **Form Schedules**, **Form
+Follow-ups**, **Orders**, **View requests**, **Manage estimates** and **View budgets**
+grant.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| Find the QC steps in your trees | `GET /deliverable` with `type` `qcstep` | `deliverable` read (**Orders** or **Routes** read, or the request and estimate modules above), and **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
+| Add a QC step under a stage with the placement and form checked | `POST /concepts/deliverables` with `type` `qcstep` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the parent, which the call reads as the caller | `400 "Parent deliverable \"<id>\" not found."`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails, among them `qcTemplateId: QC step requires a qcTemplateId.`; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""` when the body sends an `originTemplateId` that isn't a QC step |
+| Add a QC step without the checks | `POST /deliverable` with `type` `qcstep` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate) | `404 "Parent deliverable not found"`; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `400 "This request was canceled and can't be changed."`; `400 "This request was declined and can't be changed."`; `409 "A resource with these values already exists."` |
+| Change a QC step's fields or archive it | `PATCH /deliverable/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate) | `400 "Cannot change the type of a deliverable"`; `400 "New quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""` |
+| Change a QC step's name or `data` with the grammar checked | `PATCH /concepts/deliverables/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the QC step, which the call reads as the caller | `400 "Deliverable \"<id>\" not found."`; one `400` whose message joins a `"<field>: <reason>"` for each `data` key that fails |
+| Preview or make a move | `POST /deliverable/move`; `dryRun` `true` previews it and `dryRun` `false` makes it | `deliverable` update on the QC step and on the new parent | `400 "Provide either newParentId or extractToRootOrder, not both"`; `404 "Deliverable to move not found"`; `404 "Destination parent not found"`; `400 "stateToken is required when dryRun is false"`; `400` with the preview's `errors` messages joined |
+| Apply a route to a QC step | `POST /concepts/deliverables/{id}/apply-route`; `POST /deliverable/{id}/route-apply` | `deliverable` update on the QC step | `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "A route can only be applied to an order, phase, or component."` |
+| Finish a stage that holds a required QC step | `POST /deliverable/root/{rootId}/progress/{id}` | `deliverable` update on `{id}` | `400 "This stage can't be completed yet. The required QC form \"<name>\" hasn't been started."`; `400 "set-percentage is not allowed on QC steps"` |
+
+{/* api-check: skip 400 "An order cannot be reparented as-is. Pass demoteToComponent to file it under a parent as a component." -- only an order is filed under a parent as a component, and the node here is a qcstep */}
+{/* api-check: skip 400 "Only order can be filed under a parent as a component; this is a <type>." -- only a move with `demoteToComponent` meets it, and a qcstep is never demoted */}
+{/* api-check: skip permission `deliverable` create -- only an extract to a root order needs it, and a qcstep is not extracted */}
+{/* api-check: skip 400 "Route \"<id>\" not found." -- a qcstep is refused as a target before the route is read */}
+{/* api-check: skip 409 "This changed after the preview. Preview it again before applying." -- a qcstep is refused as a target before any preview is compared */}
+{/* api-check: skip 400 "This item has no route to apply." -- a qcstep is refused as a target before the item's route is read */}
+{/* api-check: skip 400 "A mode is required for the detail." -- a qcstep is refused as a target before the mode is read */}
+{/* api-check: skip 400 "Changing stageId on deliverable update is not supported" -- only a stage node's `data.stageId` meets it, and these calls edit a QC step */}
+{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- only a stage node meets it, and these calls edit a QC step */}
+{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: skip 400 "Unknown concept type \"<type>\"." -- these calls send `type` `qcstep`, which is always known */}
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- only a component on a route that orders use is refused this way, and these calls edit a QC step */}
+{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record." -- only a `data` carrying a `fieldRequest` or `estimate` block is refused this way, and a QC step's calls send none */}
+{/* api-check: skip 400 "This route link would create a circular dependency" -- only a `data.linkedRouteId` is checked this way, and a QC step takes no route */}
+{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here." -- only a route change meets materials, and a QC step takes no route */}
+{/* api-check: skip 409 "A form is required for this change." -- only a change to `data.dueDate` meets a form trigger, and the calls here send none */}
+{/* api-check: skip 400 "Stage Master \"<id>\" not found." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "A stage must link a Stage Master. Provide data.stageId, or set a department (data.shopId here or on an ancestor) so a Stage Master can be resolved/created." -- the concepts create resolves a Stage Master only for type stage */}
+{/* api-check: skip permission `stage` create -- only a stage create makes a Stage Master, and these calls create a QC step */}
+
+## Related
+
+- [How work is modeled](/concepts/overview): the tree a QC step sits in.
+- [Stage](/concepts/stage): the stage a QC step is in.
+- [Step](/concepts/step): the steps that sit beside it.
+- [QC inspection set](/resources/qc-inspection-set): the entries filled in for a QC step.
+- [QC template](/resources/qc-template): the QC forms a QC step points to.
+- [Deliverable](/resources/deliverable): every field on a QC step node.
+- [Deliverable dependencies](/resources/deliverable-dependencies): the links between steps and QC steps.
+- [Querying](/guides/querying): the filter syntax for `GET /deliverable`.

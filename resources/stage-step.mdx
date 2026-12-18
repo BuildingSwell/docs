@@ -100,7 +100,7 @@ A step is created in one stage. The update body has no `stageId`, so a step neve
 
 ### A step's name is unique in its stage
 
-No two steps of a stage share a name, compared without regard to capital letters, and archived steps count. A name of only spaces is refused; an empty string is refused by the schema before that.
+No two steps of a stage share a name, compared without regard to capital letters. A name of only spaces is refused; an empty string is refused by the schema before that.
 
 ```text
 409 "A step with that name already exists."
@@ -322,6 +322,7 @@ A step write is checked in order. A caller who holds none of `stage` create, upd
 
 ## Related
 
+- [Step](/concepts/step) explains how a stage's steps are copied under a stage node and the rules a step follows.
 - [Stage](/resources/stage) lists the stations the steps belong to, and the calls that find or make one by name.
 - [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
 - [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.

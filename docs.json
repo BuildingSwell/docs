@@ -159,6 +159,9 @@
               "concepts/phase-template",
               "concepts/phase",
               "concepts/component",
+              "concepts/stage",
+              "concepts/step",
+              "concepts/qc-step",
               "guides/start-an-order-from-a-route",
               "guides/scim-user-provisioning"
             ]
