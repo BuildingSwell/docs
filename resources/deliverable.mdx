@@ -88,7 +88,7 @@ Orders store catalog-defined values at `data.properties.<key>`. Nonempty propert
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
-| `status` | enum | Where the work stands right now. One of `waiting` \| `todo` \| `wip` \| `rework` \| `on-hold` \| `done`. |
+| `status` | enum | Where the work stands right now. One of `waiting` \| `todo` \| `wip` \| `rework` \| `on-hold` \| `done` \| `closed`. `closed` is dead work, not paused work, and it drops out of its parent's percentage and status. |
 | `completed` | number | Quantity finished. Defaults to `0`. |
 | `wip` | number | Quantity in progress. Defaults to `0`. |
 | `percentage` | number | Percent complete, 0 to 100. Defaults to `0`. |
@@ -122,10 +122,11 @@ All read-only. BuildingSwell derives these from the tree on every read, so anyth
 | `containedCurrentPhaseNames` | string[] | Phase names beneath this node that sit on the active work frontier. |
 | `currentStageIds` | UUID[] | Stations on this node's own active work frontier. Filter it with the `jinco` operator. |
 | `currentPhaseNames` | string[] | Phase names on this node's own active work frontier. |
-| `combinedWorkerIds` | UUID[] | Everyone assigned anywhere beneath this node. |
-| `combinedTagIds` | string[] | Every tag anywhere beneath this node. |
-| `workerIds` | UUID[] | People assigned directly to this node. |
-| `tags` | string[] | Tags on this node itself. |
+| `combinedWorkerIds` | UUID[] | The node's own `data.workerIds` plus everyone assigned on any node below it. |
+| `inheritedWorkerIds` | UUID[] | People assigned on any ancestor of this node, minus the people assigned on the node itself. Defaults to `[]`. |
+| `combinedTagIds` | string[] | The node's own `data.tags` plus every tag on any node below it. |
+| `workerIds` | UUID[] | People assigned on the nodes below this node, not on the node itself. For the node's own assignees, read `data.workerIds`. |
+| `tags` | string[] | Tags on the nodes below this node, not on the node itself. For the node's own tags, read `data.tags`. |
 | `isLeaf` | boolean | `true` when the node has no children. Defaults to `true`. |
 | `projectId` | UUID \| null | Project this tree belongs to. |
 | `date` | string \| null | Effective date for the node. |
