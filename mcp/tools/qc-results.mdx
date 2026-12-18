@@ -1,0 +1,255 @@
+---
+title: "QC results tools"
+description: "The MCP tools that list QC forms, query and summarize form entries, and list categories: their arguments, the API calls behind them, the permissions they need and what they refuse."
+---
+
+The QC results group has four tools that read form data: `bswl_list_qc_templates`, `bswl_query_qc_results`, `bswl_summarize_qc` and `bswl_list_categories`. All four read; none writes. They read form templates (`qc-template`), form entries (`qc-inspection-set`) and the category tree (`category`) through `/api/v2`, with the key's own permissions.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `templateId` | Template | The form template, the parent of its versions. `bswl_list_qc_templates` finds it; filter entries by it. |
+| `status` on an entry, `items[].status` in a result row | Pending, Passed, Failed, Information, Reworked | What an entry reads as: `pending`, `passed`, `failed`, `information` or `reworked`. It is computed from the entry's latest inspection and filterable like a column. |
+| `isReworked` | Reworked | `true` when the entry is marked reworked. |
+| `orderId` argument, `rootDeliverableId` on an entry | Order | The root `deliverable` the entry's deliverable sits under. Entries anywhere in that order match. |
+| `deliverableId` | Deliverable | The exact deliverable the entry is filed on. |
+| `triggerKey` | not shown | What started the form, such as a form trigger. A form a person started by hand has none. |
+| `category`, `subcategory` | Category, Subcategory | The category and subcategory names stamped on the entry when it was made or changed, such as a rework or hold reason. A stamp is text: later renames never rewrite it. |
+| `categories` in the answer of `bswl_list_categories` | Categories | The organization's category tree: categories with their `subcategories`, from the `category` reads. |
+| `groups` in the answer of `bswl_summarize_qc` | not shown | The counts, one per value of `groupBy`, with `passed` and `failed` tallies. |
+
+## Rules
+
+### Status is derived from the latest inspection
+
+An entry's `status` is computed, and it is the only status. It is `reworked` when the entry is marked reworked. Otherwise it follows the most recently touched inspection: `failed` for a failed one, `passed` for a passed one, `information` for one with no verdict on a form with no Pass/Fail result, when a trigger raised the entry, or when the inspection was submitted, and `pending` for anything else. A filter and a badge use the same expression, so they never disagree.
+
+### A list of templates is one row per live template
+
+`bswl_list_qc_templates` answers one row per template: its latest published version. A template with no published version is left out, and archived templates are left out. To see a draft, use `bswl_list_qc_form_drafts` on the [QC forms tools](/mcp/tools/qc-forms) page.
+
+### A stamp names active categories
+
+`category` and `subcategory` on an entry are names stamped when the entry was made. An archived category is hidden from `bswl_list_categories` unless you send `includeArchived` `true`, and past stamps keep their text. List the categories first to learn the valid values before you filter entries by them.
+
+### Entries you can't see aren't returned
+
+A read returns only the entries inside the key's row filters. An entry outside them is not in `items`, and it is not counted.
+
+## The tools
+
+### bswl_list_qc_templates
+
+Lists the organization's form templates, one row per template. It reads. A row carries `templateId`, `versionId`, `name`, `versionNumber`, `requiresPassFail`, `questionCount` and `bswlPath`, the link to the template editor. The answer is `ok`, `count`, `hasMore` and `templates`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string, optional | Filter templates by name. |
+| `page` | integer 1 or more, optional | The page; 1 when left out. |
+| `pageSize` | integer 1 to 100, optional | How many to return; 25 when left out. |
+
+### bswl_query_qc_results
+
+Queries form entries as compact rows, newest-updated first. It reads. A row carries `id`, `status`, `template`, `order`, `deliverable` and `stage` (each `id` and `name`), `phase`, `projectId`, `category`, `subcategory`, `triggerKey`, `isReworked`, `bswlPath`, `bswlUrl`, `createdAt` and `updatedAt`. The answer is `ok`, `count`, `hasMore` and `items`. When you scope by `deliverableId`, `orderId`, `stageId` or `projectId`, it also carries a top-level `bswlPath` that opens the entries page filtered to that scope.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `status` | string or array, optional | One or more of `pending`, `passed`, `failed`, `information`, `reworked`. |
+| `category` | string or array, optional | Category name or names stamped on the entry. |
+| `subcategory` | string, optional | Subcategory name. |
+| `templateId` | string, optional | One form template. |
+| `orderId` | string, optional | The root order; entries anywhere in it. |
+| `deliverableId` | string, optional | The exact deliverable. |
+| `stageId` | string, optional | A stage's id. |
+| `projectId` | string, optional | A project's id. |
+| `triggerKey` | string, optional | How the form was started. |
+| `isReworked` | boolean, optional | Only reworked or not reworked entries. |
+| `since` | string, optional | ISO date-time: entries updated after it. |
+| `before` | string, optional | ISO date-time: entries updated before it. |
+| `search` | string, optional | Free text over template, deliverable, stage and project names and category. |
+| `page` | integer 1 or more, optional | The page; 1 when left out. |
+| `pageSize` | integer 1 to 100, optional | How many to return; 25 when left out. |
+| `orderBy` | string, optional | Sort field, such as `updatedAt:desc` (the default) or `createdAt:asc`. |
+
+Refused with the call's own refusal in the failed result, such as `403 "Access denied to qc_inspection_set_v2"`, and with `400` for a filter value that does not fit its field.
+
+### bswl_summarize_qc
+
+Counts entries grouped by one dimension. It reads. `groupBy` is required: `status`, `template`, `stage`, `category`, `project` or `phase`. It takes the same filters and `search` as `bswl_query_qc_results`, and no paging. With `groupBy` `status` the counts are exact, one per status, and `sampled` is `false`. With another dimension it tallies the 100 most recently updated matching entries and says `sampled` `true` with a `note` when more exist. Each group is `key` and `count`; a sampled group adds `passed` and `failed`, and a `template` or `stage` group adds `name`. Narrow with `since`, `templateId` or `orderId` for exact numbers.
+
+Refused with the call's own refusal. A count that fails for one status fails the whole call: `count for status "<status>" failed: <error>`.
+
+### bswl_list_categories
+
+Lists the category tree. It reads. The answer is `ok`, `count`, `hasMore` and `categories`, each with `id`, `name` and `subcategories` (`id`, `name`), in the order the app shows. It reads up to 200 entries.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string, optional | Filter by name. It matches categories and subcategories, so a matched category may list only its matching subcategories. Leave it out to see full trees. |
+| `includeArchived` | boolean, optional | `true` includes archived entries; left out, only active ones. |
+
+## Common tasks
+
+### Find a form template
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_list_qc_templates",
+      "arguments": { "search": "safety", "pageSize": 5 }
+    }
+  }'
+```
+
+The tool reads `GET /qc-template/by-template`. The same call, with the template's id fields left out of `template`, answers:
+
+```bash
+curl "https://api.buildingswell.com/api/v2/qc-template/by-template?pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<versionId>",
+      "qcTemplateId": "<templateId>",
+      "name": "Daily safety check",
+      "versionNumber": 1,
+      "isDraft": false,
+      "requiresPassFail": false,
+      "requiresApproval": false,
+      "template": { "id": "<templateId>", "isArchived": false }
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool reshapes each row: `qcTemplateId` becomes `templateId` and the version's `id` becomes `versionId`. The tool's own answer, a `200` event stream with `ok`, `count`, `hasMore` and `templates`, is unchecked.
+
+### Find what failed
+
+Send `status` `failed` and a `since` date to `bswl_query_qc_results`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_query_qc_results",
+    "arguments": { "status": "failed", "since": "2026-12-01T00:00:00Z", "pageSize": 10 }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. The tool reads `POST /qc-inspection-set/query` with a filter such as `status eq "failed" and updatedAt gt "2026-12-01T00:00:00Z"`. The list call answers the shape its rows come from; here is one entry, with the joined records left out:
+
+```bash
+curl "https://api.buildingswell.com/api/v2/qc-inspection-set?pageSize=1&orderBy=updatedAt:desc" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<entryId>",
+      "rootDeliverableId": "<orderId>",
+      "deliverableId": "<deliverableId>",
+      "stageId": null,
+      "projectId": "<projectId>",
+      "templateId": "<templateId>",
+      "category": null,
+      "subcategory": null,
+      "isReworked": false,
+      "triggerKey": "field_request.submitted",
+      "status": "information",
+      "updatedAt": "2026-12-15T15:55:59.076Z"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool turns each entry into a compact row with `template`, `order`, `deliverable` and `stage` objects, and `bswlPath`. Its own answer is unchecked, and so is a query with a `status` filter: a filter of `passed` or `failed` answered no entries on main when this page was written.
+
+### Count entries by status
+
+`bswl_summarize_qc` with `groupBy` `status` makes one count call per status. One of them:
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/count" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "filter": "status eq \"pending\"" }'
+```
+
+It answers `200` with `{ "count": <number> }`. The tool's answer is `groupBy` `status`, `sampled` `false` and `groups`, one `{ key, count }` per status. Unchecked: the count call is a POST, and `get-example.mjs` sends only GET. `GET /qc-inspection-set/count` answers the same shape for all entries:
+
+```json
+{ "count": 115 }
+```
+
+### List the categories
+
+```bash
+curl "https://api.buildingswell.com/api/v2/category?pageSize=2&filter=isArchived%20eq%20false" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<categoryId>",
+      "parentId": null,
+      "name": "Design",
+      "sortOrder": 0,
+      "isArchived": false
+    },
+    {
+      "id": "<subcategoryId>",
+      "parentId": "<categoryId>",
+      "name": "Late Material",
+      "sortOrder": 0,
+      "isArchived": false
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool reads `POST /category/query` for these rows and nests each subcategory under its parent by `parentId`. A subcategory whose parent isn't in the read is dropped. The tool's answer is unchecked.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. **Form Entries** includes read on templates, template versions, projects, departments, categories and stages.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_list_qc_templates` | `GET /qc-template/by-template` | `qc_template_version` read (**Form Templates**, and every module that includes it, such as **Form Entries**) | `403` without the permission; `400 "by-template selects columns only."` does not apply: the tool sends no `select` |
+| `bswl_query_qc_results` | `POST /qc-inspection-set/query` | `qc_inspection_set_v2` read (**Form Entries**) | `403 "Access denied to qc_inspection_set_v2"`; `400` for a filter value that does not fit its field |
+| `bswl_summarize_qc` | `POST /qc-inspection-set/count` once per status for `groupBy` `status`, otherwise `POST /qc-inspection-set/query` | `qc_inspection_set_v2` read (**Form Entries**) | `403 "Access denied to qc_inspection_set_v2"`; `400` for a filter value that does not fit its field |
+| `bswl_list_categories` | `POST /category/query` | `category` read (**Categories**, and every module that includes it, such as **Form Entries**) | `403 "Access denied to category"` |
+
+{/* api-check: skip 400 "by-template selects columns only." -- bswl_list_qc_templates sends no select, so it can't reach it */}
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [QC forms tools](/mcp/tools/qc-forms)
+- [QC inspection set](/resources/qc-inspection-set)
+- [QC template](/resources/qc-template)

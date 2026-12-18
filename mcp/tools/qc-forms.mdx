@@ -1,0 +1,231 @@
+---
+title: "QC forms tools"
+description: "The MCP tools that find, read, create, edit and publish a QC form: their arguments, the permissions they need and what they refuse."
+---
+
+The QC forms group has five tools that work on form templates and their versions: `bswl_list_qc_form_drafts`, `bswl_get_qc_form`, `bswl_create_qc_form_draft`, `bswl_update_qc_form_draft` and `bswl_publish_qc_form`. Two read and three write. They author a form that is not published yet: a blank draft, its questions, then publish. A form that already has a published version is changed in the form editor, not here.
+
+These tools run inside the server under your key's identity and make no `/api/v2` calls, so they count once against the key's rate limit, with their request. They check the key's permissions themselves, before they read or write.
+
+<Warning>
+  `bswl_publish_qc_form` makes the form available for use, and a published version
+  can't be edited afterward. Call `bswl_get_qc_form` right before it, and show the
+  questions to a person. The endpoint asks for no approval: the publish happens the
+  moment the tool is called. `bswl_update_qc_form_draft` replaces the draft's whole
+  question list, so read the draft first and send every saved question back.
+</Warning>
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `templateId` | Template | The form template: the parent that keeps every version. A route QC step names the template by this id. |
+| `versionId` | Version | One numbered copy of the template's definition, a draft or published. |
+| `isDraft` | Draft | `true` for a version still being edited, `false` once published. |
+| `versionNumber` | Version | The version's number within its template. |
+| `requiresPassFail` | Overall check | `true` for a form that carries a Pass/Fail result. Keep it `true` for a form attached to a route as a QC step; `false` makes a questions-only form. |
+| `questions[].type` | Question type | `text`, `radio-button`, `checkbox`, `table`, `photo` or `signature`. |
+| `questions[].options` | Answer fields | For a `text` question, its answer fields. For `radio-button` and `checkbox`, the choices. For `table`, its columns. For `photo` and `signature`, always empty. |
+| `isArchived` | Archived | `true` when the template is archived. These tools change no archived template. |
+
+## How it fits
+
+```text
+bswl_create_qc_form_draft   makes a blank draft
+  then bswl_update_qc_form_draft   sets the name and questions
+    then bswl_get_qc_form   reads it back
+      then bswl_publish_qc_form   makes it live
+```
+
+## Rules
+
+### A new form is named Untitled Template
+
+`bswl_create_qc_form_draft` makes a blank template and its first draft, named `Untitled Template`. When a live template already shows that name, the name gets the first free number after it: `Untitled Template 2`, `Untitled Template 3`. Names compare exactly, so `untitled template` doesn't count as taken. Send `name` in `bswl_update_qc_form_draft` to rename it.
+
+### Only a draft is edited
+
+A published version refuses every change to the version itself. `bswl_update_qc_form_draft` edits the latest draft of a template that has no published version and isn't archived. It refuses anything else, before any write:
+
+```text
+409 "This template has a published version. Chat only authors entirely unpublished new forms; use the form editor to manage versions of an existing live form."
+409 "Archived form templates cannot be changed through chat. Restore in the form editor first."
+409 "Published form versions cannot be edited. Use the form editor to create a new version."
+409 "Only the latest form draft can be edited or published through chat. Read the latest form, or use the form editor for older versions."
+404 "Form version not found."
+404 "Form template not found."
+```
+
+`bswl_publish_qc_form` applies the same checks before it publishes. Nothing returns a published version to draft.
+
+### Live form names are unique
+
+Saving or publishing a version with the name another live template shows now is refused:
+
+```text
+409 "QC Template with this name already exists."
+```
+
+A template shows two names: its latest version's, a draft included, and its latest published version's. Both count as taken. An archived template's name is free. Names compare exactly, so `Weld check` and `weld check` can both exist.
+
+### Publishing checks the form is usable
+
+A publish refuses a draft that can't work, and says nothing was published:
+
+```text
+400 "The draft has no questions yet. Add questions before publishing. Nothing was published."
+400 "The draft isn't ready to publish. <question>: <problems>. <what to do> Nothing was published."
+```
+
+A question with a malformed validation rule is refused by name. A question that holds settings these tools can't write (another question type, validation rules, units, media) can be kept or removed by the tools, and completed only in the form editor.
+
+## The tools
+
+### bswl_list_qc_form_drafts
+
+Finds draft versions, including drafts of archived templates, newest first. It reads. Each row carries `versionId`, `templateId`, `name`, `isDraft`, `versionNumber`, `requiresPassFail`, `questionCount`, `hasPublishedVersion` and `isArchived`. A page is not the whole list: follow `hasMore`. A `hasPublishedVersion` or `isArchived` of `null` means unverified: read the form before you propose a write. Use `bswl_list_qc_templates` for published forms.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `page` | integer 1 or more, optional | The page to read; 1 when left out. |
+| `pageSize` | integer 1 to 20, optional | How many to return; 10 when left out. |
+
+### bswl_get_qc_form
+
+Reads one version with its complete questions and the template's archive state. It reads. Send exactly one of `templateId` (the latest version of that template) or `versionId` (that exact version). It answers `value` with `templateId`, `isArchived`, `hasPublishedVersion`, `totalVersionCount` and a `versions` list of one version, each question with its `id`, `type`, `title` and `options`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `templateId` | UUID, optional | The template. Send this or `versionId`, not both. |
+| `versionId` | UUID, optional | The version. Send this or `templateId`, not both. |
+
+Refused with `Provide exactly one templateId or versionId.` for none or both, with `404 "Form version not found."`, `404 "Form template not found."` and `404 "Form template has no version."` for an id that isn't there, and with this when the form is too large to return in full. A read never leaves questions out:
+
+```text
+Form response is incomplete or too large to read safely. Use a smaller page or the form editor; do not infer missing questions.
+```
+
+### bswl_create_qc_form_draft
+
+Creates one blank, unpublished form named `Untitled Template`. It writes, and takes no arguments. It answers `201` with `value`: `versionId`, `templateId`, `name`, `isDraft`, `versionNumber`, `requiresPassFail`, `questionCount`, `externallyFillable` and `captureLocationOnSubmit`. Don't recreate the blank form when a later step fails: update the `versionId` it returned, or find it with `bswl_list_qc_form_drafts`.
+
+### bswl_update_qc_form_draft
+
+Edits the latest unpublished version. It writes; saving doesn't publish. Fields you leave out keep their stored values. It answers `200` with `value`, the same version summary as the create.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `versionId` | UUID, required | The draft to edit. |
+| `name` | string 1 to 200, optional | The form's name. |
+| `questions` | array of 1 to 40, optional | The full ordered question list after the change. See below. |
+| `removeQuestions` | array of up to 40, optional | Saved questions to delete, each `{ id, title }` with its saved title exactly as read (`""` when untitled). Needs `questions`. |
+| `requiresPassFail` | boolean, optional | `true` for a form attached to a route as a QC step. |
+
+Send at least one of `name`, `questions`, `removeQuestions` and `requiresPassFail`.
+
+Each item of `questions` is either `{ "id": "<questionId>", "keep": true }`, which carries a saved question through as stored, or a question with these fields:
+
+| Field | Type | Means |
+| ----- | ---- | ----- |
+| `id` | UUID, optional | The saved question's id. Leave it out for a new question. |
+| `type` | string, required | `text`, `radio-button`, `checkbox`, `table`, `photo` or `signature`. |
+| `title` | string 1 to 300, required | The question. |
+| `description` | string up to 1000, optional | Help text. |
+| `options` | array of up to 20, required | Each `{ id (optional), title (up to 200) }`. `radio-button` needs at least 2, `checkbox` and `table` at least 1, `text` may have none or an empty label, `photo` and `signature` none. |
+| `required` | boolean, optional | Whether the question must be answered. |
+| `minPhotos` | integer 1 to 20, optional | Only on a `photo` question. |
+
+Every saved question must appear in `questions` (edited by `id`, or kept) or in `removeQuestions`. A question left out is refused, so a saved question is never dropped by mistake:
+
+```text
+Question <n> (<title>) is left out. Keep it with {"id": "<questionId>", "keep": true}, edit it by ID, or delete it by listing {"id": "<questionId>", "title": <its saved title>} in removeQuestions. No changes were saved.
+```
+
+Also refused, each ending "No changes were saved.": a `keep` or `removeQuestions` id the draft doesn't hold, a question in both lists, a `removeQuestions` title that differs from the saved one, an edit of a question that holds settings the tools can't write (`has settings chat cannot edit`), and a list too large to read back in full. Option ids must be unique within a question and question ids within the form. The tool also refuses the three `409` and two `404` refusals in Rules.
+
+### bswl_publish_qc_form
+
+Publishes the latest reviewed draft. It writes. It needs `versionId` (UUID, required) and answers `200` with `value`, the version summary with `isDraft` `false`. Attach the published form to a route afterward with the route tools, using its `templateId`.
+
+Refused with the draft refusals, the name refusal and the publish refusals in Rules.
+
+## Common tasks
+
+### Create a form and publish it
+
+Call `bswl_create_qc_form_draft` with no arguments. It answers the new draft's `versionId` and `templateId`. Then send the name and questions:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_update_qc_form_draft",
+      "arguments": {
+        "versionId": "<versionId>",
+        "name": "Weld check",
+        "requiresPassFail": true,
+        "questions": [
+          {
+            "type": "radio-button",
+            "title": "Is the weld complete?",
+            "options": [{ "title": "Yes" }, { "title": "No" }],
+            "required": true
+          },
+          { "type": "photo", "title": "Photo of the weld", "options": [], "minPhotos": 1 }
+        ]
+      }
+    }
+  }'
+```
+
+It answers `200` in an event stream: `ok` `true`, `status` `200` and `value` with the draft's `versionId`, `templateId`, `name`, `isDraft` `true`, `versionNumber`, `requiresPassFail`, `questionCount` `2`, `externallyFillable` and `captureLocationOnSubmit`. Read it back with `bswl_get_qc_form` and `versionId`, show the questions to a person, then call `bswl_publish_qc_form` with the same `versionId`. It answers `200` with the same summary and `isDraft` `false`. These answers are unchecked: the tools run inside the server and `get-example.mjs` sends only GET to `/api/v2`.
+
+### Read a form
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": { "name": "bswl_get_qc_form", "arguments": { "templateId": "<templateId>" } }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `ok` `true` and `value`, whose `versions` holds the latest version and its questions. Unchecked.
+
+## In the API
+
+These tools make no `/api/v2` call. Each checks the key's permissions in the server before it reads or writes. A read needs `qc_template_version` read (**Form Templates**) or any action on `qc_inspection_set_v2` (**Form Entries**). A write needs `qc_template_version` create, update or delete (**Form Templates**) or `qc_inspection_set_v2` create, update or delete (**Form Entries**). A key without it gets a failed result, `403 "Forbidden"`. A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+{/* api-check: code 403 "Forbidden" -- packages/server/src/core/api/statement-gate.ts */}
+{/* api-check: code 409 "This template has a published version. Chat only authors entirely unpublished new forms; use the form editor to manage versions of an existing live form." -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 409 "Archived form templates cannot be changed through chat. Restore in the form editor first." -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 409 "Published form versions cannot be edited. Use the form editor to create a new version." -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 409 "Only the latest form draft can be edited or published through chat. Read the latest form, or use the form editor for older versions." -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 404 "Form version not found." -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 404 "Form template not found." -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 404 "Form template has no version." -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 400 "The draft has no questions yet. Add questions before publishing. Nothing was published." -- packages/server/src/features/ai/setup/qc-forms.ts */}
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_list_qc_form_drafts` | none; runs in the server | `qc_template_version` read (**Form Templates**) or `qc_inspection_set_v2` any action (**Form Entries**) | `403 "Forbidden"` |
+| `bswl_get_qc_form` | none; runs in the server | the same read | `403 "Forbidden"`; `404 "Form version not found."`; `404 "Form template not found."`; `404 "Form template has no version."`; the too-large refusal |
+| `bswl_create_qc_form_draft` | none; runs in the server | `qc_template_version` create, update or delete (**Form Templates**) or `qc_inspection_set_v2` create, update or delete (**Form Entries**) | `403 "Forbidden"` |
+| `bswl_update_qc_form_draft` | none; runs in the server | the same write | `403 "Forbidden"`; the `409` and `404` refusals in Rules; `409 "QC Template with this name already exists."`; the question list refusals |
+| `bswl_publish_qc_form` | none; runs in the server | the same write | `403 "Forbidden"`; the `409` and `404` refusals in Rules; `409 "QC Template with this name already exists."`; the publish refusals |
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [QC results tools](/mcp/tools/qc-results)
+- [Routes tools](/mcp/tools/routes)
+- [QC template](/resources/qc-template)
+- [QC step](/concepts/qc-step)

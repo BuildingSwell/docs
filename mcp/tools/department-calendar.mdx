@@ -1,0 +1,237 @@
+---
+title: "Department calendar tools"
+description: "The MCP tools that read, add and change department holidays: their arguments, the API calls behind them, the permissions they need and what they refuse."
+---
+
+The Department calendar group has four tools that work on department holidays, the `shop-holiday` records: `bswl_list_department_calendar`, `bswl_get_department_calendar_entry`, `bswl_create_department_calendar_entries` and `bswl_update_department_calendar_entry`. Two read and two write. A holiday is one record for one department over one run of calendar days, closed or on changed hours. The tools call `/api/v2/shop-holiday/holidays` with the caller's own key.
+
+No tool archives a holiday, and none moves a holiday to another department. Archive in the app, or with `POST /shop-holiday/holidays/{id}/archive` through the API.
+
+<Warning>
+  The two write tools change the calendar the moment they are called, and the
+  endpoint asks for no approval. Read the calendar and the department's time
+  zone first, and show a person the exact dates, departments and hours before you
+  call. A holiday changes the schedule for everyone in the department.
+</Warning>
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `shop` on a holiday (`shop.id`, `shop.name`), `departmentId` and `departmentIds` arguments | **Department** | The department a holiday belongs to. The API calls it a `shop`. |
+| a record in `entries` or `entry` | Holiday | One record: a name, a first and last day, and either closed or changed hours, for one department. |
+| `firstDate`, `lastDate` | Dates, First day, Last day | The range's days, both included, as `yyyy-MM-dd` on the department's own calendar. One day is a range of one. |
+| `workHours` | Closed, or the duration such as 6h 30m | `null` for closed. Otherwise `startTime` and `endTime` (`HH:mm`, 24 hour clock) and optional `breaks`. |
+| `workHours.breaks[]` | Breaks | Each `startTime` (`HH:mm`) and `durationInSec`, a whole number of seconds above 0. |
+| `appliesWhenUnscheduled` | Include days the department does not normally work | `true` puts the department to work on days it doesn't normally work. `false` when left out. |
+| `isArchived` | Archived | `true` for a holiday set aside. The list tool reads only live holidays. |
+| `created`, `skipped` in the create answer | Already existed, Overlaps | The departments a holiday was made for, and those skipped with `reason` `duplicate` or `overlap`. |
+
+## Rules
+
+### A holiday is one record over a range
+
+A holiday belongs to one department and has a name, a first day and a last day, closed or changed hours, and the adds-a-working-day flag. A shutdown week is one holiday, never seven. The name is trimmed, 1 to 200 characters. The last day is on or after the first. A range is at most 366 days, both ends counted. Whoever is in the department on a day is covered, including people who joined after the holiday was recorded.
+
+### Closed has no hours
+
+`workHours` is `null` for a closed holiday. Otherwise it has a `startTime` and an `endTime`. An end time before the start time is an overnight day. A start time equal to the end time is refused: send `null` to close the department. The tools check this first, so the refusal is an input validation result:
+
+```text
+For a closure use workHours: null, not equal start/end times.
+```
+
+### Changed hours replace the department's day
+
+For every day in the range, changed hours replace the department's hours for that day. They are never merged. Breaks you state, an empty list included, are used. When you leave `breaks` out, the day's regular shift breaks are kept where they fit the new span, and a day with no regular hours has none to keep.
+
+### A holiday adds a working day only when it says so
+
+When the department's own schedule has no hours on a day, a holiday leaves it empty unless `appliesWhenUnscheduled` is `true`. The flag is off by default, so a range that spans a weekend leaves the weekend alone. A closed holiday can never carry the flag:
+
+```text
+A closure cannot add working days.
+```
+
+On update the check reads the values the record will have, so clearing the hours of a flagged holiday is refused too.
+
+### A department has one live holiday on any day
+
+Create and update refuse a range that touches a live holiday of the same department, by even one day:
+
+```text
+409 "This department already has a holiday overlapping those dates."
+```
+
+Archived holidays are ignored, and so is the holiday being edited. Two departments never clash. A person's own hours and time off are applied after the department's day, so a department closure can be overridden by a personal schedule change: these settings don't certify who is available.
+
+### A create makes a holiday per department and skips the clashes
+
+`bswl_create_department_calendar_entries` makes one holiday for each department, up to 25, in one transaction. A department whose live holiday overlaps the range is skipped, and the others are still made. `reason` is `duplicate` when the existing holiday has the same name and the same first and last day, and `overlap` otherwise. Hours are not compared, so a skipped `duplicate` doesn't prove the hours match: read it with `bswl_get_department_calendar_entry` before you say it already matches. The call answers even when nothing was made, so read `created` and `skipped`.
+
+### Departments permissions decide who reads and writes
+
+Reading needs read on departments, and creating or changing needs write on departments. A key confined to some departments sees only their holidays, and a create is refused as a whole when any named department is outside that scope.
+
+## The tools
+
+### bswl_list_department_calendar
+
+Reads live holidays that overlap an inclusive window of dates. It reads. A holiday matches when any of its days fall inside the window. Dates are department-local. With `departmentId` it first reads that department, and a department it can't read fails with that read's refusal. The answer is `ok`, `bswlPath` and `bswlLinkLabel` (a link to the calendar in the app), `entries`, `count`, `page`, `hasMore` and `complete`. A page is not the whole calendar: `complete` is `true` only when this is page 1 and `hasMore` is `false`. Otherwise read every page from page 1 until `hasMore` is `false` before you call the window checked. A failed read never means nothing exists.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `departmentId` | UUID, optional | Only this department. Left out, every department the key reaches. |
+| `firstDate` | date `yyyy-MM-dd`, required | The window's first day. |
+| `lastDate` | date `yyyy-MM-dd`, required | The window's last day. The window holds 1 to 366 days. |
+| `page` | integer 1 or more, optional | The page; 1 when left out. |
+| `pageSize` | integer 1 to 10, optional | How many to return; 10 when left out. |
+
+### bswl_get_department_calendar_entry
+
+Reads one holiday by id, archived or live. It reads. Use it before you edit a holiday or to verify a write: check `workHours` and `appliesWhenUnscheduled`, because a duplicate is judged on name and dates alone. The answer is `ok`, `bswlPath`, `bswlLinkLabel` and `entry`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `entryId` | UUID, required | The holiday's id. |
+
+Refused with `403 "Forbidden"` for an id that doesn't exist and for a holiday outside the key's departments, so the answer doesn't reveal which ids exist.
+
+### bswl_create_department_calendar_entries
+
+Creates a holiday, closure or replacement-hours range for each named department. It writes. Read the calendar and the department's time zone first, and get approval for the exact dates, departments and hours. Don't retry or overwrite a skipped department automatically.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `departmentIds` | array of 1 to 25 UUIDs, required | The departments. Repeats collapse. |
+| `name` | string 1 to 200, required | The holiday's name. |
+| `firstDate`, `lastDate` | dates `yyyy-MM-dd`, required | The range. 1 to 366 days. |
+| `workHours` | object or `null`, required | `null` closes the department. Otherwise `startTime`, `endTime` and optional `breaks` (up to 10). Hours replace the span on each date, in each department's time zone. |
+| `appliesWhenUnscheduled` | boolean, optional | `false` when left out. Not with `workHours` `null`. |
+
+Breaks must fit inside the hours and can't overlap:
+
+```text
+Breaks must fit within the hours and cannot overlap.
+```
+
+The tool answers `ok`, `created` (each `id` and `shopId`), `skipped` (each `shopId`, `reason` and `conflict` with `id`, `name`, `firstDate` and `lastDate`), `partial` and a `nextStep`. When any department was skipped, `ok` is `false` and `partial` is `true`: report the created and skipped departments separately, and don't send the whole batch again. The HTTP call behind it answers `200` either way.
+
+Refused with the refusals in the In the API table. Nothing is made on a refusal.
+
+### bswl_update_department_calendar_entry
+
+Changes one holiday after you read it and approve the change. It writes. Fields you leave out keep their stored values. Send both `firstDate` and `lastDate` to change the dates. `workHours` you send replace the stored hours object: breaks you leave out are inherited as in Rules, and `[]` clears them. Setting a holiday that adds a working day to closed also needs `appliesWhenUnscheduled` `false`. The holiday's department doesn't change. It answers `ok` and `entry`, the record after the change.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `entryId` | UUID, required | The holiday to change. |
+| `name` | string 1 to 200, optional | The new name. |
+| `firstDate`, `lastDate` | dates `yyyy-MM-dd`, optional | The new range. Send both or neither. |
+| `workHours` | object or `null`, optional | New hours, or `null` to close. |
+| `appliesWhenUnscheduled` | boolean, optional | The flag. |
+
+Send at least one of `name`, the dates, `workHours` and `appliesWhenUnscheduled`: otherwise `Include at least one change.` A `409` comes back as `{ ok: false, status: 409, error }` with a hint that nothing was changed. Changing the name doesn't resolve an overlap.
+
+## Common tasks
+
+### Read the calendar for a window
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_list_department_calendar",
+      "arguments": { "firstDate": "2026-12-20", "lastDate": "2027-01-05", "pageSize": 10 }
+    }
+  }'
+```
+
+The tool reads this call:
+
+```bash
+curl "https://api.buildingswell.com/api/v2/shop-holiday/holidays?archive=active&firstDate=2026-12-20&lastDate=2027-01-05&pageSize=10" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+On main's test environment it answered no holidays:
+
+```json
+{ "values": [], "hasMore": false }
+```
+
+The tool turns that into `entries` `[]`, `count` `0`, `page` `1`, `hasMore` `false` and `complete` `true`. The tool's own answer is unchecked: `POST /api/v2/mcp` can't be run by `get-example.mjs`. A list that has holidays is also unchecked: main had none, so each record's fields are as the spec gives them (`id`, `shop`, `name`, `firstDate`, `lastDate`, `workHours`, `appliesWhenUnscheduled`, `isArchived`, `archivedAt`, `createdAt`, `updatedAt`).
+
+### Close a department for a week
+
+Read the window with `bswl_list_department_calendar` for the departments, then send:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_create_department_calendar_entries",
+    "arguments": {
+      "departmentIds": ["<departmentId>"],
+      "name": "Summer shutdown",
+      "firstDate": "2027-07-05",
+      "lastDate": "2027-07-11",
+      "workHours": null
+    }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` in an event stream: `ok` `true`, `created` with one `{ id, shopId }`, `skipped` `[]` and `partial` `false`. Read each created entry back with `bswl_get_department_calendar_entry` before you call the calendar verified. Unchecked: a write is never run on main, and main has no holiday to read the answer's shape from.
+
+### Make a short day
+
+Send `workHours` `{ "startTime": "08:00", "endTime": "12:00" }` with `firstDate` and `lastDate` the same day. The hours replace the department's day, so a 12:30 lunch in the regular shift is dropped. The answer has the shape of the previous task. Unchecked.
+
+### Change a holiday's dates
+
+Read the holiday with `bswl_get_department_calendar_entry`, then send `entryId`, `firstDate` and `lastDate`. It answers `200` with `ok` `true` and `entry`, the holiday with its new dates. Unchecked, for the same reason.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need: reading needs `shop` read, which **Departments** grants and so do the modules that include it. Writing needs `shop` create, update or delete, which **Departments** grants.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_list_department_calendar` | `GET /shop-holiday/holidays`, after a department read when `departmentId` is sent | `shop` read (**Departments**) | `403 "Forbidden"`; the department read's refusal |
+| `bswl_get_department_calendar_entry` | `GET /shop-holiday/holidays/{id}` | `shop` read (**Departments**) | `403 "Forbidden"` for an id that doesn't exist or is outside the key's departments |
+| `bswl_create_department_calendar_entries` | `POST /shop-holiday/holidays` | `shop` create, update or delete (**Departments**) | `403 "Forbidden"`; `400 "A referenced record wasn't found."` for a department that doesn't exist |
+| `bswl_update_department_calendar_entry` | `PATCH /shop-holiday/holidays/{id}` | `shop` create, update or delete (**Departments**) | `409 "This department already has a holiday overlapping those dates."`; `404 "Holiday not found."` for a key that reaches every department; `403 "Forbidden"` |
+
+The tools check their arguments before any call, so these refusals can't come from the API and are skipped here. Their own checks answer instead, as input validation results: dates in the wrong order or more than 366 days (`The inclusive range must contain 1–366 days.`), a zero-length day, a closure with `appliesWhenUnscheduled`, a missing `workHours`, a `pageSize` over 10, and an update with no change.
+
+{/* api-check: skip 400 "Last date must be on or after first date." -- the tools refuse a range under 1 day before the call */}
+{/* api-check: skip 400 "A holiday cannot span more than 366 inclusive days." -- the tools refuse a range over 366 days before the call */}
+{/* api-check: skip 400 "A zero-length day is a closure. Send workHours as null instead." -- the tools refuse equal start and end times before the call */}
+{/* api-check: skip 409 "A zero-length day is a closure. Send workHours as null instead." -- the tools refuse equal start and end times before the call */}
+{/* api-check: skip 400 "A closure has no hours to apply, so it cannot add a working day." -- the tools refuse appliesWhenUnscheduled with workHours null before the call */}
+{/* api-check: skip 400 "Required" -- workHours is required by the create tool's input */}
+{/* api-check: skip 400 "Validation failed" -- the tools check the range and the flag before the call */}
+{/* api-check: skip 400 "At least one field must be provided." -- the update tool refuses an update with no change before the call */}
+{/* api-check: skip 400 "Invalid uuid" -- the tools check each id as a UUID first, so a bad id is an input validation result and the call is never made */}
+{/* api-check: skip 400 "Ends before cannot be combined with first date." -- the list tool sends no endsBefore */}
+{/* api-check: skip 400 "Unrecognized key(s) in object: '<key>'" -- the tools send only the fields they list, and refuse any other argument before the call */}
+{/* api-check: skip 400 "Array must contain at least 1 element(s)" -- the tool requires at least one department before the call */}
+{/* api-check: skip 400 "Array must contain at most 100 element(s)" -- the tool takes at most 25 departments, so the call never gets more */}
+{/* api-check: skip 400 "Number must be less than or equal to 100" -- the tool's pageSize is at most 10 */}
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Department](/resources/shop)
