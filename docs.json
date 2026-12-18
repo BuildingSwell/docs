@@ -160,6 +160,7 @@
               "concepts/phase",
               "concepts/component",
               "concepts/stage",
+              "concepts/step",
               "guides/start-an-order-from-a-route",
               "guides/scim-user-provisioning"
             ]
