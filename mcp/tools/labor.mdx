@@ -1,0 +1,295 @@
+---
+title: "Labor tools"
+description: "The MCP tools that read time entries and man-hours: who is checked in, hours by worker, order or project, and planned against actual labor for an order. Their arguments, the API calls behind them, the permissions they need and what they answer."
+---
+
+The Labor group has four tools, and all four read: `bswl_query_timesheets`, `bswl_summarize_labor`, `bswl_summarize_project_hours` and `bswl_get_order_labor`. The first two read time entries (`type` `attendance` for a check-in, `deliverable_work_session` for a work session). The last two read finished work sessions as hours, per order, week and node. None writes.
+
+Pick the tool by the question:
+
+| You want | Call |
+| -------- | ---- |
+| Who is checked in or working right now, or one worker's recent time | `bswl_query_timesheets` |
+| Row counts and rough hours grouped by worker, deliverable, department, type or day | `bswl_summarize_labor` |
+| Exact hours on a project or an order, per order, week, day, worker or stage | `bswl_summarize_project_hours` |
+| Planned against actual hours for one order, per node | `bswl_get_order_labor` |
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `items[].type` | **Check-in**, **Session** | `attendance` for a check-in, `deliverable_work_session` for a work session. |
+| `items[].active` | **Checked in** | `true` when the entry has no end yet. Its `hours` are the hours so far. |
+| `items[].hours` | **Hours** | The entry's decimal hours, rounded to two places, net of the shift break. |
+| `plannedMh` | **Planned** | Planned man-hours: the sum of the planned man-hours of every live step under the node. |
+| `earnedMh` | "expected by today" | The planned man-hours of the live steps under the node whose scheduled end is now or earlier. A step with no schedule counts nothing. |
+| `completedMh` | "done" | For each live step, its progress percent over 100 times its planned man-hours, added up. |
+| `actualHours` | **Spent** | The finished work sessions on the node and everything under it, each net of its break time and never below zero. A node with no sessions reads 0. |
+| `expectedProgressPct`, `actualProgressPct` | not shown | `earnedMh` over `plannedMh` times 100, and `completedMh` over `plannedMh` times 100. Both are left out when the node plans no man-hours. |
+| `hoursVariance` | **MH left**, **MH over** | `plannedMh` minus `actualHours`. Positive means under budget. |
+| `grandTotalHours`, `sessionCount` | not shown | On `bswl_summarize_project_hours`: the hours of every completed session that counts as labor, and how many there were. |
+
+## Rules
+
+### Spent hours come from finished sessions
+
+`actualHours` counts finished work sessions only, net of break time. A session still running has no row. Use `bswl_query_timesheets` with `activeOnly` for live work.
+
+### The labor read has one row per live order, phase, component and stage
+
+`bswl_get_order_labor` answers one row per live order, phase, component or stage, each with whole-subtree totals, so an order row already holds everything under it. Steps have no row, archived nodes have no row, and nothing under an unreleased request or estimate has one. Summing rows across levels counts the same hours once per level, so sum one level only. The tool returns the order's own row apart, as `order`.
+
+### Work sessions are logged on stages and steps, never on the order
+
+A work session is logged on a stage or step, not on the root order. To total an order's time with `bswl_query_timesheets`, list the order's stage nodes first and pass them as `deliverableIds`. For hours on a whole order or project, call `bswl_summarize_project_hours` once instead of paging entries.
+
+### A reader needs the read permission
+
+The labor read needs read on that insight. A key without it gets the call's refusal in `error`.
+
+### The order labor answer can lag a few minutes
+
+Where an organization reads the dashboard snapshot, the answer of `bswl_get_order_labor` can trail the live work by the snapshot's refresh, about five minutes and fifteen at worst. A person's own changes show at once: when the key's person changed work in the order (its plan, progress or a work session) since the last refresh, the read goes live. Colleagues' edits and hours wait for the refresh. The tool marks its read so the server can choose between the two copies of the same rows; both are read under the same permissions.
+
+## The tools
+
+### bswl_query_timesheets
+
+Lists time entries, newest-started first by default, as compact rows. It reads. It answers `ok`, `count`, `hasMore`, `pageHours` (the page's hours added up) and `items`. Each item has `id`, `type`, `worker` (`id` and `name`), `startDate`, `endDate`, `active`, `hours`, `deliverable` (`id` and `name`), `shopId`, `isEdited`, `source`, `bswlPath` and `bswlUrl`; a field with no value is left out.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `workerId` | string, optional | One worker. Find the id with `bswl_resolve_people` first. |
+| `deliverableId` | string, optional | One deliverable node the time was logged against. |
+| `deliverableIds` | array of strings, up to 50, optional | Several nodes at once. |
+| `shopId` | string, optional | One department. |
+| `type` | `attendance` or `deliverable_work_session`, optional | Only check-ins or only sessions. |
+| `activeOnly` | boolean, optional | Only entries with no end yet. |
+| `since` | string, optional | An ISO date-time: only entries starting at or after it. |
+| `before` | string, optional | An ISO date-time: only entries starting before it. |
+| `page` | integer 1 or more, optional | Page number; 1 when left out. |
+| `pageSize` | integer 1 to 100, optional | How many to return; 25 when left out. |
+| `orderBy` | string, optional | A sort such as `startDate:desc`, which is the default. |
+
+### bswl_summarize_labor
+
+Groups time entries by one dimension and answers row counts and summed hours. It reads. Counts are exact. Hours are summed over the 100 most recently started entries only, and `hoursSampled` is `true` when more exist, so narrow the filters (`since`, `before`, `workerId`, `shopId`) for exact hours. For hours on a project or order use `bswl_summarize_project_hours`.
+
+It takes the filter arguments of `bswl_query_timesheets` (`workerId`, `deliverableId`, `deliverableIds`, `shopId`, `type`, `activeOnly`, `since`, `before`) and one more:
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `groupBy` | `worker`, `deliverable`, `shop`, `type` or `day`, required | The dimension to group by. |
+
+It answers `ok`, `groupBy`, `hoursSampled`, `sampleSize`, a `note` when the hours were sampled, and `groups`, each with `key`, `name` (for worker and deliverable groups), `count` and `hours`. Counts for `day` come from the sample.
+
+### bswl_summarize_project_hours
+
+Totals the exact completed work-session hours for a whole project or one order in one call: hours per order and per week, a grand total and the session count, net of shift breaks. It reads. Every session is counted, nothing is sampled. Running sessions are left out. Weeks start Monday, and each session counts on its own department's local day.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `projectId` | string, optional | A project's id. |
+| `orderId` | string, optional | The root order's id. |
+| `since` | string, required | `YYYY-MM-DD` (the first local day included) or an ISO date-time: sessions starting at or after it. |
+| `before` | string, required | `YYYY-MM-DD` (the first local day not included) or an ISO date-time: sessions starting before it. |
+| `workerId` | string, optional | Only one worker. |
+| `shopId` | string, optional | Only one department. |
+| `groupBy` | `order`, `week`, `day`, `worker` or `stage`, optional | Adds a breakdown as `groups`. `order` and `week` are always returned as `orders` and `weeks`. |
+
+Send `projectId` or `orderId`. With neither, the tool answers an error `Pass projectId or orderId.` The tool reads sessions in pages of 5,000 and stops after 40 pages with:
+
+```text
+Too many sessions to total in one read. Narrow since/before or pass orderId, workerId or shopId.
+```
+
+It answers `ok`, `since`, `before`, `groupBy`, `grandTotalHours`, `sessionCount`, `orders`, `weeks`, `groups`, a `note` and, when a department's time zone couldn't be read, `timezoneFallbackShopIds`: those sessions use UTC days, so one near midnight may sit in the neighboring day or week.
+
+### bswl_get_order_labor
+
+Reads planned against actual labor for one order, one row per node. It reads. It answers `ok`, `count`, `hasMore`, `order` (the order's own row) and `nodes`. Each row has `id`, `name`, `identifier`, `type`, `status`, `progressPercent`, `dueDate`, `plannedMh`, `earnedMh`, `completedMh`, `actualHours`, `expectedProgressPct`, `actualProgressPct`, `hoursVariance`, `bswlPath` and `bswlUrl`, with the numbers rounded to two places.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `orderId` | string, required | The root order's id. |
+| `type` | `order`, `phase`, `component` or `stage`, optional | Only nodes of this type, such as `stage` for a stage-level breakdown. |
+| `page` | integer 1 or more, optional | Page number; 1 when left out. |
+| `pageSize` | integer 1 to 100, optional | How many to return; 50 when left out. |
+| `orderBy` | string, optional | A sort such as `plannedMh:desc`, which is the default, or `hoursVariance:asc`. |
+
+## Common tasks
+
+### See who is working right now
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_query_timesheets",
+      "arguments": { "activeOnly": true, "type": "deliverable_work_session" }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `count`, `hasMore`, `pageHours` and `items`. This answer is unchecked: `get-example.mjs` sends only GET. The tool reads the same time entries as this call, with the filter in the body instead of the query:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/timesheet?pageSize=1&orderBy=startDate:desc" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<timesheetId>",
+      "startDate": "2026-11-04T12:00:00.000Z",
+      "endDate": "2026-11-04T16:00:00.000Z",
+      "workerId": "<workerId>",
+      "type": "deliverable_work_session",
+      "shopId": "<shopId>",
+      "isEdited": false,
+      "deliverableId": "<stageId>",
+      "breakTimeInSec": 0,
+      "description": "Workshop assembly and inspection",
+      "countsAsLabor": true
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool reshapes each entry: `workerId` becomes `worker`, `deliverableId` becomes `deliverable`, and `hours` is the span minus `breakTimeInSec`.
+
+### Total a project's or an order's hours
+
+Send `since` and `before` as dates, and `orderId` or `projectId`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_summarize_project_hours",
+    "arguments": {
+      "orderId": "<orderId>",
+      "since": "2026-11-02",
+      "before": "2026-11-09",
+      "groupBy": "worker"
+    }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `grandTotalHours`, `sessionCount`, `orders`, `weeks` and `groups`. The tool reads the finished sessions of the order from this call and totals them itself:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/insights/dashboard/session-hours?pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<sessionId>",
+      "deliverableId": "<stageId>",
+      "workerId": "<workerId>",
+      "shopId": "<shopId>",
+      "startDate": "2026-11-02T12:00:00.000Z",
+      "endDate": "2026-11-02T16:00:00.000Z",
+      "actualHours": "4.0000000000000000",
+      "deliverableType": "stage",
+      "rootType": "order",
+      "rootParentId": "<orderId>",
+      "projectId": "<projectId>",
+      "deliverableShopId": "<shopId>",
+      "phasesPath": ["Mechanical assembly"],
+      "countsAsLabor": true,
+      "actualHoursGross": "4.0000000000000000",
+      "breakHours": "0.00000000000000000000"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+Both tool answers are unchecked.
+
+### Compare planned and actual labor for an order
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_get_order_labor",
+    "arguments": { "orderId": "<orderId>", "type": "stage", "orderBy": "hoursVariance:asc" }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `order` and `nodes`. The tool reads the same labor rows as this call, filtered to the order:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/insights/dashboard/deliverable-labor?pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<stageId>",
+      "name": "Cut",
+      "identifier": "STA-01639",
+      "type": "stage",
+      "parentId": "<phaseId>",
+      "rootParentId": "<orderId>",
+      "projectId": "<projectId>",
+      "shopId": "<shopId>",
+      "status": "on-hold",
+      "progressPercentage": 0,
+      "plannedMh": "1.00000000000000000000",
+      "earnedMh": "1.00000000000000000000",
+      "completedMh": 0,
+      "actualHours": "0",
+      "expectedProgressPct": "100.00000000000000000000",
+      "actualProgressPct": 0,
+      "hoursVariance": "1.00000000000000000000"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool rounds the numbers to two places and turns `progressPercentage` into `progressPercent`. Both tool answers are unchecked.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Reading time entries needs the **Timesheets** module, which requires read on orders, projects, workers, stages and departments. The two figure reads need **Dashboards** read, or read on that one insight. The names in the answer come from best-effort reads of workers and deliverables: a name the key can't read is left out, not refused. A read of a `deliverable` there needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_query_timesheets` | `POST /timesheet/query`, then `POST /worker/query` and `POST /deliverable/query` to name the rows | a read on the entry's type: `attendance` read for a check-in, `deliverable_work_session` read for a session (**Timesheets** read) | the call's own refusal in `error` |
+| `bswl_summarize_labor` | `POST /timesheet/query` for the sample, `POST /timesheet/group-and-count`, then `POST /worker/query` or `POST /deliverable/query` to name the groups | a read on the entry's type (**Timesheets** read) | the call's own refusal in `error` |
+| `bswl_summarize_project_hours` | `POST /insights/dashboard/session-hours/query` in pages, a department read for each department found, then `POST /worker/query` or `POST /deliverable/query` to name the groups | `vw_session_actual_hours` read (**Dashboards** read); **Departments** read for the time zones | `Pass projectId or orderId.`; `Too many sessions to total in one read. Narrow since/before or pass orderId, workerId or shopId.`; the call's own refusal in `error` |
+| `bswl_get_order_labor` | `POST /insights/dashboard/deliverable-labor/query` | `vw_deliverable_labor` read (**Dashboards** read) | the call's own refusal in `error` |
+
+{/* api-check: skip 400 "groupByField is required and must contain only safe identifier tokens" -- the tool always sends the column behind its groupBy */}
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Progress tool](/mcp/tools/progress)

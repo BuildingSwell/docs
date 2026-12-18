@@ -1,0 +1,172 @@
+---
+title: "Documents and notes tools"
+description: "The MCP tools that list the documents attached to orders and read a deliverable's notes: their arguments, the API calls behind them, the permissions they need and what they answer."
+---
+
+The Documents and notes group has two tools, and both read: `bswl_query_documents` lists `document` records, and `bswl_query_notes` reads the note on one `deliverable` record. Neither writes. They answer compact rows with no storage keys or file addresses, so you point a person at the order through its `bswlUrl` instead.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `document` record | **Document** | One record in the organization's Documents Hub. It names a file or a URL through its current version. |
+| `items[].hasFile` | not shown | `true` when the document has a current version, or has versions that are all archived. |
+| `items[].order` | **Linked to** | The first deliverable the document is attached to, as `id`, `name`, `bswlPath` and `bswlUrl`. |
+| `items[].alsoAttachedTo` | **Linked to** | The ids of every other deliverable the document is attached to. Left out when there is none. |
+| `items[].copyMode` | **Include a copy**, **Reference this document** | `copy` or `reference`: what happens to the document when its order is duplicated or a route is applied. Left out when the document has none. |
+| `note` record | not shown | The note on one deliverable. A deliverable has at most one note. |
+| `items[].preview` | not shown | The note's text as plain text, cut at 400 characters. |
+
+## Rules
+
+### A document is visible through what it is attached to
+
+A person sees a document when their **Documents** permission allows the row and either the document has no links or at least one record it is linked to is readable to them. A document with links where none is readable is hidden, as if it did not exist. So `bswl_query_documents` for an order the key can't read answers an empty list, not a refusal.
+
+### A note follows its deliverable
+
+A note has no permission of its own. It is readable where its deliverable is readable, so `bswl_query_notes` for a deliverable the key can't read answers an empty list, not a refusal.
+
+### A read tool ignores arguments it doesn't take
+
+A read tool ignores an argument it doesn't list. Only a write tool refuses one.
+
+## The tools
+
+### bswl_query_documents
+
+Lists the documents attached to orders, newest-changed first. It reads. It answers `ok`, `count`, `hasMore` and `items`, each item compact (`id`, `name`, `hasFile`, `order`, `alsoAttachedTo`, `copyMode`, `lastModifiedAt`, `bswlPath`, `bswlUrl`). With `orderId`, only the documents attached to that order, and `order` names that order first. `nameContains` filters the returned page only, so the answer carries a `note` saying more matches may be on other pages.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `orderId` | string, optional | The root order's `deliverable` id. |
+| `nameContains` | string, optional | Case-insensitive text the document's name must contain. Applied to the returned page. |
+| `page` | integer 1 or more, optional | Page number; 1 when left out. |
+| `pageSize` | integer 1 to 100, optional | How many to return; 25 when left out. |
+
+### bswl_query_notes
+
+Reads the note attached to one deliverable (an order, phase, stage and so on). It reads. It answers `ok`, `count`, `hasMore` and `items`, each item `id`, `updatedAt` and `preview`. Use it when you need the note's content.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `deliverableId` | string, required | The deliverable whose note to read. |
+| `page` | integer 1 or more, optional | Page number; 1 when left out. |
+| `pageSize` | integer 1 to 25, optional | How many to return; 10 when left out. |
+
+## Common tasks
+
+### List an order's documents
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_query_documents",
+      "arguments": { "orderId": "<orderId>", "pageSize": 5 }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `count`, `hasMore` and `items`. This answer is unchecked: `get-example.mjs` sends only GET. The tool reads the same `document` records as this call, with each document's links joined in:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/document?pageSize=2" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<documentId>",
+      "appUserId": "<userId>",
+      "name": "DN-26-4104-rev-1.pdf",
+      "lastModifiedAt": "2026-11-05T09:00:00.000Z",
+      "createdAt": "2026-11-05T13:21:52.476Z",
+      "updatedAt": "2026-11-05T13:25:09.054Z",
+      "title": "Atlas Controls - delivery note",
+      "documentNumber": "DN-26-4104",
+      "currentVersionId": "<versionId>",
+      "isArchived": false,
+      "copyMode": "reference"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool reshapes each record: `currentVersionId` becomes `hasFile`, the document's links become `order` and `alsoAttachedTo`, and nothing that locates the stored file is returned.
+
+### Read a deliverable's note
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_query_notes",
+    "arguments": { "deliverableId": "<deliverableId>" }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `ok`, `count`, `hasMore` and `items`. The tool reads the same `note` records as this call, filtered to the deliverable:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/note?pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<noteId>",
+      "deliverableId": "<deliverableId>",
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Install on level 1 after the preceding zone is handed over. Confirm dimensions against the coordinated drawing before fabrication.",
+                "type": "text"
+              }
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-11-05T12:35:48.450Z",
+      "updatedAt": "2026-11-05T12:35:48.450Z"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool keeps only `id`, `updatedAt` and a `preview` of the text. Both tool answers are unchecked.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_query_documents` | `POST /document/query`, then `POST /deliverable/query` to name the orders | `document` read (**Documents** read), and read on at least one record the document is linked to; `deliverable` read (**Orders** read) and **Projects** read to name the orders | the call's own refusal in `error`; a document whose links the key can't read is left out, and an order it can't read is left unnamed |
+| `bswl_query_notes` | `POST /note/query` | `deliverable` read on the note's deliverable (the module that reads that deliverable's type, such as **Orders** read); **Projects** read | the call's own refusal in `error`; a note on a deliverable the key can't read is left out |
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)

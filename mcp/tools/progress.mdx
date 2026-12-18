@@ -1,0 +1,250 @@
+---
+title: "Progress tool"
+description: "The MCP tool that applies a progress action to an order or one of its nodes: its arguments, the API call behind it, the permission it needs and everything it refuses."
+---
+
+The Progress group has one tool, `bswl_update_deliverable_progress`, and it writes. It applies one of eleven progress actions to a `deliverable` record of `type` `order`, `phase`, `component`, `stage`, `step` or `qcstep`, and answers what the node read before and after. The progress engine then re-derives the whole order, so an action can change ancestors and children too.
+
+<Warning>
+  The tool applies the action as soon as it is called. The endpoint asks for no
+  approval. Some actions can't be taken back by a single call: `complete` stops
+  running work sessions and removes worker plans for every node that becomes
+  Done, and finishing an order returns what it still reserves. Read the order
+  with `bswl_get_order_tree` first when you need the exact node id.
+</Warning>
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `action` argument | **Complete**, **Rework**, **Put on hold**, **Close** and so on | One of `complete`, `uncomplete`, `send-ahead`, `rework`, `put-on-hold`, `resume-work`, `start-work`, `close`, `reopen`, `set-percentage` or `set-actual-dates`. |
+| `rootParentId` argument | not shown | The id of the order the node is in. It is the order's own id when the node is the order. |
+| `deliverableId` argument | not shown | The target node. It may be the order itself. |
+| `before`, `after` | not shown | A snapshot of the target's `progress` read before and after the write: `status`, `completed`, `wip`, `percentage` and, when the record has one, `quantity`. `after` is left out when the write failed. |
+| `progress.status` on a deliverable | **To Do**, **Waiting**, **Started**, **Done**, **On Hold**, **Rework**, **Closed** | One of seven statuses. |
+| `result.kickedWorkers` | not shown | The work sessions stopped and the worker plans removed when nodes became Done. Empty otherwise. `result.kickedWorkerCount` counts them. |
+| `result.recorded` | not shown | What the write recorded of the materials the work still owes. `null` when nothing ran. |
+| `result.recorded.needsLocation` | **Material usage not recorded** | The materials that were not recorded because nothing says where they were drawn from. |
+| `result.recordFailed` | not shown | `true` when the work was updated but recording its materials failed. |
+| `startedAt`, `completedAt` | **Actual start**, **Actual finish** | The actual dates, on `set-actual-dates`. |
+
+## Rules
+
+### An action needs update on the node
+
+An action needs `deliverable` update on the target (**Orders** update). Without it the caller gets the usual `403`.
+
+### Only an order advances
+
+An action on a node under a request or an estimate is refused until it is approved or won:
+
+```text
+400 "Approve this request or mark this estimate won before work can start."
+```
+
+Routes, overhead and the other roots take no progress.
+
+### Start marks the first startable step Started
+
+`start-work` records "started" with no completed work and a percentage of 0. On a leaf it marks that leaf Started. On a node with children it finds the first startable leaf beneath it, starts that one and lets the roll-up carry Started up. It does nothing to a target already Started or in Rework. It is refused on Done work, On Hold work and Closed work:
+
+```text
+400 "This work is already complete, so it can't be started."
+400 "Resume work before starting it."
+400 "Reopen the work before starting it."
+```
+
+### Complete finishes what is left
+
+`complete` completes the target's remaining units, and everything below it follows by ratio. Closed children are left as they are. A node that becomes Done this way is stamped finished, has its running work sessions stopped and its worker plans removed, and the answer lists the people affected in `kickedWorkers`.
+
+### Send ahead and uncomplete move units
+
+`send-ahead` with a `quantity` completes that many units of the target, never more than are left, and the work after it becomes ready for the units actually completed. `uncomplete` with a `quantity` takes that many completed units back, never below 0. Units move down to children by ratio. A tree where a child's quantity isn't a whole multiple of its parent's is refused:
+
+```text
+400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)."
+```
+
+### A percentage can be typed on a single-unit step
+
+`set-percentage` sets a leaf's progress to a `percentage` from 0 to 100, and a fraction is rounded down. It applies to a leaf with a quantity of 1 only. 100 completes the step as `complete` does. 1 to 99 leaves it Started with nothing completed. 0 clears it. It is refused on any other node:
+
+```text
+400 "set-percentage is only allowed on leaf steps"
+400 "set-percentage is only allowed when quantity is 1"
+400 "set-percentage is not allowed on QC steps"
+```
+
+### A required QC step must be started before its stage is done
+
+A stage that would become Done, directly or by a roll-up, is refused when a required QC step under it has no current QC form entry. Only that one has been started matters, not its result:
+
+```text
+400 "This stage can't be completed yet. The required QC form "<name>" hasn't been started."
+400 "This stage can't be completed yet. The required QC forms "<a>", "<b>" haven't been started."
+```
+
+### Completion settles materials
+
+Completing, sending ahead and typing 100 percent record what the work still owes, and an order that turns Done or Closed returns its remaining reservations. A write whose recording failed is rolled back for the recording only: the work stays Done and the answer carries `recordFailed`. A caller who may not update items records nothing and returns nothing.
+
+### Hold, rework, close and reopen
+
+`put-on-hold` sets the target and every node beneath it that is not Done, in Rework or Closed to On Hold; `resume-work` lifts it. `rework` sets the target to Rework with nothing completed and everything beneath it back to 0. `close` ends work that will not be done: a Closed node drops out of every count of its parent. `reopen` brings it back. A Closed node accepts `reopen`, `close` and `set-actual-dates` and nothing else:
+
+```text
+400 "Reopen the work before changing it."
+```
+
+### A form can come first
+
+When a form is set for `rework` or `put-on-hold`, a caller who isn't an integration key gets a prompt before the change runs:
+
+```text
+409 "A form is required for this change."
+```
+
+The tool takes no argument that answers the form, so it returns the refusal in `error`.
+
+### Actual dates can be corrected
+
+`set-actual-dates` changes only the dates it is given and never units or status. It needs the **Edit actual dates** company setting, which is on unless turned off. A start date needs a node that has started, and a finish date needs a node that is Done. Neither date can be cleared.
+
+```text
+403 "Editing actual dates is not enabled for this organization."
+400 "No actual dates were provided"
+400 "The actual start date can only be edited once work has started"
+400 "The actual completion date can only be edited on a completed deliverable"
+400 "The actual start date can't be after the actual completion date"
+```
+
+### A write tool refuses arguments it doesn't take
+
+An argument the chosen action doesn't take is refused instead of dropped, so a `quantity` sent with `complete` never goes unnoticed. The tool answers, before it calls the API, with `ok: false` and an `error`:
+
+```text
+<action> takes <arguments>; leave out <extra>.
+Unknown progress action "<action>". Use one of: <the eleven actions>.
+```
+
+It also refuses any argument it doesn't list, with an input validation result that changes nothing.
+
+## The tool
+
+### bswl_update_deliverable_progress
+
+Applies one progress action to one node. It writes, and it is marked destructive because an action can't always be taken back by one call. It reads the target first for `before`, calls the progress route, and reads it again for `after`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `rootParentId` | string, required | The order the node is in. |
+| `deliverableId` | string, required | The node to act on: an order, phase, component, stage, step or QC step. |
+| `action` | string, required | One of the eleven actions. |
+| `quantity` | positive number, optional | Units. Only `uncomplete` and `send-ahead` take it. |
+| `percentage` | number 0 to 100, optional | Only `set-percentage` takes it. |
+| `startedAt` | string, optional | When the work actually started. Only `set-actual-dates` takes it. |
+| `completedAt` | string, optional | When the work actually finished. Only `set-actual-dates` takes it. |
+
+`startedAt` and `completedAt` must be an ISO date-time with its UTC offset, at the clock where the work happened: `2026-11-09T09:00:00-06:00`, or `Z` for UTC. The server reads a date-time without an offset as UTC, so the tool refuses one with `Give the time zone.`
+
+It answers `ok`, `status`, `latencyMs`, `rootParentId`, `deliverableId`, `action`, `result`, `before` and, when the write worked, `after`. `result` carries `kickedWorkers` and `kickedWorkerCount` when the route returned workers, `recorded` and `recordFailed` when materials were recorded, and `ok`. A refused write adds `error` and a result with `isError: true`. When the work was updated but its materials weren't recorded (`recordFailed`), tell a person. When `recorded.needsLocation` lists materials, tell a person which ones: they pick the location on the **Materials & Production** tab of the order, where the work shows **Material usage not recorded**.
+
+## Common tasks
+
+### Mark a stage complete
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_update_deliverable_progress",
+      "arguments": {
+        "rootParentId": "<orderId>",
+        "deliverableId": "<stageId>",
+        "action": "complete"
+      }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `status`, `action`, `result`, `before` and `after`. The progress route answers `200` with `kickedWorkers`, `bypassedRequiredQcSteps` and `recorded`, among others, and `after` shows the stage Done. This answer is unchecked: a write is never run on main, and `get-example.mjs` sends only GET.
+
+### Read where a node stands
+
+`before` and `after` come from the node's own record. Read it with this call:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable?pageSize=1&type=stage" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<stageId>",
+      "type": "stage",
+      "name": "Cut",
+      "quantity": 1,
+      "rootParentId": "<orderId>",
+      "progress": {
+        "wip": 0,
+        "status": "on-hold",
+        "completed": 0,
+        "startedAt": null,
+        "updatedAt": "2026-11-05T12:36:42.274Z",
+        "percentage": 0,
+        "completedAt": null,
+        "updatedById": "<userId>",
+        "hasBeenReworked": false
+      }
+    }
+  ]
+}
+```
+
+The tool keeps `status`, `completed`, `wip` and `percentage` from `progress`, and `quantity`.
+
+### Type a percentage on a step
+
+Send `action` `set-percentage` with `percentage` for a step whose quantity is 1:
+
+```json
+{
+  "name": "bswl_update_deliverable_progress",
+  "arguments": {
+    "rootParentId": "<orderId>",
+    "deliverableId": "<stepId>",
+    "action": "set-percentage",
+    "percentage": 50
+  }
+}
+```
+
+Send it inside a `tools/call` message as above. It answers `200` with the same fields; `after.percentage` is `50`. This answer is unchecked.
+
+### Correct the actual dates
+
+Send `action` `set-actual-dates` with `startedAt`, `completedAt` or both, each with its UTC offset. It is refused with `403 "Editing actual dates is not enabled for this organization."` when the company setting is off. This answer is unchecked.
+
+## In the API
+
+The tool calls `/api/v2` with the caller's own key, so it needs what the calls need. Reading the target for `before` and `after` needs `deliverable` read, **Projects** read and **Departments** read, and the **Orders** module includes all three. When that read is refused, the snapshot's values are `null` and the write still runs.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_update_deliverable_progress` | `GET /deliverable/{id}` for `before` and `after`, and `POST /deliverable/root/{rootId}/progress/{id}` | `deliverable` update on the target (**Orders** update); `deliverable` read (**Orders** read), **Projects** read and **Departments** read for the snapshots | `404 "Deliverable hierarchy could not be resolved"`; `404 "Target deliverable not found in hierarchy"`; `400 "Approve this request or mark this estimate won before work can start."`; `400 "This work is already complete, so it can't be started."`; `400 "Resume work before starting it."`; `400 "Reopen the work before starting it."`; `400 "Reopen the work before changing it."`; `400 "set-percentage is only allowed on leaf steps"`; `400 "set-percentage is only allowed when quantity is 1"`; `400 "set-percentage is not allowed on QC steps"`; `400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)."`; `400 "This stage can't be completed yet. The required QC form "<name>" hasn't been started."`; `400 "No actual dates were provided"`; `400 "The actual start date can only be edited once work has started"`; `400 "The actual completion date can only be edited on a completed deliverable"`; `400 "The actual start date can't be after the actual completion date"`; `403 "Editing actual dates is not enabled for this organization."`; `409 "A form is required for this change."`; the tool's own `<action> takes <arguments>; leave out <extra>.` |
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
