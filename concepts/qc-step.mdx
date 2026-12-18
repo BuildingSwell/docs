@@ -16,7 +16,7 @@ stage that holds them, see [Stage](/concepts/stage).
 | In the API | In the app | Means |
 | ---------- | ---------- | ----- |
 | `deliverable` with `type` `qcstep` | **QC Step**, `QCS-00006`; **Add QC step** creates one | A quality check in a stage, backed by a QC form. |
-| `deliverable.data.qcTemplateId` | the QC form | The QC form the check is filled in on. Returned by `GET /deliverable` and `GET /deliverable/{id}`, not by the concepts calls, and read as `templateId` on a [QC template](/resources/qc-template). |
+| `deliverable.data.qcTemplateId` | the QC form | The QC form the check is filled in on. Returned by `GET /deliverable` and `GET /deliverable/{id}`, not by the concepts calls, and matches `qcTemplateId` (also `template.id`) on a [QC template](/resources/qc-template) version. |
 | `deliverable.data.required` | required QC step | `true` when the stage can't become Done until the form has been started. Absent or `false` means the check doesn't gate the stage. |
 | `deliverable.parentId` | the stage the check is in | The stage node the QC step sits under. |
 | `deliverable.quantity` | **Quantity** | How many units the check covers. |
