@@ -18963,6 +18963,8 @@ paths:
       tags:
       - Deliveries
       summary: Read delivery cargo-plan
+      description: |-
+        Reads one delivery's cargo plan. Needs delivery read. An archived delivery, or one the caller can't reach, answers 404 "Delivery not found."
       responses:
         '200':
           description: Successful response.
@@ -18972,8 +18974,7 @@ paths:
                 type: object
                 properties:
                   value:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/DeliveryCargoPlan'
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -18991,6 +18992,499 @@ paths:
         schema:
           type: string
           format: uuid
+    put:
+      tags:
+      - Deliveries
+      summary: Replace a delivery's cargo plan
+      description: |-
+        Replaces the plan whole: every current pack exactly once, each with its load stop and unload stop. Needs update on the delivery. Answers the cargo plan.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                spans:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    properties:
+                      deliverableId:
+                        type: string
+                        format: uuid
+                      quantityAllocated:
+                        type: integer
+                        minimum: 1
+                      loadStopId:
+                        type: string
+                        format: uuid
+                        nullable: true
+                      unloadStopId:
+                        type: string
+                        format: uuid
+                      notes:
+                        type: string
+                        maxLength: 2000
+                        nullable: true
+                    required:
+                    - deliverableId
+                    - loadStopId
+                    - unloadStopId
+              required:
+              - spans
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/DeliveryCargoPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /delivery/cargo-plans/query:
+    post:
+      tags:
+      - Deliveries
+      summary: Read many delivery cargo plans
+      description: |-
+        Reads the cargo plan of each delivery id, 1 to 1000 ids. Needs delivery read. It leaves out archived deliveries and ids the caller can't reach, so it can answer fewer plans than ids.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    type: string
+                    format: uuid
+              required:
+              - ids
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      allOf:
+                      - $ref: '#/components/schemas/DeliveryCargoPlan'
+                      - type: object
+                        properties:
+                          materialLineCount:
+                            type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /delivery/cargo-allocations/query:
+    post:
+      tags:
+      - Deliveries
+      summary: Read the units left in the cargo pool
+      description: |-
+        For each deliverable id (1 to 1000), the quantity, the units still unallocated and the deliveries that hold the rest. Archived deliveries count. Needs delivery read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deliverableIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    type: string
+                    format: uuid
+              required:
+              - deliverableIds
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        deliverableId:
+                          type: string
+                          format: uuid
+                        quantity:
+                          type: number
+                        remaining:
+                          type: number
+                        allocations:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              deliveryId:
+                                type: string
+                                format: uuid
+                              label:
+                                type: string
+                              deliveryName:
+                                type: string
+                              archived:
+                                type: boolean
+                              quantityConsumed:
+                                type: number
+                              delivered:
+                                type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /delivery/{id}/cargo:
+    post:
+      tags:
+      - Deliveries
+      summary: Add a pack to a delivery's cargo
+      description: |-
+        Adds one deliverable to the delivery's cargo group with its allocation, in one transaction. Needs update on the delivery. Answers the cargo plan.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deliverableId:
+                  type: string
+                  format: uuid
+                quantityAllocated:
+                  type: integer
+                  minimum: 1
+                  description: Units for this delivery. Defaults to the whole remaining quantity.
+                partialShipment:
+                  type: boolean
+                  description: Marks a single-unit pack as shipping in pieces.
+              required:
+              - deliverableId
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/DeliveryCargoPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /delivery/{id}/cargo/remove:
+    post:
+      tags:
+      - Deliveries
+      summary: Remove a pack from a delivery's cargo
+      description: |-
+        Takes one deliverable off the delivery's cargo group. Needs update on the delivery. Answers the cargo plan.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deliverableId:
+                  type: string
+                  format: uuid
+              required:
+              - deliverableId
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/DeliveryCargoPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /delivery/{id}/cargo/partial-shipment:
+    post:
+      tags:
+      - Deliveries
+      summary: Mark a pack as shipping in pieces
+      description: |-
+        Sets or clears the partial-shipment mark of one pack. Only single-unit cargo can ship in pieces. Needs update on the delivery.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deliverableId:
+                  type: string
+                  format: uuid
+                partialShipment:
+                  type: boolean
+              required:
+              - deliverableId
+              - partialShipment
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    type: object
+                    properties:
+                      deliverableId:
+                        type: string
+                        format: uuid
+                      partialShipment:
+                        type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /delivery/{id}/cargo-plan/progress:
+    post:
+      tags:
+      - Deliveries
+      summary: Record cargo loaded or delivered
+      description: |-
+        Marks packs loaded or unloaded with a time. Each entry names a pack once and sets loadedAt or unloadedAt; null clears it. Needs update on the delivery. Answers the cargo plan.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entries:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    properties:
+                      deliverableId:
+                        type: string
+                        format: uuid
+                      loadedAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+                      unloadedAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+                      quantityLoaded:
+                        type: integer
+                        minimum: 0
+                        nullable: true
+                      notLoadedReason:
+                        type: string
+                        enum:
+                        - damaged
+                        - not_ready
+                        - no_room
+                        - other
+                        nullable: true
+                    required:
+                    - deliverableId
+              required:
+              - entries
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    $ref: '#/components/schemas/DeliveryCargoPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /delivery/paired-group/{groupId}:
+    get:
+      tags:
+      - Deliveries
+      summary: Find the delivery that owns a cargo group
+      description: |-
+        Answers the delivery whose cargo group is groupId, archived deliveries included, or null when no delivery owns it. Needs delivery read.
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value:
+                    nullable: true
+                    allOf:
+                    - $ref: '#/components/schemas/Delivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /delivery/paired-groups:
+    post:
+      tags:
+      - Deliveries
+      summary: Find which cargo groups have a delivery
+      description: |-
+        Answers the ids among groupIds (1 to 500) that a delivery owns. Needs delivery read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                groupIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: string
+                    format: uuid
+              required:
+              - groupIds
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /document/hub:
     get:
       tags:
@@ -27312,6 +27806,98 @@ components:
           type: boolean
           enum:
           - false
+    DeliveryCargoPlan:
+      type: object
+      properties:
+        deliveryId:
+          type: string
+          format: uuid
+        spans:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              deliveryId:
+                type: string
+                format: uuid
+              deliverableId:
+                type: string
+                format: uuid
+              quantityAllocated:
+                type: integer
+              notes:
+                type: string
+                nullable: true
+              quantityActual:
+                type: integer
+                nullable: true
+              quantityLoaded:
+                type: integer
+                nullable: true
+              notLoadedReason:
+                type: string
+                enum:
+                - damaged
+                - not_ready
+                - no_room
+                - other
+                nullable: true
+              otherAllocations:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+              quantityAvailable:
+                type: integer
+              loadStopId:
+                type: string
+                format: uuid
+                nullable: true
+              unloadStopId:
+                type: string
+                format: uuid
+              loadedAt:
+                type: string
+                format: date-time
+                nullable: true
+              unloadedAt:
+                type: string
+                format: date-time
+                nullable: true
+        stopManifests:
+          type: array
+          items:
+            type: object
+            properties:
+              stopId:
+                type: string
+                format: uuid
+              loadDeliverableIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+              unloadDeliverableIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+        legManifests:
+          type: array
+          items:
+            type: object
+            properties:
+              legId:
+                type: string
+                format: uuid
+              deliverableIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
     Delivery:
       type: object
       properties:

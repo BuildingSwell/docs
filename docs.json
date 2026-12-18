@@ -162,6 +162,8 @@
               "concepts/stage",
               "concepts/step",
               "concepts/qc-step",
+              "concepts/overhead",
+              "concepts/delivery-cargo",
               "guides/start-an-order-from-a-route",
               "guides/scim-user-provisioning"
             ]
@@ -911,7 +913,16 @@
               "POST /delivery/{id}/restore",
               "POST /delivery/{id}/complete",
               "GET /delivery/{id}/itinerary",
-              "GET /delivery/{id}/cargo-plan"
+              "GET /delivery/{id}/cargo-plan",
+              "PUT /delivery/{id}/cargo-plan",
+              "POST /delivery/{id}/cargo-plan/progress",
+              "POST /delivery/cargo-plans/query",
+              "POST /delivery/cargo-allocations/query",
+              "POST /delivery/{id}/cargo",
+              "POST /delivery/{id}/cargo/remove",
+              "POST /delivery/{id}/cargo/partial-shipment",
+              "GET /delivery/paired-group/{groupId}",
+              "POST /delivery/paired-groups"
             ]
           },
           {
