@@ -20,7 +20,7 @@ Pick the tool by the question:
 | ---------- | ---------- | ----- |
 | `items[].type` | **Check-in**, **Session** | `attendance` for a check-in, `deliverable_work_session` for a work session. |
 | `items[].active` | **Checked in** | `true` when the entry has no end yet. Its `hours` are the hours so far. |
-| `items[].hours` | **Hours** | The entry's decimal hours, rounded to two places, net of the shift break. |
+| `items[].hours` | not shown | The entry's decimal hours, rounded to two places, net of the shift break. |
 | `plannedMh` | **Planned** | Planned man-hours: the sum of the planned man-hours of every live step under the node. |
 | `earnedMh` | "expected by today" | The planned man-hours of the live steps under the node whose scheduled end is now or earlier. A step with no schedule counts nothing. |
 | `completedMh` | "done" | For each live step, its progress percent over 100 times its planned man-hours, added up. |
@@ -37,7 +37,7 @@ Pick the tool by the question:
 
 ### The labor read has one row per live order, phase, component and stage
 
-`bswl_get_order_labor` answers one row per live order, phase, component or stage, each with whole-subtree totals, so an order row already holds everything under it. Steps have no row, archived nodes have no row, and nothing under an unreleased request or estimate has one. Summing rows across levels counts the same hours once per level, so sum one level only. The tool returns the order's own row apart, as `order`.
+`bswl_get_order_labor` answers one row per live order, phase, component or stage, each with whole-subtree totals, so an order row already holds everything under it. Steps have no row, archived nodes have no row, and nothing under an unreleased request or estimate has one. Summing rows across levels counts the same hours once per level, so sum one level only. The tool returns the order's own row apart, as `order`, only when that row is among the rows it read: with no `type` or with `type` `order`. With `type` `phase`, `component` or `stage` there is no `order`.
 
 ### Work sessions are logged on stages and steps, never on the order
 
@@ -107,7 +107,7 @@ It answers `ok`, `since`, `before`, `groupBy`, `grandTotalHours`, `sessionCount`
 
 ### bswl_get_order_labor
 
-Reads planned against actual labor for one order, one row per node. It reads. It answers `ok`, `count`, `hasMore`, `order` (the order's own row) and `nodes`. Each row has `id`, `name`, `identifier`, `type`, `status`, `progressPercent`, `dueDate`, `plannedMh`, `earnedMh`, `completedMh`, `actualHours`, `expectedProgressPct`, `actualProgressPct`, `hoursVariance`, `bswlPath` and `bswlUrl`, with the numbers rounded to two places.
+Reads planned against actual labor for one order, one row per node. It reads. It answers `ok`, `count`, `hasMore`, `order` (the order's own row, only when that row is among the rows read: no `type`, or `type` `order`) and `nodes`. `count` includes the order's row; `nodes` doesn't. Each row has `id`, `name`, `identifier`, `type`, `status`, `progressPercent`, `dueDate`, `plannedMh`, `earnedMh`, `completedMh`, `actualHours`, `expectedProgressPct`, `actualProgressPct`, `hoursVariance`, `bswlPath` and `bswlUrl`, with the numbers rounded to two places.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -137,7 +137,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
   }'
 ```
 
-It answers `200`, an event stream whose result carries `ok`, `count`, `hasMore`, `pageHours` and `items`. This answer is unchecked: `get-example.mjs` sends only GET. The tool reads the same time entries as this call, with the filter in the body instead of the query:
+It answers `200`, an event stream whose result carries `ok`, `count`, `hasMore`, `pageHours` and `items`. The tool reads the same time entries as this call, with the filter in the body instead of the query:
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/timesheet?pageSize=1&orderBy=startDate:desc" \
@@ -221,8 +221,6 @@ curl "https://app.buildingswell.com/api/v2/insights/dashboard/session-hours?page
 }
 ```
 
-Both tool answers are unchecked.
-
 ### Compare planned and actual labor for an order
 
 ```json
@@ -237,7 +235,7 @@ Both tool answers are unchecked.
 }
 ```
 
-Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `order` and `nodes`. The tool reads the same labor rows as this call, filtered to the order:
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `ok`, `count`, `hasMore` and `nodes`. It has no `order` because `type` `stage` reads only stage rows. The tool reads the same labor rows as this call, filtered to the order:
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/insights/dashboard/deliverable-labor?pageSize=1" \
@@ -271,7 +269,7 @@ curl "https://app.buildingswell.com/api/v2/insights/dashboard/deliverable-labor?
 }
 ```
 
-The tool rounds the numbers to two places and turns `progressPercentage` into `progressPercent`. Both tool answers are unchecked.
+The tool rounds the numbers to two places and turns `progressPercentage` into `progressPercent`.
 
 ## In the API
 

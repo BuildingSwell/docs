@@ -17,7 +17,7 @@ The Comments group has one tool, `bswl_create_deliverable_comments`, and it writ
 | In the API | In the app | Means |
 | ---------- | ---------- | ----- |
 | `comment` record | **Discussion** | One message in a record's discussion. |
-| `comments[].deliverableId` | not shown | The deliverable the comment is on. The tool sends it as the comment's `channelId`, with the channel type `deliverable`. |
+| `comments[].deliverableId` | not shown | The deliverable the comment is on. The tool sends it as the comment's `channelId`. It sends no channel type, so the route uses `deliverable`. |
 | `comments[].text` | not shown | The comment's body, 1 to 10,000 characters. |
 | `comments[].attachments` | not shown | Optional attachment descriptors: `name`, `key` and an optional `url`. |
 | `outcomes[].status` | not shown | What happened to one comment: `created`, `failed`, `outcome_unknown` or `not_attempted`. |
@@ -100,7 +100,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
   }'
 ```
 
-It answers `200`, an event stream whose result carries `ok`, `total`, `created` and `outcomes`. With both comments posted, `ok` is `true`, `total` and `created` are `2`, and each outcome is `{ "index": 0, "deliverableId": "<stageId>", "status": "created", "commentId": "<commentId>" }`. This answer is unchecked: a write is never run on main, and `get-example.mjs` sends only GET.
+It answers `200`, an event stream whose result carries `ok`, `total`, `created` and `outcomes`. With both comments posted, `ok` is `true`, `total` and `created` are `2`, and each outcome is `{ "index": 0, "deliverableId": "<stageId>", "status": "created", "commentId": "<commentId>" }`.
 
 ### Check a comment after it posts
 
