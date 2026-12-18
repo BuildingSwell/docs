@@ -15109,7 +15109,7 @@ components:
               - on-hold
               - done
               - closed
-              description: Where the work stands right now. '`closed` is dead work, not paused work, and it drops out of its parent''s percentage and status.'
+              description: Where the work stands right now. `closed` is dead work, not paused work, and it drops out of its parent's percentage and status.
             completed:
               type: number
               description: Quantity finished.
