@@ -320,3 +320,7 @@ Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverabl
 - [MCP tool index](/mcp/tools)
 - [Work tools](/mcp/tools/work)
 - [Orders from routes tools](/mcp/tools/orders-from-routes)
+
+{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 404 "No delivery with that id." -- packages/server/src/platform/api/factory/index.ts */}

@@ -25,17 +25,23 @@ Each tool's `inputSchema` in `tools/list` is the list of arguments it takes.
 
 ## Help
 
+Arguments, calls, permissions and refusals: [Help tools](/mcp/tools/help).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_search_help` | read | Searches curated BuildingSwell product help for how-to guidance. It reads no records. |
 
 ## Context
 
+Arguments, calls, permissions and refusals: [Context tools](/mcp/tools/context).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_get_context` | read | Reads BuildingSwell modeling guidance for route work and department setup. It reads no records. Read it before planning route or setup writes. |
 
 ## Records
+
+Arguments, calls, permissions and refusals: [Records tools](/mcp/tools/records).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
@@ -51,12 +57,16 @@ Each tool's `inputSchema` in `tools/list` is the list of arguments it takes.
 
 ## Work
 
+Arguments, calls, permissions and refusals: [Work tools](/mcp/tools/work).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_search_work` | read | Finds work items (orders by default) with their risk, due date and status. |
 | `bswl_summarize_work` | read | Counts a filtered set of work grouped by one dimension, such as risk, status or project. |
 
 ## Workers
+
+Arguments, calls, permissions and refusals: [Workers tools](/mcp/tools/workers).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
@@ -65,6 +75,8 @@ Each tool's `inputSchema` in `tools/list` is the list of arguments it takes.
 | `bswl_resolve_people` | read | Resolves names to worker ids, or worker ids to names, saying when a name is ambiguous or not found. |
 
 ## Departments and shifts
+
+Arguments, calls, permissions and refusals: [Departments and shifts tools](/mcp/tools/departments-and-shifts).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
@@ -80,6 +92,8 @@ Each tool's `inputSchema` in `tools/list` is the list of arguments it takes.
 
 ## Crew and teams
 
+Arguments, calls, permissions and refusals: [Crew and teams tools](/mcp/tools/crew-and-teams).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_get_worker_assignments` | read | Reads each worker's current team and shifts. |
@@ -92,12 +106,16 @@ Each tool's `inputSchema` in `tools/list` is the list of arguments it takes.
 
 ## Projects
 
+Arguments, calls, permissions and refusals: [Projects tools](/mcp/tools/projects).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_create_project` | write | Creates one project, with its jobsite. |
 | `bswl_update_project` | write | Updates the essential details of one project. |
 
 ## QC forms
+
+Arguments, calls, permissions and refusals: [QC forms tools](/mcp/tools/qc-forms).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
@@ -108,6 +126,8 @@ Each tool's `inputSchema` in `tools/list` is the list of arguments it takes.
 | `bswl_publish_qc_form` | write | Publishes the latest draft version of a QC form. |
 
 ## Department calendar
+
+Arguments, calls, permissions and refusals: [Department calendar tools](/mcp/tools/department-calendar).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
@@ -131,12 +151,16 @@ Arguments, calls, permissions and refusals: [Routes tools](/mcp/tools/routes).
 
 ## Documents and notes
 
+Arguments, calls, permissions and refusals: [Documents and notes tools](/mcp/tools/documents-and-notes).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_query_documents` | read | Lists documents attached to orders. |
 | `bswl_query_notes` | read | Reads the notes attached to one `deliverable`. |
 
 ## Labor
+
+Arguments, calls, permissions and refusals: [Labor tools](/mcp/tools/labor).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
@@ -147,11 +171,15 @@ Arguments, calls, permissions and refusals: [Routes tools](/mcp/tools/routes).
 
 ## Progress
 
+Arguments, calls, permissions and refusals: [Progress tools](/mcp/tools/progress).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_update_deliverable_progress` | write | Applies a progress action to an order, phase, component, stage, step or QC step. |
 
 ## Imports
+
+Arguments, calls, permissions and refusals: [Imports tools](/mcp/tools/imports).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
@@ -168,6 +196,8 @@ Arguments, calls, permissions and refusals: [Routes tools](/mcp/tools/routes).
 
 ## Import workspaces
 
+Arguments, calls, permissions and refusals: [Import workspaces tools](/mcp/tools/import-workspaces).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_create_import_workspace` | draft write | Opens a draft's documents as a workspace of tables. |
@@ -180,6 +210,8 @@ Arguments, calls, permissions and refusals: [Routes tools](/mcp/tools/routes).
 
 ## QC results
 
+Arguments, calls, permissions and refusals: [QC results tools](/mcp/tools/qc-results).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_list_qc_templates` | read | Lists the organization's QC form templates. |
@@ -188,6 +220,8 @@ Arguments, calls, permissions and refusals: [Routes tools](/mcp/tools/routes).
 | `bswl_list_categories` | read | Lists the category tree used for form entries, hold reasons and rework reasons. |
 
 ## Comments
+
+Arguments, calls, permissions and refusals: [Comments tools](/mcp/tools/comments).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
@@ -206,6 +240,8 @@ Arguments, calls, permissions and refusals: [Orders from routes tools](/mcp/tool
 
 ## Inbound deliveries
 
+Arguments, calls, permissions and refusals: [Inbound deliveries tools](/mcp/tools/inbound-deliveries).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_query_vendors` | read | Finds vendors by name or code. |
@@ -214,12 +250,16 @@ Arguments, calls, permissions and refusals: [Orders from routes tools](/mcp/tool
 
 ## Vendors
 
+Arguments, calls, permissions and refusals: [Vendors tools](/mcp/tools/vendors).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_create_vendor` | write | Adds one vendor. |
 | `bswl_update_vendor` | write | Changes some of one vendor's details. |
 
 ## Purchase orders
+
+Arguments, calls, permissions and refusals: [Purchase orders tools](/mcp/tools/purchase-orders).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
@@ -232,6 +272,8 @@ Arguments, calls, permissions and refusals: [Orders from routes tools](/mcp/tool
 
 ## Materials
 
+Arguments, calls, permissions and refusals: [Materials tools](/mcp/tools/materials).
+
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
 | `bswl_find_items` | read | Finds the organization's materials that printed lines may mean. |
@@ -239,6 +281,8 @@ Arguments, calls, permissions and refusals: [Orders from routes tools](/mcp/tool
 | `bswl_get_item_stock` | read | Reads how much of a material the shop has, reserved and on order. |
 
 ## Order materials
+
+Arguments, calls, permissions and refusals: [Order materials tools](/mcp/tools/order-materials).
 
 | Tool | Kind | What it does |
 | ---- | ---- | ------------ |
