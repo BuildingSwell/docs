@@ -21418,7 +21418,7 @@ components:
               - on-hold
               - done
               - closed
-              description: Where the work stands right now.
+              description: Where the work stands right now. `closed` is dead work, not paused work, and it drops out of its parent's percentage and status.
             completed:
               type: number
               description: Quantity finished.
@@ -21590,27 +21590,34 @@ components:
                 description: Phase name.
             combinedWorkerIds:
               type: array
-              description: Everyone assigned anywhere beneath this node.
+              description: The node's own `data.workerIds` plus everyone assigned on any node below it.
+              items:
+                type: string
+                format: uuid
+                description: Person id.
+            inheritedWorkerIds:
+              type: array
+              description: People assigned on any ancestor of this node, minus the people assigned on the node itself. Defaults to `[]`.
               items:
                 type: string
                 format: uuid
                 description: Person id.
             combinedTagIds:
               type: array
-              description: Every tag anywhere beneath this node.
+              description: The node's own `data.tags` plus every tag on any node below it.
               items:
                 type: string
                 description: Tag id.
             workerIds:
               type: array
-              description: People assigned directly to this node.
+              description: People assigned on the nodes below this node, not on the node itself. For the node's own assignees, read `data.workerIds`.
               items:
                 type: string
                 format: uuid
                 description: Person id.
             tags:
               type: array
-              description: Tags on this node itself.
+              description: Tags on the nodes below this node, not on the node itself. For the node's own tags, read `data.tags`.
               items:
                 type: string
                 description: Tag id.
@@ -21692,13 +21699,6 @@ components:
               items:
                 type: string
               description: Roots only. Names and identifiers of every phase and component in the tree.
-            inheritedWorkerIds:
-              type: array
-              items:
-                type: string
-                format: uuid
-              description: People assigned on an ancestor.
-              default: []
             hasBrokenLink:
               type: boolean
               description: '`true` when a broken dependency link leads to this node.'

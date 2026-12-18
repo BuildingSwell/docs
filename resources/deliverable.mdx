@@ -90,7 +90,7 @@ Orders store catalog-defined values at `data.properties.<key>`. Nonempty propert
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
-| `status` | enum | Where the work stands right now. One of `waiting` \| `todo` \| `wip` \| `rework` \| `on-hold` \| `done` \| `closed`. `closed` is dead work, not paused work: it drops out of its parent's percentage and status. |
+| `status` | enum | Where the work stands right now. One of `waiting` \| `todo` \| `wip` \| `rework` \| `on-hold` \| `done` \| `closed`. `closed` is dead work, not paused work, and it drops out of its parent's percentage and status. |
 | `completed` | number | Quantity finished. Defaults to `0`. |
 | `wip` | number | Quantity in progress. Defaults to `0`. |
 | `percentage` | number | Percent complete, 0 to 100. Defaults to `0`. |
@@ -124,10 +124,11 @@ All read-only. BuildingSwell recalculates these from the tree just after each wr
 | `containedCurrentPhaseNames` | string[] | Phase names beneath this node that sit on the active work frontier. |
 | `currentStageIds` | UUID[] | Stations on this node's own active work frontier. Filter it with the `jinco` operator. |
 | `currentPhaseNames` | string[] | Phase names on this node's own active work frontier. |
-| `combinedWorkerIds` | UUID[] | Everyone assigned anywhere beneath this node. |
-| `combinedTagIds` | string[] | Every tag anywhere beneath this node. |
-| `workerIds` | UUID[] | People assigned directly to this node. |
-| `tags` | string[] | Tags on this node itself. |
+| `combinedWorkerIds` | UUID[] | The node's own `data.workerIds` plus everyone assigned on any node below it. |
+| `inheritedWorkerIds` | UUID[] | People assigned on any ancestor of this node, minus the people assigned on the node itself. Defaults to `[]`. |
+| `combinedTagIds` | string[] | The node's own `data.tags` plus every tag on any node below it. |
+| `workerIds` | UUID[] | People assigned on the nodes below this node, not on the node itself. For the node's own assignees, read `data.workerIds`. |
+| `tags` | string[] | Tags on the nodes below this node, not on the node itself. For the node's own tags, read `data.tags`. |
 | `isLeaf` | boolean | `true` when at least one direct child is a `stage`, whatever the node's own type. `false` otherwise: for a node with no children, for a node whose only children are steps or QC steps, and for a node whose stages sit further down. Despite its name, `isLeaf` doesn't mean the node has no children. Reads `true` only until the node's computed fields are first calculated, which happens just after it's created. |
 | `projectId` | UUID \| null | Project this tree belongs to. |
 | `date` | string \| null | Effective date for the node. |
@@ -142,7 +143,6 @@ All read-only. BuildingSwell recalculates these from the tree just after each wr
 | `fullType` | enum[] | `type` breadcrumb from the root down to this node, the same rows as `fullPath`. |
 | `routeIds` | UUID[] | Routes, and template phases a phase was built from, on this node's lineage or beneath it. |
 | `containedPhaseAndComponentLabels` | string[] | Root nodes only. Names and identifiers of every phase and component in the tree. |
-| `inheritedWorkerIds` | UUID[] | People assigned on an ancestor. Defaults to `[]`. |
 | `hasBrokenLink` | boolean | `true` when a broken [dependency](/resources/deliverable-dependencies) link leads to this node. Defaults to `false`. |
 | `containsBrokenLink` | boolean | `true` when a broken dependency link leads to this node or a node beneath it. Defaults to `false`. |
 
