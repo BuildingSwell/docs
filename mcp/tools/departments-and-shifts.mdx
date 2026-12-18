@@ -26,7 +26,7 @@ The Departments and shifts group has nine tools that work on departments (the `s
 
 ### A new department comes with one shift
 
-A department is created with a name and a time zone. Creating one also makes a shift named "<department name> Shift" with Monday to Friday 09:00 to 17:00, and makes it both the hours shift and the default shift. `bswl_create_department` answers it as `defaultShift`. Change its hours with `bswl_update_shift` rather than creating another shift, and use `bswl_create_shift` only for an additional shift such as a night shift.
+A department is created with a name and a time zone. Creating one also makes a shift named after the department, `<department name> Shift`, with Monday to Friday 09:00 to 17:00, and makes it both the hours shift and the default shift. `bswl_create_department` answers it as `defaultShift`. Change its hours with `bswl_update_shift` rather than creating another shift, and use `bswl_create_shift` only for an additional shift such as a night shift.
 
 ### A department's time zone is fixed
 
