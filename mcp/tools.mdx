@@ -1,0 +1,247 @@
+---
+title: "MCP tool index"
+description: "Every tool the MCP endpoint offers, by group: its name, whether it reads or writes, and what it does."
+---
+
+The MCP endpoint offers 97 tools in 24 groups: 57 read tools and 40 write tools, 12 of which are draft writes. Every client gets the whole set from `tools/list`; the key's permissions decide which calls succeed. A tool's `annotations.readOnlyHint` is `true` for a read tool and `false` for a write tool.
+
+## Reading the tables
+
+| Kind | Means |
+| ---- | ----- |
+| read | The tool changes nothing. |
+| write | The tool changes records when called. It runs at once: the endpoint shows no approval. |
+| draft write | A write tool that only saves an import draft or import workspace a person is still correcting. The import's commit, `bswl_commit_import_draft`, is the write that counts. |
+
+Where an area has a read that shows what a write would do, call it first:
+`bswl_validate_route_plan` before `bswl_create_route_from_plan`, `bswl_plan_route_update`
+before `bswl_apply_route_update`, `bswl_preview_route_apply` before
+`bswl_apply_route_to_node`, `bswl_preview_po_acknowledgment` before
+`bswl_record_po_acknowledgment`, and `bswl_validate_import_draft` before
+`bswl_commit_import_draft`. See the [MCP endpoint](/mcp/overview#a-write-tool-writes-when-it-is-called).
+No tool archives a record, and only `bswl_apply_route_update` deletes, when you send `options.pruneMissingNodes` or `options.pruneMissingDependencies`.
+
+Each tool's `inputSchema` in `tools/list` is the list of arguments it takes.
+
+## Help
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_search_help` | read | Searches curated BuildingSwell product help for how-to guidance. It reads no records. |
+
+## Context
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_get_context` | read | Reads BuildingSwell modeling guidance for route work and department setup. It reads no records. Read it before planning route or setup writes. |
+
+## Records
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_get_deliverable` | read | Reads one `deliverable` by id, compact by default. |
+| `bswl_get_deliverable_activity` | read | Reads the comments, notes and documents attached to one `deliverable`. |
+| `bswl_search_stages` | read | Finds stages by name and optional department. Use it before building route stage nodes. |
+| `bswl_query_deliverables` | read | Runs a paginated read of `deliverable` records, 25 to a page by default. |
+| `bswl_get_order_tree` | read | Reads an order's tree by root id, as compact per-node projections. |
+| `bswl_query_projects` | read | Runs a paginated read of projects, 25 to a page by default. |
+| `bswl_get_project` | read | Reads one project by id. |
+| `bswl_query_deliveries` | read | Finds deliveries, for example by vendor and PO number. |
+| `bswl_get_delivery` | read | Reads one delivery by id. |
+
+## Work
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_search_work` | read | Finds work items (orders by default) with their risk, due date and status. |
+| `bswl_summarize_work` | read | Counts a filtered set of work grouped by one dimension, such as risk, status or project. |
+
+## Workers
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_search_workers` | read | Finds workers by name or identifier. |
+| `bswl_get_worker` | read | Reads one worker by id. |
+| `bswl_resolve_people` | read | Resolves names to worker ids, or worker ids to names, saying when a name is ambiguous or not found. |
+
+## Departments and shifts
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_list_departments` | read | Lists the departments the key can see, with timezone and default shift. |
+| `bswl_get_department_setup` | read | Reads one department's setup: its default shift and active shifts with hours and breaks. |
+| `bswl_list_shifts` | read | Lists a department's shifts with each day's hours, breaks and worker count. |
+| `bswl_get_shift` | read | Reads one shift with its week and its active workers. |
+| `bswl_create_department` | write | Creates a department with one default shift. |
+| `bswl_update_department` | write | Renames a department, sets its cost code or its default shift. |
+| `bswl_create_shift` | write | Creates an additional shift in a department. |
+| `bswl_update_shift` | write | Renames a shift or replaces its working week. |
+| `bswl_assign_workers_to_shift` | write | Puts the listed workers on a shift, moving them off another shift in the same department. |
+
+## Crew and teams
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_get_worker_assignments` | read | Reads each worker's current team and shifts. |
+| `bswl_list_teams` | read | Lists active teams with their department and leads, optionally with members. |
+| `bswl_list_team_lead_candidates` | read | Finds the users who can lead a team. |
+| `bswl_create_workers` | write | Creates crew members, each optionally on shifts and a team. |
+| `bswl_create_team` | write | Creates a team in a department. |
+| `bswl_update_team` | write | Renames a team or replaces its leads. |
+| `bswl_assign_workers_to_team` | write | Puts workers on a team, or takes them off it. |
+
+## Projects
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_create_project` | write | Creates one project, with its jobsite. |
+| `bswl_update_project` | write | Updates the essential details of one project. |
+
+## QC forms
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_list_qc_form_drafts` | read | Finds draft QC form versions. |
+| `bswl_get_qc_form` | read | Reads a QC form's questions and archive state. |
+| `bswl_create_qc_form_draft` | write | Creates one blank unpublished QC form. |
+| `bswl_update_qc_form_draft` | write | Edits the latest unpublished version of a QC form. |
+| `bswl_publish_qc_form` | write | Publishes the latest draft version of a QC form. |
+
+## Department calendar
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_list_department_calendar` | read | Lists holidays, closures and replacement hours in a date window. |
+| `bswl_get_department_calendar_entry` | read | Reads one calendar entry. |
+| `bswl_create_department_calendar_entries` | write | Creates a holiday, closure or replacement-hours range for each named department. |
+| `bswl_update_department_calendar_entry` | write | Updates one calendar entry. |
+
+## Routes
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_search_routes` | read | Finds routes by name and optional department. |
+| `bswl_get_route_context` | read | Reads a route, its hierarchy and its dependencies. |
+| `bswl_validate_route_plan` | read | Checks a route plan's structure without writing. |
+| `bswl_create_route_from_plan` | write | Creates a route from a plan. |
+| `bswl_plan_route_update` | read | Previews `bswl_apply_route_update` without writing. |
+| `bswl_apply_route_update` | write | Updates an existing route from a plan. It can delete when a prune option is set. |
+
+## Documents and notes
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_query_documents` | read | Lists documents attached to orders. |
+| `bswl_query_notes` | read | Reads the notes attached to one `deliverable`. |
+
+## Labor
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_query_timesheets` | read | Lists time entries: clock-ins and work sessions. |
+| `bswl_summarize_labor` | read | Sums time entries by worker, `deliverable`, department, type or day. |
+| `bswl_summarize_project_hours` | read | Totals completed work-session hours for a project or one order. |
+| `bswl_get_order_labor` | read | Compares planned and actual labor for one order, node by node. |
+
+## Progress
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_update_deliverable_progress` | write | Applies a progress action to an order, phase, component, stage, step or QC step. |
+
+## Imports
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_get_import_draft` | read | Reads and queries a saved import draft. |
+| `bswl_patch_import_draft` | draft write | Sets an import draft's contract and destination, or applies row corrections. |
+| `bswl_replace_import_draft_values` | draft write | Replaces a value everywhere it appears in a draft, then revalidates. |
+| `bswl_convert_import_draft_units` | draft write | Converts draft rows to a unit of measure, then revalidates. |
+| `bswl_resolve_import_draft_conflicts` | draft write | Settles every row conflict on one field of a draft. |
+| `bswl_match_import_draft_materials` | draft write | Matches draft rows to the organization's materials. |
+| `bswl_list_unit_measures` | read | Lists the organization's active units of measure. |
+| `bswl_extract_import_draft` | draft write | Reads a draft's documents into import lines. |
+| `bswl_validate_import_draft` | draft write | Validates the current revision of a draft. |
+| `bswl_commit_import_draft` | write | Commits a validated draft into its destination. |
+
+## Import workspaces
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_create_import_workspace` | draft write | Opens a draft's documents as a workspace of tables. |
+| `bswl_read_import_workspace` | read | Reads a workspace's status and tables. |
+| `bswl_read_import_workspace_table` | read | Queries the rows of one workspace table. |
+| `bswl_derive_import_workspace_table` | draft write | Builds a new table from existing ones. |
+| `bswl_edit_import_workspace_table` | draft write | Applies cell corrections or row removals to one table. |
+| `bswl_bind_import_workspace_table` | draft write | Turns one table into a saved import draft. |
+| `bswl_map_import_workspace_columns` | draft write | Suggests which table column fills each required import field. |
+
+## QC results
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_list_qc_templates` | read | Lists the organization's QC form templates. |
+| `bswl_query_qc_results` | read | Lists QC form entries with status, template and category. |
+| `bswl_summarize_qc` | read | Counts QC form entries by status, template, stage, category, project or phase. |
+| `bswl_list_categories` | read | Lists the category tree used for form entries, hold reasons and rework reasons. |
+
+## Comments
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_create_deliverable_comments` | write | Creates comments on one or more `deliverable` records in a single call. |
+
+## Orders from routes
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_instantiate_order_from_route` | write | Creates an order from a route. |
+| `bswl_preview_route_apply` | read | Previews what applying a route to an order, phase or component would do. |
+| `bswl_apply_route_to_node` | write | Applies a route under an existing order, phase or component. |
+| `bswl_get_order_context` | read | Reads one order with its status, risk and due date. |
+
+## Inbound deliveries
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_query_vendors` | read | Finds vendors by name or code. |
+| `bswl_query_locations` | read | Finds locations where a delivery can be received. |
+| `bswl_create_inbound_delivery` | write | Creates one inbound delivery in status Expected. |
+
+## Vendors
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_create_vendor` | write | Adds one vendor. |
+| `bswl_update_vendor` | write | Changes some of one vendor's details. |
+
+## Purchase orders
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_query_purchase_orders` | read | Finds purchase orders by PO number, vendor or state. |
+| `bswl_get_purchase_order` | read | Reads one purchase order with its lines. |
+| `bswl_get_purchasing_coverage` | read | Shows what is on order for one order or project, and where it stands. |
+| `bswl_record_po_acknowledgment` | write | Records a vendor's answer on a purchase order. |
+| `bswl_preview_po_acknowledgment` | read | Previews what recording an acknowledgment would do to deliveries. |
+| `bswl_schedule_po_delivery` | write | Puts purchase order lines on an inbound delivery. |
+
+## Materials
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_find_items` | read | Finds the organization's materials that printed lines may mean. |
+| `bswl_match_items` | read | Finds the materials a phrase or printed line most likely means. |
+| `bswl_get_item_stock` | read | Reads how much of a material the shop has, reserved and on order. |
+
+## Order materials
+
+| Tool | Kind | What it does |
+| ---- | ---- | ------------ |
+| `bswl_get_order_materials` | read | Reads what an order or a route uses and makes, as its Materials tab shows it. |
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [Connect an MCP client](/mcp/connect)
+- [Errors and limits](/mcp/errors-and-limits)

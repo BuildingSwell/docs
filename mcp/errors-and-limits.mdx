@@ -1,0 +1,121 @@
+---
+title: "MCP errors and limits"
+description: "What a failed MCP call returns, which HTTP statuses the endpoint answers before a tool runs, and the rate limit and timeouts."
+---
+
+A failed tool call is not an HTTP error. A request that reaches a tool answers `200`
+and carries the failure in the tool result with `isError: true`. The HTTP request
+itself fails only before any tool runs. Calls to `POST /api/v2/mcp` count against the
+key's rate limit.
+
+## A failed tool call is a result
+
+When the tool ran and failed, the result's value is `{ ok: false, error }`. `error`
+is the refusal as the route or the tool gave it. The value often carries `status`,
+the HTTP status the API answered the tool, and sometimes `hint`, what to try next.
+
+```json
+{
+  "ok": false,
+  "status": 403,
+  "error": "<the refusal>",
+  "hint": "<what to try next>"
+}
+```
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `isError` | `boolean`, or absent | On the tool result: `true` when the call failed. |
+| `ok` | `boolean` | In a failed result's value: `false`. |
+| `error` | `string` | In a failed result's value: the refusal. |
+| `status` | `number`, or absent | In a failed result's value: the HTTP status the API answered the tool. |
+| `hint` | `string`, or absent | In a result's value: what to try next after a failure. |
+| `outcomeUnknown` | `boolean`, or absent | `true` when a write's answer was lost and the write may have landed. |
+
+### The arguments don't match the tool's input
+
+The tool never runs and nothing changes. The result is text only:
+
+```text
+MCP error -32602: Input validation error: Invalid arguments for tool <name>: <reason>
+```
+
+A write tool also refuses an argument it doesn't list, at any depth:
+
+```text
+Unknown argument "<name>". This tool takes only: <arguments>. Nothing was changed.
+```
+
+Several unknown names read `Unknown arguments "<a>", "<b>"`. An object deeper in the
+input says "This object takes only" and ends with ` at <path>`, such as
+` at workers[0]`. A read tool ignores arguments it doesn't take.
+
+### The tool doesn't exist
+
+```text
+MCP error -32602: Tool <name> not found
+```
+
+### A write whose answer was lost
+
+When a write may have landed but its answer wasn't seen, the result says
+`outcomeUnknown: true` beside the error. Read the record before trying again; never
+assume the write failed. That happens when:
+
+- a write's call to the API times out, or its connection drops after the request was sent;
+- a write's call to the API answers a `5xx`, which can come after the write committed;
+- a setup tool that runs inside the server fails with a `5xx`.
+
+## HTTP answers before a tool runs
+
+| When | Answer |
+| ---- | ------ |
+| Over the key's rate limit | `429 "Too Many Requests"` |
+| No key, an unknown key or a SCIM token | `401 "Unauthorized"` |
+| A body over the size limits | `400` |
+| `Accept` doesn't list both `application/json` and `text/event-stream` | `406`, JSON-RPC error `-32000 "Not Acceptable: Client must accept both application/json and text/event-stream"` |
+| `Content-Type` isn't `application/json` | `415`, JSON-RPC error `-32000 "Unsupported Media Type: Content-Type must be application/json"` |
+| A body that isn't a JSON-RPC message | `400`, JSON-RPC error `-32700` |
+| `GET /api/v2/mcp` | `405`, JSON-RPC error `-32000 "Method not allowed."` |
+
+A request that carries only notifications answers `202` with no body.
+
+The body's arrays and objects have the same size limits as any other API request.
+
+## Limits come from the key
+
+The endpoint counts against the key's per-minute request limit, and so does every API
+call a tool makes, because each one carries the same key. See
+[rate limits](/getting-started/rate-limits) for the limit and its headers.
+
+- A busy client can meet the limit inside a tool. That call fails with `429 "Too Many Requests"` in its result, while the MCP request itself succeeds.
+- Past the limit, the MCP request itself is refused with `429 "Too Many Requests"`, before the key is checked. An unknown key over the limit gets `429`, not `401`.
+- Tools that run inside the server make no API calls, so they count once, with their request. These are the tools that set up departments, shifts, crew members and teams, and the QC form tools.
+
+## Timeouts
+
+An API call a tool makes times out after 15 seconds, except where the tool waits on
+slower work:
+
+| Work | Timeout |
+| ---- | ------- |
+| Most tools | 15 seconds |
+| Matching items, and waiting for an import | 40 seconds |
+| Binding a workspace table | 60 seconds |
+| Matching a draft's materials | 75 seconds |
+
+Closing the request cancels every API call its tools still have running. A write
+already received by the API may still finish, so read the record before you send it
+again.
+
+## Progress
+
+A tool call that carries a progress token gets a progress notification at least every
+10 seconds while it runs, so a client doesn't take a slow call for a dead one. A call
+without a progress token gets none.
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [Connect an MCP client](/mcp/connect)
+- [Rate limits](/getting-started/rate-limits)

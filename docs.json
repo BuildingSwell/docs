@@ -169,6 +169,16 @@
             ]
           },
           {
+            "group": "MCP",
+            "icon": "plug",
+            "pages": [
+              "mcp/overview",
+              "mcp/connect",
+              "mcp/errors-and-limits",
+              "mcp/tools"
+            ]
+          },
+          {
             "group": "Examples",
             "icon": "terminal",
             "pages": [
