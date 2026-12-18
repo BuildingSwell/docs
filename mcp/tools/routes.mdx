@@ -1,0 +1,271 @@
+---
+title: "Routes tools"
+description: "The MCP tools that find, read, check, create and update routes: their arguments, the API calls behind them, the permissions they need and what they refuse."
+---
+
+The Routes group has six tools that work on `deliverable` records of `type` `route`: `bswl_search_routes`, `bswl_get_route_context`, `bswl_validate_route_plan`, `bswl_create_route_from_plan`, `bswl_plan_route_update` and `bswl_apply_route_update`. Four read and two write. Each write has a read that shows what it would do, and you call that read first.
+
+<Warning>
+  `bswl_apply_route_update` deletes when you send `options.pruneMissingNodes` or
+  `options.pruneMissingDependencies`: it removes every node or dependency of the
+  route that the plan leaves out. Call `bswl_plan_route_update` first with the same
+  `routeId`, `routePlan` and `options`, and show its `operations` to a person. Look
+  for each `delete_node` and `delete_dependency`. The endpoint asks for no approval:
+  the apply runs the moment it is called, and a delete can't be undone through the
+  tools.
+</Warning>
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `routePlan` argument | not shown | The route you describe in one piece: `name`, optional `identifier`, `description`, `shopId`, `layout`, `tags`, `costCode`, `data`, a tree of `children` and a list of `dependencies`. |
+| `routePlan.children[].type` | phase, component, stage, step, QC step | One of `phase`, `component`, `stage`, `step` or `qcstep`. |
+| `routePlan.shopId`, `routePlan.children[].stageShopId` | **Department** | The department a stage's Stage Master is looked up in. A route with no `shopId` is a process route. |
+| `routePlan.children[].phaseTemplateId` | phase template | On a node of type `phase`: the phase template the phase is made from, or `null` for none. |
+| `options.pruneMissingNodes`, `options.pruneMissingDependencies` | not shown | Booleans on the update tools. With `true`, the apply deletes the nodes or dependencies the plan omits. |
+| `operations` | not shown | What `bswl_plan_route_update` and `bswl_apply_route_update` answer: the writes the plan makes, each with a `type` such as `create_node`, `update_node`, `delete_node`, `create_dependency` or `delete_dependency`. |
+
+## How it fits
+
+```text
+bswl_validate_route_plan   checks a plan, writes nothing
+  then bswl_create_route_from_plan   makes a new route
+
+bswl_get_route_context   reads the route you want to change
+  then bswl_plan_route_update   shows the operations
+    then bswl_apply_route_update   makes them
+```
+
+## Rules
+
+### Preview before you write
+
+`bswl_validate_route_plan` before `bswl_create_route_from_plan`, and `bswl_plan_route_update` before `bswl_apply_route_update`. The validate tool checks the plan's structure locally and reads no records, so a bare stage in a department route is reported unlinked although create and update link it by name. The plan tool reads the route and the stage masters and writes nothing.
+
+### Only what the plan states changes
+
+`bswl_apply_route_update` changes only what the plan states. Target an existing node by `id`. A node, field, dependency `type`, `lagTimeSec`, cycle time or duration the plan leaves out keeps its stored value. Nothing is deleted unless a prune option is `true`, and a manual position is kept unless the plan sets one.
+
+### A node's type can't change
+
+An update that gives an existing node another `type` is refused before any write:
+
+```text
+"<name>" is a <type>; a route node's type can't change. Remove it and add a new <type> instead.
+```
+
+### A phase keeps its phase template
+
+A phase states `phaseTemplateId`, the id of the phase template it is made from, or `null` for none. Only a phase takes it: a node of another type that states it fails validation with `phase_template_on_non_phase` and the text `phaseTemplateId only applies to a phase; "<name>" is a <type>.`
+
+`bswl_get_route_context` shows `phaseTemplateId` on each phase made from a template, so copy it when you copy a route's phases.
+
+`bswl_create_route_from_plan` checks a stated phase template id before it saves the route, and refuses with these results, each ending "No route was created.":
+
+- `The phase template id is not a valid id (phaseTemplateId "<id>" on <path>). No route was created.`
+- `The phase template does not exist (…). No route was created.`
+- `The id is not a phase template (…). No route was created.`
+- `The phase template is archived (…). No route was created.`
+
+A lookup that failed for another reason answers `Couldn't look up the phase template (…): <error>.`
+
+`bswl_apply_route_update` changes a phase's template only when the plan states one that differs from the stored one. `null` clears the link and leaving it out keeps it. A new template on a phase that already has stages is refused by both `bswl_plan_route_update` and `bswl_apply_route_update` before any write, because applying the template would remove the stages:
+
+```text
+"<name>" already has stages, and setting a phase template on it would remove them. Leave phaseTemplateId out of the plan, or ask the user to pick the template in the Whiteboard.
+```
+
+### A stage links the Stage Master of its name
+
+A bare `stage` in a department route links the Stage Master of its name in the route's department (`routePlan.shopId`, or the node's `stageShopId`), and makes one when the department has none. Set `stageLinkMode` to `none` to leave it unlinked, or send `stageId` or `stageName` to link a specific master. A stage that names a master the department doesn't have is refused:
+
+```text
+No stage master is named "<name>" in that department, for <path>. To have the route make it, leave stageName and stageShopId out (a bare stage); to link another master, pass its stageId.
+```
+
+A route with no department leaves its stages unlinked until it is applied to one.
+
+## The tools
+
+### bswl_search_routes
+
+Finds routes by name or search text, and optionally by department. It reads, and returns each route compact (`id`, `name`, `identifier`, `type`, `status`, `bswlPath`) unless you send `compact: false`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string, optional | Name or search text. |
+| `shopId` | string or `null`, optional | Only routes in this department. |
+| `pageSize` | integer 1 to 100, optional | How many to return; 25 when left out. |
+| `compact` | boolean, optional | `true` by default; `false` returns the raw response. |
+
+### bswl_get_route_context
+
+Reads one route with its whole hierarchy and dependencies. It reads. Each node shows its own `nodeId`, which is not a Stage Master id (`stageMasterId` is that), and the people directly assigned to it by name in `assignedPeople`. When the people couldn't be read, `route.peopleUnavailable` is `true`. Each dependency shows `strength` (`weak`, `medium` or `strong`) from the company's Link strength setting; you can't write it.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `routeId` | string, required | The route's id. |
+
+Refused with `Deliverable <routeId> is type "<type>", not "route".` for an id that is another type, and with the route's own refusal in `error` otherwise.
+
+### bswl_validate_route_plan
+
+Checks a route plan's structure, locally. It reads no records and writes nothing. It answers `ok` and a `validation` object. Missing positions are filled by auto layout.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `routePlan` | object, required | The plan. See below. |
+
+### bswl_create_route_from_plan
+
+Creates a route from a plan: the nodes, their `step` and `qcstep` children and the dependencies. It writes. It answers `stageResolutions`, where `created` marks a Stage Master it made, and a compact route context.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `routePlan` | object, required | The plan. See below. |
+
+Refused with `Route plan validation failed.` when the plan doesn't validate (the result carries `validation`), and with the phase template refusals and the Stage Master refusal in Rules.
+
+### bswl_plan_route_update
+
+Shows what `bswl_apply_route_update` would do, without writing. It reads. It answers `ok`, `stageResolutions`, `stageResolutionSummary`, `operations` and a `summary` of counts per operation type (`deleteNodes` and `deleteDependencies` among them). Deletes appear only when a prune option is `true`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `routeId` | string, required | The route to update. |
+| `routePlan` | object, required | The plan; target an existing node by its `id`. |
+| `options.pruneMissingNodes` | boolean, optional | Include the nodes the plan omits as `delete_node`. |
+| `options.pruneMissingDependencies` | boolean, optional | Include the dependencies the plan omits as `delete_dependency`. |
+
+Refused with the type refusal and the phase template refusal in Rules.
+
+### bswl_apply_route_update
+
+Updates an existing route from a plan. It writes, and with a prune option it deletes. It takes the same arguments as `bswl_plan_route_update` and answers `stageResolutions` and a compact route context. Send the same `routeId`, `routePlan` and `options` you showed the person.
+
+Refused with the type refusal and the phase template refusal in Rules.
+
+### The plan
+
+`routePlan` is one object. A write tool refuses any field it doesn't list, at any depth.
+
+| Field | Type | Means |
+| ----- | ---- | ----- |
+| `name` | string, required | The route's name. |
+| `identifier`, `description`, `costCode` | string, optional (`costCode` also `null`) | The route's own fields. |
+| `shopId` | string or `null`, optional | The route's department. |
+| `layout` | object, optional | `mode` (`auto` or `none`), `originX`, `originY`, `xSpacing`, `ySpacing`, `snapGridSize`. |
+| `tags` | array of strings, optional | Tags. |
+| `data` | object, optional | Extra route data. |
+| `children` | array of nodes, optional | The tree. |
+| `dependencies` | array, optional | Each has `fromKey` or `fromPath`, `toKey` or `toPath`, and optional `type` (`fs`, `ss`, `ff` or `sf`) and `lagTimeSec`. |
+
+A node in `children` takes `type` and `name` (both required), and optionally `id`, `key`, `identifier`, `description`, `cycleTimeSec`, `durationSec`, `peopleNum`, `quantity`, `costCode`, `position` (`x`, `y`), `stageLinkMode` (`none` or `link-existing`), `stageId`, `stageName`, `stageShopId`, `expandStageTemplate`, `linkedRouteId`, `phaseTemplateId`, `tags`, `data` and its own `children`.
+
+## Common tasks
+
+### Find a route
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_search_routes",
+      "arguments": { "search": "Electrical", "pageSize": 5 }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `status`, `compact`, `count` and `items`. This answer is unchecked: `get-example.mjs` sends only GET.
+
+### Read a route before you change it
+
+`bswl_get_route_context` reads the route with the same calls as these two. The route's own record, then its hierarchy (with `<routeId>` from the search):
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable/<routeId>/hierarchy?page=1&pageSize=3&orderBy=createdAt:asc" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<phaseId>",
+      "identifier": "PHA-00127",
+      "type": "phase",
+      "name": "Electrical fabrication",
+      "quantity": 1,
+      "originTemplateId": "<phaseTemplateId>",
+      "rootParentId": "<routeId>",
+      "parentId": "<routeId>",
+      "cycleTimeSec": 9000,
+      "durationSec": 9000,
+      "peopleNum": 1
+    }
+  ],
+  "totalCount": 3
+}
+```
+
+The tool reshapes that read: a phase's `originTemplateId` comes back as `phaseTemplateId`, and each node as `nodeId`.
+
+### Preview, then update a route
+
+Send the plan to `bswl_plan_route_update`, show its `operations` to a person, then send the same arguments to `bswl_apply_route_update`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_plan_route_update",
+    "arguments": {
+      "routeId": "<routeId>",
+      "routePlan": {
+        "name": "Electrical rack",
+        "children": [
+          { "id": "<phaseId>", "type": "phase", "name": "Electrical fabrication", "cycleTimeSec": 9600 }
+        ]
+      },
+      "options": { "pruneMissingNodes": true, "pruneMissingDependencies": false }
+    }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `ok`, `operations` and `summary`. Here `pruneMissingNodes` is `true` and the plan lists only one node, so every other node of the route appears as a `delete_node`. Both answers are unchecked.
+
+### Create a route
+
+Send the plan to `bswl_validate_route_plan`, then the same `routePlan` to `bswl_create_route_from_plan`. It answers `200` with `stageResolutions` and a compact route context. Unchecked.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Routes** module includes **Departments** read and **Stages** read but not **Projects** read, so a key that reads routes also needs **Projects** read.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_search_routes` | `POST /deliverable/query` with `type` `route` | `deliverable` read (**Routes** read); **Projects** read | the call's own refusal in `error` |
+| `bswl_get_route_context` | `GET /deliverable/{id}`, `GET /deliverable/{id}/hierarchy`, `GET /deliverable/dependencies/{id}/hierarchy`, and one batched worker read | `deliverable` read (**Routes** read); **Projects** read | `Deliverable <routeId> is type "<type>", not "route".`; the read's own refusal |
+| `bswl_validate_route_plan` | none | none | `{ ok: false, validation }` for a plan that fails validation |
+| `bswl_create_route_from_plan` | `POST /stage/match`, `POST /stage/resolve`, `POST /deliverable`, `POST /deliverable/dependencies`, and `PATCH /deliverable/{id}` | `deliverable` and dependency create (**Routes** create); a stage write (**Stages**) when it makes a Stage Master; **Projects** read | `Route plan validation failed.`; the phase template refusals; the Stage Master refusal |
+| `bswl_plan_route_update` | the reads of `bswl_get_route_context`, and `POST /stage/match` | `deliverable` read (**Routes** read); **Projects** read | the type refusal; the phase template refusal |
+| `bswl_apply_route_update` | the plan's reads, then `PATCH`, `POST` and `DELETE` on `/deliverable` and `/deliverable/dependencies`, and `POST /stage/resolve` | `deliverable` and dependency update and create (**Routes** update and create); delete (**Routes** delete) with a prune option; a stage write (**Stages**) when it makes a Stage Master; **Projects** read | the type refusal; the phase template refusal |
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Orders from routes tools](/mcp/tools/orders-from-routes)
+- [Route](/concepts/route)

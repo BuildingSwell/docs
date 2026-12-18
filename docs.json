@@ -175,7 +175,9 @@
               "mcp/overview",
               "mcp/connect",
               "mcp/errors-and-limits",
-              "mcp/tools"
+              "mcp/tools",
+              "mcp/tools/routes",
+              "mcp/tools/orders-from-routes"
             ]
           },
           {
