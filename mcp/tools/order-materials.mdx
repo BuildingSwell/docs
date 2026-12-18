@@ -19,7 +19,7 @@ For a route the figures are the plan: each quantity is per unit of an order made
 | `parts` in the answer | Parts | The items the owner makes, or that a stage works on without using up. |
 | `madeAt`, `processedAt` in a part | Made at, Processed at | The stages that make a part, with their share, and the stages that work on it. |
 | `produced` in a part | Made | On an order, how many have been made so far. |
-| `progress` in the answer | Used, planned | On an order only: per material, `planned`, `used`, `left` (planned less used, negative when more was used), `reserved` and `stages`. |
+| `progress` in the answer | Used, planned | On an order only: per material, `planned`, `used`, `left` (planned less used, negative when more was used), `reserved` and `stages`. `reserved` is `null` today: the tool reads it from a field the production status route doesn't return, so don't rely on it. |
 | `drawsStock` in `progress` | not shown | `false` for a material that draws no stock: its `used` is a count. |
 
 ## Rules
@@ -117,7 +117,7 @@ curl "https://app.buildingswell.com/api/v2/production/order/<orderId>/status" \
 }
 ```
 
-The tool reshapes that read: `variance` becomes `left`, and each stage's `expected`, `used` and `remaining` become `planned`, `used` and `left` under `stages`. The material lines and parts come from reads of the bill of materials, whose answers are unchecked: a `GET /bom-line?deliverableId=<orderId>` on main answered `400`, and the tool's own owner filter was not run.
+The tool reshapes that read: `variance` becomes `left`, `reserved` is not carried over (the tool answers `reserved: null`), and each stage's `expected`, `used` and `remaining` become `planned`, `used` and `left` under `stages`. The material lines and parts come from reads of the bill of materials, whose answers are unchecked: a `GET /bom-line?deliverableId=<orderId>` on main answered `400`, and the tool's own owner filter was not run.
 
 ## In the API
 
