@@ -19,7 +19,7 @@ before `bswl_apply_route_update`, `bswl_preview_route_apply` before
 `bswl_apply_route_to_node`, `bswl_preview_po_acknowledgment` before
 `bswl_record_po_acknowledgment`, and `bswl_validate_import_draft` before
 `bswl_commit_import_draft`. See the [MCP endpoint](/mcp/overview#a-write-tool-writes-when-it-is-called).
-No tool archives a record, and only `bswl_apply_route_update` deletes, when you send `options.pruneMissingNodes` or `options.pruneMissingDependencies`.
+`bswl_apply_route_to_node` archives records: with `mode` `replace` or `merge` it archives what the route doesn't have, and `bswl_preview_route_apply` answers those names in `archivedNames`, so show them to a person before you apply. `bswl_apply_route_update` deletes route nodes and dependencies only when you send `options.pruneMissingNodes` or `options.pruneMissingDependencies`.
 
 Each tool's `inputSchema` in `tools/list` is the list of arguments it takes.
 

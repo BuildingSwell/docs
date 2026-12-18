@@ -90,7 +90,7 @@ A write tool changes records as soon as an outside client calls it. The endpoint
 shows no approval and asks no question; deciding whether to call is the client's job.
 
 - Several areas offer a read that shows what a write would do first, and a client should call it: `bswl_validate_route_plan` before `bswl_create_route_from_plan`, `bswl_plan_route_update` before `bswl_apply_route_update`, `bswl_preview_route_apply` before `bswl_apply_route_to_node`, `bswl_preview_po_acknowledgment` before `bswl_record_po_acknowledgment`, and the draft write `bswl_validate_import_draft` before `bswl_commit_import_draft`.
-- No tool archives a record, and only one deletes: `bswl_apply_route_update` with `options.pruneMissingNodes` deletes the route's nodes the plan leaves out, and with `options.pruneMissingDependencies` the dependencies it leaves out. `bswl_plan_route_update` takes the same options and shows what they would delete without writing.
+- `bswl_apply_route_to_node` archives records: with `mode` `replace` or `merge` it archives what the route doesn't have. Call `bswl_preview_route_apply` first and show a person its `archivedNames`, which lists what `replace` and `merge` would archive. `bswl_apply_route_update` deletes records: with `options.pruneMissingNodes` it deletes the route's nodes the plan leaves out, and with `options.pruneMissingDependencies` the dependencies it leaves out; without a prune option it deletes nothing. `bswl_plan_route_update` takes the same options and shows what they would delete without writing.
 
 <Note>
   AI Chat holds every write behind an approval card and refuses pruning with
