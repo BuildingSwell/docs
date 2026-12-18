@@ -23,7 +23,7 @@ The QC results group has four tools that read form data: `bswl_list_qc_templates
 
 ### Status is derived from the latest inspection
 
-An entry's `status` is computed, and it is the only status. It is `reworked` when the entry is marked reworked. Otherwise it follows the most recently touched inspection: `failed` for a failed one, `passed` for a passed one, `information` for one with no verdict on a form with no Pass/Fail result, when a trigger raised the entry, or when the inspection was submitted, and `pending` for anything else. A filter and a badge use the same expression, so they never disagree.
+An entry's `status` is computed, and it is the only status. It is `reworked` when the entry is marked reworked. Otherwise it follows the most recently touched inspection: `failed` for a failed one, `passed` for a passed one, `information` for one with no verdict on a form version with no Pass/Fail result, and then only when a trigger raised the entry or the inspection was submitted, and `pending` for anything else, including a submitted inspection with no verdict on a form that requires Pass/Fail. A filter and a badge use the same expression, so they never disagree.
 
 ### A list of templates is one row per live template
 
@@ -76,7 +76,7 @@ Refused with the call's own refusal in the failed result, such as `403 "Access d
 
 ### bswl_summarize_qc
 
-Counts entries grouped by one dimension. It reads. `groupBy` is required: `status`, `template`, `stage`, `category`, `project` or `phase`. It takes the same filters and `search` as `bswl_query_qc_results`, and no paging. With `groupBy` `status` the counts are exact, one per status, and `sampled` is `false`. With another dimension it tallies the 100 most recently updated matching entries and says `sampled` `true` with a `note` when more exist. Each group is `key` and `count`; a sampled group adds `passed` and `failed`, and a `template` or `stage` group adds `name`. Narrow with `since`, `templateId` or `orderId` for exact numbers.
+Counts entries grouped by one dimension. It reads. `groupBy` is required: `status`, `template`, `stage`, `category`, `project` or `phase`. It takes the same filters and `search` as `bswl_query_qc_results`, and no paging. With `groupBy` `status` the counts are exact, one per status, and `sampled` is `false`. With another dimension it tallies the 100 most recently updated matching entries and says `sampled` `true` with a `note` when more exist. With `groupBy` `status` each group is `key` and `count` only. With every other dimension each group is `key`, `count`, `passed` and `failed`, whether or not the tally is sampled, and a `template` or `stage` group adds `name`. Narrow with `since`, `templateId` or `orderId` for exact numbers.
 
 Refused with the call's own refusal. A count that fails for one status fails the whole call: `count for status "<status>" failed: <error>`.
 
