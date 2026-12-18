@@ -16,7 +16,7 @@ stage that holds them, see [Stage](/concepts/stage).
 | In the API | In the app | Means |
 | ---------- | ---------- | ----- |
 | `deliverable` with `type` `qcstep` | **QC Step**, `QCS-00006`; **Add QC step** creates one | A quality check in a stage, backed by a QC form. |
-| `deliverable.data.qcTemplateId` | the QC form | The QC form the check is filled in on. Returned by `GET /deliverable` and the concepts calls, and read as `templateId` on a [QC template](/resources/qc-template). |
+| `deliverable.data.qcTemplateId` | the QC form | The QC form the check is filled in on. Returned by `GET /deliverable` and `GET /deliverable/{id}`, not by the concepts calls, and read as `templateId` on a [QC template](/resources/qc-template). |
 | `deliverable.data.required` | required QC step | `true` when the stage can't become Done until the form has been started. Absent or `false` means the check doesn't gate the stage. |
 | `deliverable.parentId` | the stage the check is in | The stage node the QC step sits under. |
 | `deliverable.quantity` | **Quantity** | How many units the check covers. |
@@ -60,7 +60,7 @@ a phase, a component or another stage.
 `data`, never at the top of the body.
 
 - `POST /deliverable` and `PATCH /deliverable/{id}` don't check for a QC form: a QC step written there can have none.
-- A QC step with no QC form pairs, on a route apply, only with the node it was copied from.
+- A QC step with no QC form pairs, on a route apply, only with the node it was copied from. The one exception is an order built before nodes recorded where they were copied from: there, a re-apply also pairs a QC step with no form with a route QC step of exactly the same name that has no form either.
 
 ### A QC step never takes a route
 
@@ -75,7 +75,9 @@ names a QC step, which marks a duplicate, never a route.
 
 When a route is applied again, an order's QC step pairs with the route node it was
 copied from. Failing that, it pairs with a QC step that has the same QC form
-(`data.qcTemplateId`), never with one that has no form. Other nodes pair by type and
+(`data.qcTemplateId`), never with one that has no form. On an order built before nodes
+recorded where they were copied from, a QC step with no form pairs with a route QC step
+of exactly the same name that has no form either. Other nodes pair by type and
 exact name. `POST /concepts/deliverables/{id}/apply-route` and
 `POST /deliverable/{id}/route-apply` run the apply.
 
@@ -98,13 +100,13 @@ joins two nodes of one tree: `fromId` to `toId`. See
 
 A stage that would become Done, directly or when its parent rolls up, is refused when
 a required QC step under it has no current QC form entry. Only that an entry exists
-counts, not its result. The refusal names the forms:
+counts, not its result. The refusal reads:
 `400 "This stage can't be completed yet. The required QC form \"<name>\" hasn't been started."`,
 or for several `400 "This stage can't be completed yet. The required QC forms \"<a>\", \"<b>\" haven't been started."`.
 
-- `POST /deliverable/root/{rootId}/progress/{id}` enforces it, including when the stage finishes by a roll-up. A stage already Done is not checked again.
+- Only `POST /deliverable/root/{rootId}/progress/{id}` enforces it, including when the stage finishes by a roll-up. `PATCH /deliverable/{id}` with `progress` doesn't check it. A stage already Done is not checked again.
 - Rework retires a stage's earlier QC entries, so a reworked stage needs a fresh one.
-- An integration key, such as an API key, is not refused. The answer lists the QC steps it skipped in `bypassedRequiredQcSteps`.
+- Only an Integration Hub connector's key skips the check and is not refused; your own API key is refused like any caller. The answer lists the QC steps it skipped in `bypassedRequiredQcSteps`.
 
 ### Progress is never set by percentage on a QC step
 
@@ -201,7 +203,9 @@ read. `PATCH /deliverable/{id}` and `POST /deliverable/move` answer
 the caller's update permission, and the `/concepts/deliverables` calls answer
 `400 "Deliverable \"<id>\" not found."` for a row that is missing or that the caller
 can't read. Reading a QC form needs `qc_template_version` read, which **Form
-Templates**, **Form Entries** and **Orders** grant.
+Templates**, **Form Entries**, **Form Triggers**, **Form Schedules**, **Form
+Follow-ups**, **Orders**, **View requests**, **Manage estimates** and **View budgets**
+grant.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
