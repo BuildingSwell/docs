@@ -1,0 +1,391 @@
+---
+title: "Imports tools"
+description: "The MCP tools that read, correct, validate and commit an import draft: their arguments, the API calls behind them, the permissions they need and what they refuse."
+---
+
+The Imports group has ten tools that work on an import draft, the saved document import a person is still correcting: `bswl_get_import_draft`, `bswl_patch_import_draft`, `bswl_replace_import_draft_values`, `bswl_convert_import_draft_units`, `bswl_resolve_import_draft_conflicts`, `bswl_match_import_draft_materials`, `bswl_list_unit_measures`, `bswl_extract_import_draft`, `bswl_validate_import_draft` and `bswl_commit_import_draft`. Two read and eight write. Seven of the writes are draft writes: they only save the draft. `bswl_commit_import_draft` is the write that counts, because it writes the draft's rows into the destination.
+
+<Warning>
+  `bswl_commit_import_draft` writes the reviewed rows into the destination the
+  moment it is called. The endpoint asks for no approval. Call
+  `bswl_validate_import_draft` first, show its `issueSummary`, row count and
+  warnings to a person, and commit only the revision they reviewed.
+</Warning>
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| draft, `value` of `/import-draft/{id}` | **Import** | A person's private, saved document import: its files, rows, issues and status. |
+| `value.status` | the draft's status | `collecting`, `processing`, `needs_mapping`, `review`, `failed` or `committed`. |
+| `value.revision`, `expectedRevision` argument | not shown | The draft's revision. Every change names the `expectedRevision` it was made on, and an edit moves the revision and clears the last validation. |
+| `value.contractId`, `contractId` argument | import type | One of `bom-line` (**BOM / materials**), `delivery-line` (**Delivery lines**), `purchase-order` (**Purchase orders**) or `purchase-order-acknowledgment` (**Vendor acknowledgments**). `GET /api/v2/import-draft/contracts` lists the ones the organization and the caller can use. |
+| `value.target`, `target` argument | destination | Where a commit writes: `{ ownerKind, ownerId }` for a project, order or route BOM, `{ deliveryId }` for a delivery, none for a purchase order. |
+| `value.issueSummary` | issues | Every issue grouped by field and offending value, with a suggested fix where exactly one organization value fits. Errors block a commit; warnings don't. |
+| `value.plan` | what a commit writes | The counts a commit would write, once the draft is validated. |
+| `options.createMissingItems` | **Create missing items** | Whether an unknown SKU creates a material on a `bom-line` or `delivery-line` draft. A request that doesn't name it leaves it as it is. |
+
+## How it fits
+
+```text
+bswl_extract_import_draft    reads the files into rows
+  then bswl_get_import_draft   reads the draft and its issues
+    then bswl_patch_import_draft, bswl_replace_import_draft_values,
+         bswl_convert_import_draft_units, bswl_resolve_import_draft_conflicts,
+         bswl_match_import_draft_materials   correct it
+      then bswl_validate_import_draft   checks the current revision
+        then bswl_commit_import_draft   writes it
+```
+
+A draft is made by the app or by [`bswl_bind_import_workspace_table`](/mcp/tools/import-workspaces). The tools here don't create one.
+
+## Rules
+
+### A draft is private
+
+A draft belongs to the person who made it. Another caller gets `404 "Import draft not found."` for its id, whichever tool asks.
+
+### Draft writes save, only the commit writes
+
+The seven draft writes change the draft's rows, destination or status and nothing else. A document import writes nothing until a person commits it. Corrections invalidate the last validation and any earlier confirmation.
+
+### Validate before you commit
+
+`bswl_validate_import_draft` before `bswl_commit_import_draft`. A commit needs the validated revision to equal the current one, or it is refused:
+
+```text
+409 "Validate and review the current draft before importing."
+```
+
+### Every change names the revision it was made on
+
+A stale `expectedRevision` is refused and nothing changes:
+
+```text
+409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."
+```
+
+A committed draft takes no change, and a draft being read takes none:
+
+```text
+409 "This import was already committed. Start a new import."
+409 "This import is processing. Wait for it to finish."
+```
+
+A draft being read is `processing`. `bswl_get_import_draft` waits up to about 25 seconds for it to finish.
+
+### A commit stops when what it matches changed
+
+The commit checks its plan again. If a line it updates, or one it adds, changed in the destination since the review, the draft goes back to `review` and the call is refused:
+
+```text
+409 IMPORT_REVISION_CONFLICT "This import changed since it was reviewed: a line it updates, or one it adds, changed in the destination. Review the updated import, then import again."
+```
+
+Any error issue returns the draft in `review` and writes nothing. A writer refusal is `400 "Row <n>: <message>"` and nothing is written. A commit of a draft that is already `committed` answers the committed draft and writes nothing.
+
+### A draft holds up to 1,000 rows
+
+```text
+422 IMPORT_TOO_MANY_ROWS "This import exceeds 1000 rows."
+```
+
+### Rows are corrected in review
+
+`bswl_patch_import_draft` edits rows only on a draft in `review`, and not in the same call that changes the destination or reopens collection:
+
+```text
+400 "Change the destination or reopen collection before editing rows."
+400 "Process the sources before correcting rows."
+400 "Duplicate row identifiers."
+400 "Unknown import row."
+400 "A row cannot be edited and removed together."
+```
+
+A draft built from a workspace table keeps its destination. Changing it is refused, and you bind the table again with the new destination instead:
+
+```text
+422 "This import's rows were bound from a document workspace table, and changing its destination would discard them. Bind the table again with the new destination instead."
+```
+
+### A document import needs a destination the caller can use
+
+A destination must be one the caller can read and update, and for an order or a route its type must match. The import type needs create and update on its records:
+
+```text
+400 "Choose an accessible destination matching this import type."
+400 "Unknown import type."
+403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."
+```
+
+`<label>` is the import type's label, such as **Delivery lines**. `purchase-order` and `purchase-order-acknowledgment` exist only where Purchasing is on. A purchase order import creates no material.
+
+## The tools
+
+A failed call is a tool result with `isError: true` and `{ ok: false, error }`, `error` being the refusal as the route gave it. A tool that wrote and got no answer says `outcomeUnknown: true`: read the draft with `bswl_get_import_draft` before you try again. See [errors and limits](/mcp/errors-and-limits). Every tool except `bswl_list_unit_measures` takes `draftId`, a draft's id (a UUID), and every write of them takes `expectedRevision`, an integer of 0 or more.
+
+### bswl_get_import_draft
+
+Reads and queries one draft. It reads. It always asks for a page of rows, so it answers the draft's header (`status`, `target`, `contractId`, the `sources`, what each file is in `documents`, each field in `columns` and the `plan` once validated), `purchasing` (whether the organization has Purchasing; absent when it couldn't be read), `imports` (the import types the caller can use), the totals (`rowCount`, `issueCount`, `warningCount`, `hasErrors`), `materials` with `matched`, `missing` and `new`, the `issueSummary`, and a page of rows with their evidence and issues. A purchase order draft says `unmatched` where the others say `new`: its lines import without a material.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `draftId` | string, required | The draft's id. |
+| `view` | `current` or `previous`, optional | `previous` shows the corrected rows kept from before the last re-prepare. Reference only, never merged. |
+| `where` | array of strings, optional | Up to 10 clauses, ANDed, each `<column>:<op>[:<value>]`. A column is a field or its header. |
+| `issues` | object, optional | `field`, `code` and `severity` (`error` or `warning`): only rows with an issue that matches every key given. |
+| `columns` | array of strings, optional | Up to 40 fields or headers to return, without evidence. |
+| `count` | boolean, optional | `true` returns only `matchedCount`. |
+| `distinct` | string, optional | A column: its values over the matching rows as `[{ value, count }]`, most frequent first. |
+| `offset` | integer, optional | Where the page starts. |
+| `limit` | integer 1 to 50, optional | Rows per page (25 when left out), or distinct values (50 when left out). |
+
+Refused with `404 "Import draft not found."` for a draft that isn't the caller's.
+
+### bswl_patch_import_draft
+
+Sets the draft's import type and destination, or applies row corrections without reading the files again. It writes the draft only. Row values use canonical values and the row's stable `id`. A change of destination, or `reopenCollection`, discards the rows and returns the draft to `collecting`. It answers the draft without its rows: the header, totals and `issueSummary`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `draftId`, `expectedRevision` | required | The draft and the revision. |
+| `contractId` | string, optional | The import type. |
+| `target` | object, optional | `{ ownerKind, ownerId }` for a project, order or route BOM, `{ deliveryId }` for a delivery. A purchase order takes none. |
+| `options` | object, optional | `{ createMissingItems }`, a boolean. |
+| `rows` | array, optional | Each `{ id, values }`: the row's stable id and the values to change. |
+| `addRows` | array, up to 500, optional | Each `{ values }`: a row a person gave. |
+| `removeRows` | array of ids, up to 500, optional | Rows to remove by stable id. |
+| `reopenCollection` | boolean, optional | Reopens collection of the files. Clears the prepared rows and invalidates the review. |
+
+Refused with the revision, status, row, destination and row-limit refusals in Rules.
+
+### bswl_replace_import_draft_values
+
+Replaces a value everywhere it appears in the draft, drops rows by a query, then revalidates, in one call under one revision. It writes the draft only. Put every `issueSummary` group you are fixing into `replacements`: they apply in order. A removal applies before the replacements. It answers how many rows changed and were removed, the new revision, the `plan` and the remaining `issueSummary`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `draftId`, `expectedRevision` | required | The draft and the revision. |
+| `replacements` | array of 1 to 50, optional | Each `{ field, from, to, rows? }`. `from` is the current value as `issueSummary` shows it, or `null` for every row where the field is empty. `to` is the new value, or `null` to clear it. `rows` limits it to up to 1,000 row ids, an `issueSummary` group's `rowIds`. |
+| `remove` | object, optional | `{ where }`: the `where` grammar of `bswl_get_import_draft`, at least one clause. Drops every matching row. |
+
+Refused with `400 "Send replacements, remove, or both."` when neither is sent, and with the revision and status refusals in Rules.
+
+### bswl_convert_import_draft_units
+
+Converts rows to a unit of measure through their material's known factor, then revalidates, in one call. It writes the draft only. The server computes every quantity and unit cost. Send the `toUnit` of an `issueSummary` group whose fix is `convert`, and the server converts exactly the rows that group flagged. It answers how many rows were converted, the new revision, the `plan` and the remaining `issueSummary`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `draftId`, `expectedRevision` | required | The draft and the revision. |
+| `toUnit` | string, required | The target unit's short name, matched case-insensitively. |
+| `rows` | array of 1 to 500 ids, optional | Only these rows. |
+| `where` | array of strings, optional | Only the rows this matches. Not with `rows`. |
+
+Refused with:
+
+```text
+400 "Send rows or where, not both."
+400 Unknown unit of measure "<unit>".
+422 IMPORT_NO_UNIT_FACTOR "<n> of the picked rows cannot be converted to <unit>: no known factor. Nothing was changed."
+```
+
+A `422` carries `refused`, each picked row with its reason. All or nothing: one picked row with no known factor refuses the call. A draft with no unit and quantity fields is refused with `400 "This import has no unit and quantity to convert."`.
+
+{/* api-check: code 400 "This import has no unit and quantity to convert." -- packages/server/src/features/import-draft/review.ts */}
+{/* api-check: code 422 "<n> of the picked rows cannot be converted to <unit>: no known factor. Nothing was changed." -- packages/server/src/features/import-draft/review.ts */}
+
+### bswl_resolve_import_draft_conflicts
+
+Settles every row conflict on one field, then revalidates. It writes the draft only. A conflict is rows the import combines into one record that disagree on a value the record holds once. `strategy` `keep-first` gives the later rows the first row's value and discards the others, so show a person the values that would be lost first. It answers how many cells changed and how many conflict groups were settled, the new revision, the `plan` and the remaining `issueSummary`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `draftId`, `expectedRevision` | required | The draft and the revision. |
+| `field` | string, required | The conflicting field, as the `issueSummary` group names it. |
+| `strategy` | `keep-first`, required | The only strategy. |
+
+Refused with `400 "Rows that differ in <header> can't be settled by keeping the first row's value. Change a cell so they match, or remove a row."` for a field whose conflicts offer no `keep-first` fix, and with the revision and status refusals in Rules.
+
+{/* api-check: code 400 "Rows that differ in <header> can't be settled by keeping the first row's value. Change a cell so they match, or remove a row." -- packages/server/src/features/import-draft/review.ts */}
+
+### bswl_match_import_draft_materials
+
+Matches every row whose material is still open, the way a document read matches it: the shop's catalog search, then a pick among its first 30 materials with a probability. A pick of 0.9 or more fills the row; a less sure one is offered first in the review; a row with no close material stays open. Rows already matched, and rows whose material a person set, are left alone. It writes the draft only. One call matches for up to about 40 seconds, and the API call waits up to 75 seconds. It answers `filled`, `offered` and `left` (the rows it didn't reach: call again with the new revision), the new revision, the `plan` and the remaining `issueSummary`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `draftId`, `expectedRevision` | required | The draft and the revision. |
+
+Refused with the revision and status refusals in Rules.
+
+### bswl_list_unit_measures
+
+Lists the organization's active units of measure, so you can resolve a row's unit before patching. It reads. Import rows take a unit's short name, matched case-insensitively. It answers `ok`, `count`, `hasMore` and `units`, each with `id`, `name` and `shortName`, at most 200 ordered by name.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string, optional | Filters by name or short name. |
+
+### bswl_extract_import_draft
+
+Reads the draft's documents into the import's own lines (SKU, name, quantity, unit, cost and each line's other part numbers), once the draft has its import type and destination. It writes the draft only. It answers at once with the draft in `processing`: read it again with `bswl_get_import_draft` until it reaches `review` or stops. A `DOCUMENTS_LEFT_OUT` warning names the files it didn't read.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `draftId`, `expectedRevision` | required | The draft and the revision. |
+| `instructions` | string, up to 2,000 characters, optional | The person's own words about which lines to take. |
+| `documents` | array of 1 to 10 positive integers, optional | The documents to read, by their number in the draft's `documents`, of one kind. Left out, it reads every document of the first kind the import takes. |
+
+Refused with:
+
+```text
+400 "Add files before processing."
+422 IMPORT_KIND_UNSUPPORTED "This reads as <kind>, which this import doesn't take: it takes <kinds>. Open it in the assistant to work with it."
+409 IMPORT_DOCUMENTS_STALE "These files changed since they were classified. Read the draft again for what each file is."
+```
+
+and with the revision and status refusals in Rules. A document number the draft doesn't have is refused with `400 "This import has no document <n>: it has <m>."`. A draft the extract can't use goes to `needs_mapping`.
+
+{/* api-check: code 400 "This import has no document <n>: it has <m>." -- packages/server/src/features/import-extract/extract.ts */}
+
+### bswl_validate_import_draft
+
+Validates the current revision without reading the files again, with the same rules the app uses. It writes the draft only: no record outside the draft changes. It answers the draft without its rows: `issueSummary` grouped by field and offending value, the totals and the `plan`. Show unresolved issues to a person and never guess a quantity, an identifier or an ambiguous match.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `draftId`, `expectedRevision` | required | The draft and the revision. |
+
+Refused with the revision and status refusals in Rules.
+
+### bswl_commit_import_draft
+
+Commits the exact validated revision into the draft's destination. It writes records, and it is the one tool of the group that does. It runs in one serializable transaction, and a serialization failure is retried once. It answers the committed draft without its rows, `status` `committed`. A replay of a committed draft answers the recorded outcome and writes nothing.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `draftId`, `expectedRevision` | required | The draft and the validated revision. |
+| `applyConfirmedDate` | boolean, optional | Also records the one date the vendor's document confirms as the delivery's confirmed arrival. Send it only when a person agreed. |
+
+Refused with the validation, revision-conflict and row refusals in Rules, with the import type refusal `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."`, and with:
+
+```text
+400 "This import has no confirmed date to apply: the document confirms none, or the delivery already has it."
+409 "Another import changed these records. Reload and validate this draft before retrying."
+```
+
+{/* api-check: code 400 "This import has no confirmed date to apply: the document confirms none, or the delivery already has it." -- packages/server/src/features/import-draft/service.ts */}
+
+## Common tasks
+
+### List the imports a caller can use
+
+`bswl_get_import_draft` names them in `imports`. The same list is `GET /import-draft/contracts`:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/import-draft/contracts" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "enabled": true,
+  "values": [
+    { "id": "bom-line", "label": "BOM / materials" },
+    { "id": "delivery-line", "label": "Delivery lines" }
+  ],
+  "purchasing": true
+}
+```
+
+`purchase-order` and `purchase-order-acknowledgment` appear only with Purchasing and the right to create and update purchase orders.
+
+### List units of measure
+
+`bswl_list_unit_measures` reads the same units as `GET /unit-measure`:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/unit-measure?pageSize=3&orderBy=name:asc" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<unitMeasureId>",
+      "identifier": null,
+      "name": "Bag",
+      "shortName": "BAG",
+      "isArchived": false,
+      "archivedAt": null
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool keeps `id`, `name` and `shortName` of each.
+
+### Read a draft
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_get_import_draft",
+      "arguments": { "draftId": "<draftId>", "count": true, "where": ["itemId:empty"] }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `value` with `matchedCount`. This answer is unchecked: `get-example.mjs` sends only GET, and a draft is private to the key's creator.
+
+### Validate, then commit
+
+Validate the revision a person reviewed, show its `issueSummary`, row count and warnings, then commit that revision:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_validate_import_draft",
+    "arguments": { "draftId": "<draftId>", "expectedRevision": 7 }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `value`: the draft's header, `issueSummary`, totals and `plan`, without rows. Then send `bswl_commit_import_draft` with the same `draftId` and `expectedRevision`: it answers `200` with the draft in `status` `committed`. A commit after any correction is refused until the draft is validated again. Both answers are unchecked.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every call on a draft is limited to the draft's creator, and a draft read or change by anyone else answers `404 "Import draft not found."`. The import routes ask for no module permission of their own, except the commit and the import type's create and update. The refusals in Rules apply to every write row.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_get_import_draft` | `GET /import-draft/{id}` with the row query and `wait` | the draft's creator | `404 "Import draft not found."` |
+| `bswl_patch_import_draft` | `PATCH /import-draft/{id}` | the draft's creator | `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `422 IMPORT_TOO_MANY_ROWS "This import exceeds 1000 rows."`; `400 "Change the destination or reopen collection before editing rows."`; `400 "Process the sources before correcting rows."`; `404 "Import draft not found."` |
+| `bswl_replace_import_draft_values` | `POST /import-draft/{id}/replace-values` | the draft's creator | `400 "Send replacements, remove, or both."`; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `404 "Import draft not found."` |
+| `bswl_convert_import_draft_units` | `POST /import-draft/{id}/convert-units` | the draft's creator | `400 "Send rows or where, not both."`; `400 Unknown unit of measure "<unit>".`; `422 IMPORT_NO_UNIT_FACTOR`; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `404 "Import draft not found."` |
+| `bswl_resolve_import_draft_conflicts` | `POST /import-draft/{id}/resolve-conflicts` | the draft's creator | `400` for a field with no `keep-first` fix; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `404 "Import draft not found."` |
+| `bswl_match_import_draft_materials` | `POST /import-draft/{id}/match-materials` | the draft's creator | `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `404 "Import draft not found."` |
+| `bswl_list_unit_measures` | `POST /unit-measure/query` with `isArchived eq false` | `unit_measure` read (**Units** or **Materials** read) | the read's own refusal in `error` |
+| `bswl_extract_import_draft` | `POST /import-draft/{id}/extract` | the draft's creator | `400 "Add files before processing."`; `422 IMPORT_KIND_UNSUPPORTED`; `409 IMPORT_DOCUMENTS_STALE "These files changed since they were classified. Read the draft again for what each file is."`; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `404 "Import draft not found."` |
+| `bswl_validate_import_draft` | `POST /import-draft/{id}/validate` | the draft's creator | `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `404 "Import draft not found."` |
+| `bswl_commit_import_draft` | `POST /import-draft/{id}/commit` | the draft's creator; the import type's create and update | `409 "Validate and review the current draft before importing."`; `409 IMPORT_REVISION_CONFLICT "This import changed since it was reviewed: a line it updates, or one it adds, changed in the destination. Review the updated import, then import again."`; `400 "Row <n>: <message>"`; `403` of the import type; `404 "Import draft not found."` |
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Import workspaces tools](/mcp/tools/import-workspaces)
+- [Errors and limits](/mcp/errors-and-limits)
