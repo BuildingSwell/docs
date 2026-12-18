@@ -64,7 +64,7 @@ Finds work as compact rows. It reads. Each item carries `id`, `name`, `identifie
 
 ### bswl_summarize_work
 
-Counts a filtered set of work grouped by one dimension. It reads. It takes the same filters as `bswl_search_work` and answers `ok`, `groupBy` and `groups`, a list of `{ key, count }`. `risk`, `status` and `dueBucket` use count reads and answer a `total` as well. `project`, `phase`, `stage` and `worker` read up to `sampleCap` rows, newest first, count them, and name the projects and workers; they answer `total` (the rows read), `truncated` (more rows exist) and `partial` (a page failed, so the counts are incomplete). A row with no project, phase, stage or worker counts under `(none)`, or `(unassigned)` for workers.
+Counts a filtered set of work grouped by one dimension. It reads. It takes the same filters as `bswl_search_work` and answers `ok`, `groupBy` and `groups`, a list of `{ key, count }`. `risk`, `status` and `dueBucket` use count reads and answer a `total` as well. `project`, `phase`, `stage` and `worker` read up to `sampleCap` rows, newest first, count them, and name the projects and workers; they answer `total` (the rows read), `truncated` (more rows exist) and `partial` (a page failed, so the counts are incomplete). A key without **Projects**, **Departments** or **Orders** read gets zero counts or `partial: true`, not an error, so zero can mean a missing permission. A row with no project, phase, stage or worker counts under `(none)`, or `(unassigned)` for workers.
 
 | `groupBy` | Groups |
 | --------- | ------ |
@@ -145,7 +145,7 @@ curl "https://app.buildingswell.com/api/v2/deliverable?type=order&pageSize=1" \
 }
 ```
 
-Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `ok`, `groupBy`, `total` and `groups`, one `{ key, count }` per risk. Unchecked.
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `ok`, `groupBy`, `total` and `groups`, one `{ key, count }` per risk. This answer is unchecked: `get-example.mjs` sends only GET.
 
 ## In the API
 
@@ -154,7 +154,7 @@ Each tool calls `/api/v2` with the caller's own key. A failed call is a tool res
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
 | `bswl_search_work` | `POST /deliverable/query`, then `POST /project/query` and `POST /worker/query` to name them | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | `{ ok: false, status, error, filter }` carrying the read's own refusal; `403 "No project access"`; `403 "No shop access"` |
-| `bswl_summarize_work` | `POST /deliverable/count` for `risk`, `status` and `dueBucket`; `POST /deliverable/query`, `POST /project/query` and `POST /worker/query` for the entity groupings | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | the read's own refusal in `error`; `403 "No project access"`; `403 "No shop access"` |
+| `bswl_summarize_work` | `POST /deliverable/count` for `risk`, `status` and `dueBucket`; `POST /deliverable/query`, `POST /project/query` and `POST /worker/query` for the entity groupings | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | none: it never answers `ok: false`. A read it can't make counts as 0 for `risk`, `status` and `dueBucket`, and sets `partial: true` for the entity groupings |
 
 ## Related
 
