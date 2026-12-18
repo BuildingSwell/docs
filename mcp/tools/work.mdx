@@ -1,0 +1,164 @@
+---
+title: "Work tools"
+description: "The MCP tools that find work and count it by risk, status, project, phase, stage or worker: their arguments, the API calls behind them, the permissions they need and what they refuse."
+---
+
+The Work group has two read tools: `bswl_search_work` and `bswl_summarize_work`. They answer questions such as what is overdue, what is due this week and what is assigned to a person, over `deliverable` records. Orders are the default `type`. Neither changes a record.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `risk` | **On Hold**, **Late**, **At Risk**, **No Risk** | `on-hold`, `late`, `at-risk` or `no-risk`, by the app's own badge rule. `riskNote` carries the app's words: "3 days overdue", "2 days past scheduled end", "Due today". |
+| `status` | **To Do**, **Started**, **Rework**, **Waiting**, **Done**, **On Hold**, **Closed** | `progress.status`: `todo`, `wip`, `rework`, `waiting`, `done`, `on-hold` or `closed`. |
+| `dueDate` | **Due date** | The due date set on the node or a parent (`computed.effectiveDueDate`). Left out when none is set. |
+| `scheduledEndDate` | **End Date** | When the schedule has the node finishing. It is never a due date. |
+| `daysOverdue` | not shown | Whole days past the due date. |
+| `currentPhases` | **Current Phase** | The phases the work is in now (`computed.currentPhaseNames`). |
+| `currentStageMasterIds` | not shown | The Stage Master ids of the current stages (`computed.currentStageIds`), the value `stageId` filters by. They are not `deliverable` ids. |
+| `assignedWorkers` | **Assigned** people | The people assigned to the node or anywhere below it (`computed.combinedWorkerIds`), as `{ id, name }`. |
+| `bswlPath` | not shown | The in-app path of the record. |
+
+## Rules
+
+### Risk reads the due date and the planned end
+
+A node's risk is the first of these that applies. **On Hold**: its status is On Hold. No risk at all: its status is Closed. **Late**: it isn't Done and now is past its date, its due date, else its planned end. **At Risk**: an order, phase, component or stage that isn't Done, whose planned end is after its own due date, or that has a Late child. **No Risk**: anything else. Late work with no `dueDate` is past its scheduled end, not past due, so say "past scheduled end" and not "overdue". For counts of work past a due date that is set, use `groupBy` `dueBucket`.
+
+### Work is orders unless you say otherwise
+
+With no `type`, both tools return orders, not done and not archived. Send `includeDone: true` for done work and `includeArchived: true` for archived work. Any `type` other than `order` returns only work inside orders: nodes under a request or an estimate are left out until it becomes an order.
+
+### A request or an estimate becomes an order
+
+A request or an estimate becomes an `order` when it is approved or won, so a read by `type` `order` drops what it was before. `computed.intakeOrigin` still finds it.
+
+### A read of a deliverable needs Projects and Departments read
+
+Both tools read `deliverable` records, so the key also needs **Projects** read and **Departments** read, or the call answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both.
+
+## The tools
+
+### bswl_search_work
+
+Finds work as compact rows. It reads. Each item carries `id`, `name`, `identifier`, `type`, `quantity`, `status`, `progressPercent`, `risk`, `riskNote`, `bswlPath`, `rootParentId`, `project` (`id` and `name`), `dueDate`, `scheduledEndDate`, `daysOverdue`, `currentPhases`, `currentStageMasterIds`, `assignedWorkers` and `updatedAt`. The answer has `ok`, `filter` (the filter it ran), `page`, `count`, `hasMore` and `items`. It resolves project and worker names with one read each unless you send `resolveNames: false`. With `compact: false` it answers raw `values` instead of `items`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `status` | string or array of strings, optional | Only these `progress.status` values. Done work is left out when none is given and `includeDone` isn't `true`. |
+| `risk` | `late`, `at-risk`, `on-hold` or `no-risk`, or an array, optional | Only work at this risk. |
+| `type` | string or array of strings, optional | Only these `deliverable` types. Orders when left out. |
+| `projectId` | string, optional | Only work of this project. |
+| `phase` | string, optional | Only work whose current phase has this name. |
+| `stageId` | string, optional | Only work now at this Stage Master (`stageMasterId`), never a stage's `deliverable` id. |
+| `workerId` | string, optional | Only work assigned to this worker. |
+| `unassigned` | boolean, optional | Only work with no assigned worker. |
+| `dueBefore`, `dueAfter` | string (an ISO date), optional | The effective due date is strictly before or after this date. |
+| `overdueOnly` | boolean, optional | Only work past a due date set on it or a parent, never past its scheduled end. |
+| `includeDone`, `includeArchived` | boolean, optional | Include done or archived work. |
+| `search` | string, optional | Free text over name, identifier and tags. |
+| `sort` | string, optional | `computed.effectiveDueDate:asc` when left out. |
+| `limit` | integer 1 to 100, optional | Rows per page; 25 when left out. |
+| `page` | integer 1 or more, optional | Page, 1 when left out. |
+| `resolveNames`, `compact` | boolean, optional | `true` by default. |
+
+### bswl_summarize_work
+
+Counts a filtered set of work grouped by one dimension. It reads. It takes the same filters as `bswl_search_work` and answers `ok`, `groupBy` and `groups`, a list of `{ key, count }`. `risk`, `status` and `dueBucket` use count reads and answer a `total` as well. `project`, `phase`, `stage` and `worker` read up to `sampleCap` rows, newest first, count them, and name the projects and workers; they answer `total` (the rows read), `truncated` (more rows exist) and `partial` (a page failed, so the counts are incomplete). A row with no project, phase, stage or worker counts under `(none)`, or `(unassigned)` for workers.
+
+| `groupBy` | Groups |
+| --------- | ------ |
+| `risk` | `late`, `at-risk`, `on-hold`, `no-risk`. `late` includes work past its scheduled end with no due date, so never report it as overdue. |
+| `status` | `waiting`, `todo`, `wip`, `rework`, `on-hold`, `done`. The filters leave out the `status` and `includeDone` you send. |
+| `dueBucket` | `overdue` (past a due date that is set) and `no-due-date`. |
+| `project`, `phase`, `stage`, `worker` | One group per id or name found in the sample. |
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `groupBy` | `risk`, `status`, `dueBucket`, `project`, `phase`, `stage` or `worker`, required | The dimension to count by. |
+| `sampleCap` | integer 1 to 2000, optional | The most rows read for `project`, `phase`, `stage` and `worker`; 500 when left out. |
+| the filters of `bswl_search_work` | optional | `status`, `risk`, `type`, `projectId`, `phase`, `stageId`, `workerId`, `unassigned`, `dueBefore`, `dueAfter`, `overdueOnly`, `includeDone`, `includeArchived` and `search`. |
+
+## Common tasks
+
+### Find overdue orders
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_search_work",
+      "arguments": { "overdueOnly": true, "limit": 10 }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `filter`, `page`, `count`, `hasMore` and `items`. This answer is unchecked: `get-example.mjs` sends only GET.
+
+### See the rows behind the filter
+
+`bswl_search_work` reads with `POST /deliverable/query`, so the closest read you can run is the list of orders. With `type` `order` it answers each order's `progress`, `schedule` and `computed` fields, which the tool turns into `status`, `risk` and `dueDate`:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable?type=order&pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<orderId>",
+      "identifier": "ORD-00480",
+      "type": "order",
+      "name": "Harbor Point - Pipework manifold 06",
+      "quantity": 4,
+      "rootParentId": "<orderId>",
+      "progress": { "status": "closed", "percentage": 100, "completed": 4, "wip": 0 },
+      "schedule": { "startDate": "2026-10-29T12:00:00.000Z", "endDate": "2026-10-29T16:00:00.000Z" },
+      "orderStatus": "closed",
+      "alertType": "no-risk",
+      "isArchived": false
+    }
+  ],
+  "hasMore": true
+}
+```
+
+### Count open work by risk
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_summarize_work",
+    "arguments": { "groupBy": "risk" }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `ok`, `groupBy`, `total` and `groups`, one `{ key, count }` per risk. Unchecked.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key. A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_search_work` | `POST /deliverable/query`, then `POST /project/query` and `POST /worker/query` to name them | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | `{ ok: false, status, error, filter }` carrying the read's own refusal; `403 "No project access"`; `403 "No shop access"` |
+| `bswl_summarize_work` | `POST /deliverable/count` for `risk`, `status` and `dueBucket`; `POST /deliverable/query`, `POST /project/query` and `POST /worker/query` for the entity groupings | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | the read's own refusal in `error`; `403 "No project access"`; `403 "No shop access"` |
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Records tools](/mcp/tools/records)
+- [Workers tools](/mcp/tools/workers)

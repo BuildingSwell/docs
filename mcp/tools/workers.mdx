@@ -1,0 +1,133 @@
+---
+title: "Workers tools"
+description: "The MCP tools that find workers, read one and resolve names to worker ids: their arguments, the API calls behind them, the permissions they need and what they refuse."
+---
+
+The Workers group has three read tools: `bswl_search_workers`, `bswl_get_worker` and `bswl_resolve_people`. They read the `worker` resource, the crew members in the shop's roster, and none changes a record. Use them to find a worker id before you send it to another tool, such as the `workerId` filter of [`bswl_search_work`](/mcp/tools/work).
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `worker` | **Person**, crew member | One crew member in the shop's roster. |
+| `customerIdentifier` | **ID** | The shop's own identifier for a person. Free text, blank when the shop keeps none. It is not the system's `id`. |
+| `status` | **Active**, **Inactive**, **Terminated** | Where the person is in their employment: `active`, `inactive` or `terminated`. It is not the same as archived. |
+| `isArchived` | **Archived** | The person is gone from the roster but kept for history. |
+| `teamId` | **Team** | The team the person holds. A person holds at most one team. |
+| `workerClass` | **Hourly**, **Salary**, **Temporary** | How payroll counts the person: `hourly`, `salary` or `temporary`. `bswl_get_worker` answers it. |
+| `byName[].status` | not shown | What `bswl_resolve_people` found for a name: `unique`, `ambiguous` or `not-found`. |
+
+## Rules
+
+### Resolve a name before you use its id
+
+`bswl_resolve_people` says `ambiguous` when a name matches more than one worker, and `not-found` when it matches none. Ask which worker is meant when it says `ambiguous`, and never pick one yourself.
+
+### A failed read is never "not found"
+
+When a worker read is denied or fails, `bswl_resolve_people` fails the whole call with the read's own refusal. It never reports the name as `not-found`, so a caller can't create a duplicate on the strength of a read that said nothing.
+
+### Archived workers are left out
+
+`bswl_search_workers` leaves archived workers out unless you send `includeArchived: true`. `bswl_resolve_people` searches without archived workers, and reads worker ids as they are.
+
+### A tool reads only what its key can read
+
+Each tool calls `/api/v2` with the caller's own key, so the key needs **People** read. A worker the key can't read is not returned in a list, and a single read answers `404`.
+
+## The tools
+
+### bswl_search_workers
+
+Finds workers by free text over name and identifier, sorted by name. It reads. It answers `ok`, `count`, `workers`, and `bswlPath` and `bswlLinkLabel` (**Review people**) for a link into the app. Each worker is compact: `id`, `name`, `customerIdentifier` (when set), `status`, `isArchived` and `teamId` (when set).
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string, optional | Free text over name and identifier. |
+| `includeArchived` | boolean, optional | Include archived workers. |
+| `pageSize` | integer 1 to 100, optional | 25 when left out. |
+
+### bswl_get_worker
+
+Reads one worker by id. It reads. It answers `ok`, `status`, `body` and the link, where `body.value` is the worker.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `id` | string, required | The worker's id. |
+
+Refused with `404 "No worker with that id."` for an id that isn't there or that the key can't read.
+
+### bswl_resolve_people
+
+Resolves names to worker ids, worker ids to names, or both. It reads. For each name it searches 10 workers and answers `byName`, a list of `{ query, status, matches }` with each match compact. For each id it answers `byId`, a list of compact workers, or `{ id, status: "not-found" }` for an id that isn't there. A part you don't send is left out of the answer.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `names` | array of non-empty strings, optional | Names to resolve to worker ids. |
+| `workerIds` | array of non-empty strings, optional | Worker ids to resolve to names. |
+
+## Common tasks
+
+### Find a worker by name
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_resolve_people",
+      "arguments": { "names": ["<worker name>"] }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `byName` and the link. This answer is unchecked: `get-example.mjs` sends only GET.
+
+### Read one worker
+
+`bswl_get_worker` reads with this call:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/worker/<workerId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "value": {
+    "id": "<workerId>",
+    "teamId": "<teamId>",
+    "workerClass": "hourly",
+    "exemptFromAssignments": false,
+    "isArchived": false,
+    "status": "active",
+    "unionCode": null,
+    "createdAt": "2026-05-05T21:05:56.542Z",
+    "updatedAt": "2026-05-05T21:05:56.542Z"
+  }
+}
+```
+
+The answer also carries the worker's `name` and `customerIdentifier`, left out here.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key. The **People** module includes **Departments** read and **Teams** read. A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_search_workers` | `POST /worker/query` | `worker` read (**People** read) | the call's own refusal in `error` |
+| `bswl_get_worker` | `GET /worker/{id}` | `worker` read (**People** read) | `404 "No worker with that id."` |
+| `bswl_resolve_people` | `POST /worker/query` once per name, and once for all the ids | `worker` read (**People** read) | the first failed read's own refusal, for the whole call |
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Work tools](/mcp/tools/work)
+- [Records tools](/mcp/tools/records)

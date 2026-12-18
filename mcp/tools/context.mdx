@@ -1,0 +1,80 @@
+---
+title: "Context tools"
+description: "The MCP tool that reads BuildingSwell modeling guidance for route work and department setup: its arguments, what it answers and what it needs."
+---
+
+The Context group has one tool, `bswl_get_context`. It reads: it answers BuildingSwell modeling guidance for route work and department setup (departments, shifts, crew, teams and a readiness checklist). It reads no records and calls no `/api/v2` route, so it needs no permission beyond a valid API key. Read it before you plan a route or a setup write.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `topic` argument | not shown | One page of guidance, by id. |
+| `workflowId` argument | not shown | A named way of working. Its answer gives the workflow's description, when to use it, the tools it suggests and the guidance topics it needs. |
+| `includeWorkflowCatalog` argument | not shown | `true` adds the list of workflows to the catalog answer. |
+| `topics[]` | not shown | Each topic's `id`, `title`, `description`, `uri` and `priority`. The `uri` is a `bswl://docs/<topic>` address the endpoint also offers as a knowledge resource. |
+
+The topic ids are `domain-model`, `route-planning-playbook`, `route-building`, `stages-steps-qc`, `route-dependencies`, `shop-setup-interview`, `workflow-selection`, `wall-panel-example`, `department-setup`, `crew-and-teams`, `setup-readiness` and `projects-and-qc-forms`.
+
+The workflow ids are `projects_qc_setup`, `department_crew_setup`, `shop_setup_interview`, `route_plan_authoring`, `stage_steps_qc_configuration`, `route_review`, `route_update`, `route_visibility_troubleshooting` and `context_lookup`.
+
+## Rules
+
+### Guidance never grants a capability
+
+The guidance is reference material. It never grants a capability the key's permissions don't give: a tool the key can't use still fails with the route's refusal in its result.
+
+### One answer per call
+
+Send `topic` for one topic, or `workflowId` for one workflow with its topics. With both, `topic` wins and `workflowId` is ignored. With neither, the tool answers the catalog of topics.
+
+## The tool
+
+### bswl_get_context
+
+Reads guidance. It reads, and writes nothing. It answers the guidance as text and as structured content: `ok` and `topic` for a topic, `ok`, `workflow` and `topics` for a workflow, and `ok` and `topics` (with `workflows` when you ask for the catalog) with no argument.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `topic` | one of the topic ids above, optional | The topic to read. |
+| `workflowId` | one of the workflow ids above, optional | The workflow to read, with its topics. |
+| `includeWorkflowCatalog` | boolean, optional | `false` by default. With `true` and no `topic` or `workflowId`, the answer lists every workflow. |
+
+## Common tasks
+
+### Read the topic catalog
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_get_context",
+      "arguments": { "includeWorkflowCatalog": true }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `topics` and `workflows`. This answer is unchecked: `get-example.mjs` sends only GET, and no `/api/v2` route sits behind this tool.
+
+### Read one workflow
+
+Send `workflowId` with one of the ids above, for example `route_update`, in `arguments`. The answer carries `workflow` and the `topics` the workflow needs. Unchecked.
+
+## In the API
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_get_context` | none | none | `MCP error -32602: Input validation error: Invalid arguments for tool bswl_get_context: <reason>` for a `topic` or `workflowId` that isn't listed |
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Help tools](/mcp/tools/help)
+- [Routes tools](/mcp/tools/routes)
