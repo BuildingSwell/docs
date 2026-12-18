@@ -163,6 +163,7 @@
               "concepts/step",
               "concepts/qc-step",
               "concepts/overhead",
+              "concepts/delivery-cargo",
               "guides/start-an-order-from-a-route",
               "guides/scim-user-provisioning"
             ]
