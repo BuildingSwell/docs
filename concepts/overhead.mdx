@@ -46,7 +46,7 @@ nothing sits under it, and it sits under nothing.
 
 - `POST /concepts/deliverables` refuses an overhead placed under a node with `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`, and any node placed under an overhead the same way.
 - A move checks the same placement.
-- `POST /deliverable` and `PATCH /deliverable/{id}` check neither: an overhead written there can end up anywhere, and that is bad data from its writer.
+- `POST /deliverable` and `PATCH /deliverable/{id}` don't check which type may sit under which: an overhead written there can end up under any node, and that is bad data from its writer. They check only the edge of a request or estimate. A `PATCH /deliverable/{id}` that sends `parentId` or `rootParentId` is refused with `400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` when the move crosses that edge, and with `400 "A canceled or declined request can't be changed, so work can't be moved into or out of it."` when it moves into or out of a closed request. A `POST /deliverable` whose `rootParentId` isn't its parent's root, where either is a request or an estimate, is refused with `400 "Work under a request or estimate has to keep that request or estimate as its root."`, and one whose `rootParentId` names a canceled or declined request with `400 "This request was canceled and can't be changed."` or `400 "This request was declined and can't be changed."`.
 
 ### The concepts API requires a category
 
@@ -63,7 +63,8 @@ A route applies to an order, a phase or a component. On an overhead,
 `originTemplateId` names another overhead, which marks a duplicate, never a route.
 
 - `POST /deliverable` and `PATCH /deliverable/{id}` refuse an `originTemplateId` that isn't a node of the same type with `400 "Cannot apply a Route to a deliverable of type \"overhead\""`. `POST /concepts/deliverables` refuses it the same way when its body sends one.
-- `POST /concepts/deliverables/{id}/apply-route` refuses an overhead with `400 "A route can only be applied to an order, phase, or component (got overhead)."`, and `POST /deliverable/{id}/route-apply` with `400 "A route can only be applied to an order, phase, or component."`.
+- `POST /concepts/deliverables/{id}/apply-route` refuses an overhead with `400 "A route can only be applied to an order, phase, or component (got overhead)."`.
+- `POST /deliverable/{id}/route-apply` gives two texts. With `dryRun` `true` it refuses with `400 "A route can only be applied to an order, phase, or component."`. Without `dryRun` it refuses with `400 "A route can only be applied to an order, phase, or component (got overhead)."`.
 
 ### A write to `data` merges by key
 
@@ -81,22 +82,26 @@ node can take the plain one. Restoring strips the suffix, or takes the next free
 when the plain one is taken. Restore with `isArchived` `false`, or with
 `POST /deliverable/restore/batch`.
 
-- Time can't be logged on an archived overhead: see the next rule.
+- Time can't be logged on an archived overhead through office time, `POST /timesheet/assign-task`, the day save or the timesheet import: see the next rule.
 - An overhead has no children, so an archive never cascades.
 
 ### Time goes on a stage or an overhead only
 
 A session is logged on a task that takes time: a stage or an overhead, never an order
-or a project, and never work whose root doesn't allow time. Every write that attaches
-time to a task (`POST /deliverable/work-sessions/office-time`, a session create or move,
-`POST /timesheet/assign-task`, the day save and the timesheet import) refuses with `400`:
+or a project, and never work whose root doesn't allow time. Four writes check the task:
+`POST /deliverable/work-sessions/office-time`, `POST /timesheet/assign-task`, the day
+save and the timesheet import. They refuse with `400`:
 
 - A task that is neither a stage nor an overhead: `"<name>" is a <type>. Time can only be logged on stages and overheads.`
 - An archived task, such as an archived overhead: `"<name>" is archived. Pick an active task.`
 - A stage under a route template: `"<name>" belongs to a route template. Time can only be logged on an order's stages.`
 - A stage under a request or an estimate that isn't yet approved or won: `"<name>" is part of a request or estimate. Time can be logged once it is approved or won.` Where the task has no name, the text begins "This task".
 
-Removing a session, or correcting one already there, skips the first two checks.
+Removing a session, or correcting one already there, skips the first two checks. Creating
+a session with `POST /deliverable/work-sessions`, or moving one to another task with a
+`PATCH`, checks only the last two: it refuses work under a request or an estimate that
+isn't yet approved or won, and doesn't check that the task is a stage or an overhead, or
+that it is active.
 
 ### Stop dismisses an overhead for the day
 
@@ -125,7 +130,7 @@ curl "https://api.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'overh
   -H "X-API-Key: <key>"
 ```
 
-When the organization has no overheads, or the key can't read them, it answers `200`:
+When the organization has no overheads, or the key's scope hides them, it answers `200`:
 
 ```json
 { "values": [], "hasMore": false }
@@ -219,28 +224,34 @@ refused every overhead read, and **Timesheets** and **Build** include both. The
 **Overhead** module's create and update also need **Departments** read and the
 dynamic-value reads and writes it lists. `PATCH /deliverable/{id}` answers
 `403 "Access denied: 'update' not permitted on this deliverable"` for a row outside the
-caller's update permission, and the `/concepts/deliverables` calls answer
+caller's update permission, and so does `POST /deliverable/{id}/route-apply` with
+`dryRun` `true`. Without `dryRun` that call answers `404 "Deliverable not found"` for
+such a row. The `/concepts/deliverables` calls answer
 `400 "Deliverable \"<id>\" not found."` for a row that is missing or that the caller
 can't read. Session reads need `deliverable_work_session` read, which **Timesheets** and
-**Build** grant. Every timesheet write needs `timesheets` update, which **Timesheets** update grants.
+**Build** grant. `GET /timesheet` and `POST /timesheet/query` read `timesheet_record`,
+which only **Timesheets** grants: a role with only **Build** is refused them. Every timesheet write needs `timesheets` update, which **Timesheets** update grants.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
 | Find the overheads | `GET /deliverable` with `type` `overhead` | `deliverable` read on overheads (**Overhead**, **Build** or **Timesheets**), and **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
 | Read one overhead | `GET /deliverable/{id}` | `deliverable` read on overheads, **Projects** read and **Departments** read | `404 "No deliverable with that id."`; `403 "No project access"`; `403 "No shop access"` |
 | Add an overhead with the grammar checked | `POST /concepts/deliverables` with `type` `overhead` | `deliverable` create (**Overhead** create) | `400 "Unknown concept type \"<type>\"."`; `400 "Parent deliverable \"<id>\" not found."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails, among them `category: Overhead requires a category.`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""` when the body sends an `originTemplateId` that isn't an overhead |
-| Add an overhead without the checks | `POST /deliverable` with `type` `overhead` | `deliverable` create (**Overhead** create) | `404 "Parent deliverable not found"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `409 "A resource with these values already exists."` |
-| Change an overhead's fields, or archive or restore it | `PATCH /deliverable/{id}` | `deliverable` update (**Overhead** update) | `400 "Cannot change the type of a deliverable"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""` |
+| Add an overhead without the checks | `POST /deliverable` with `type` `overhead` | `deliverable` create (**Overhead** create) | `404 "Parent deliverable not found"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `400 "This request was canceled and can't be changed."`; `400 "This request was declined and can't be changed."`; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block; `409 "A resource with these values already exists."` |
+| Change an overhead's fields, or archive or restore it | `PATCH /deliverable/{id}` | `deliverable` update (**Overhead** update) | `400 "Cannot change the type of a deliverable"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` and `400 "A canceled or declined request can't be changed, so work can't be moved into or out of it."` when it sends `parentId` or `rootParentId`; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block that differs from the stored one; `400 "Changing stageId on deliverable update is not supported"` when `data.stageId` changes from a stored value; `403 "Access denied: 'update' not permitted on this deliverable"` |
 | Change an overhead's name or `data` with the grammar checked | `PATCH /concepts/deliverables/{id}` | `deliverable` update (**Overhead** update), and `deliverable` read on the overhead, which the call reads as the caller | `400 "Deliverable \"<id>\" not found."`; one `400` whose message joins a `"<field>: <reason>"` for each `data` key that fails |
 | Archive or restore several overheads | `POST /deliverable/archive/batch`; `POST /deliverable/restore/batch` | `deliverable` update (**Overhead** update) | none of its own |
 | Delete an overhead | `DELETE /deliverable/{id}` | `deliverable` delete (**Overhead** delete) | `400 "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to."` |
-| Apply a route to an overhead | `POST /concepts/deliverables/{id}/apply-route`; `POST /deliverable/{id}/route-apply` | `deliverable` update on the overhead | `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "A route can only be applied to an order, phase, or component."` |
-| List the time logged | `GET /timesheet`, `POST /timesheet/query` | `deliverable_work_session` read | none of its own |
-| Add an overhead to a person's list | `POST /timesheet/assign-task` | `timesheets` update (**Timesheets** update) | `400 "This task was not found, or you don't have access to it."`; `400 "This person was not found, or you don't have access to them."`; the time-on-a-task messages above |
-| Set hours by task and day | `POST /deliverable/work-sessions/office-time` | `timesheets` update (**Timesheets** update) and `deliverable_work_session` update | `400 "Nothing to apply"`; `400 "A task in this change was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A person in this change was not found, or you don't have access to them. Refresh the page and try again."`; `403 "Access denied: this session's hours may not be changed"`; the time-on-a-task messages above |
+| Apply a route to an overhead | `POST /concepts/deliverables/{id}/apply-route`; `POST /deliverable/{id}/route-apply` | `deliverable` update on the overhead | `400 "A route can only be applied to an order, phase, or component (got <type>)."` from `apply-route`, and from `route-apply` without `dryRun`; `400 "A route can only be applied to an order, phase, or component."` from `route-apply` with `dryRun` `true`. |
+| List the time logged | `GET /timesheet`, `POST /timesheet/query` | `timesheet_record` read (**Timesheets**) | none of its own |
+| Add an overhead to a person's list | `POST /timesheet/assign-task` | `timesheets` update (**Timesheets** update) | `400 "This task was not found, or you don't have access to it."`; `400 "This person was not found, or you don't have access to them."`; the four time-on-a-task messages above |
+| Set hours by task and day | `POST /deliverable/work-sessions/office-time` | `timesheets` update (**Timesheets** update) and `deliverable_work_session` update | `400 "Nothing to apply"`; `400 "A task in this change was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A person in this change was not found, or you don't have access to them. Refresh the page and try again."`; `403 "Access denied: this session's hours may not be changed"`; the four time-on-a-task messages above |
 | Stop sessions | `POST /deliverable/work-sessions/stop` | `deliverable_work_session` update | `400 "Workers to be removed, worker, session or deliverable must be provided"` |
 
 {/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
+{/* api-check: code 400 "A canceled or declined request can't be changed, so work can't be moved into or out of it." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this deliverable" -- packages/server/src/features/deliverable/router.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: skip 400 "Stage Master \"<id>\" not found." -- the concepts calls check a Stage Master only on a node of type stage */}
 {/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)." -- the concepts calls check a Stage Master only on a node of type stage */}
@@ -248,14 +259,9 @@ can't read. Session reads need `deliverable_work_session` read, which **Timeshee
 {/* api-check: skip permission `stage` create -- only a stage create makes a Stage Master, and these calls create an overhead */}
 {/* api-check: skip 400 "Quantity must be a multiple of the parent's quantity" -- an overhead has no parent, so no quantity to match */}
 {/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- an overhead has no parent, so no quantity to match */}
-{/* api-check: skip 400 "Work under a request or estimate has to keep that request or estimate as its root." -- an overhead has no root, and is never work under a request or estimate */}
-{/* api-check: skip 400 "This request was canceled and can't be changed." -- an overhead is never part of a request */}
-{/* api-check: skip 400 "This request was declined and can't be changed." -- an overhead is never part of a request */}
 {/* api-check: skip 400 "This route link would create a circular dependency" -- only a `data.linkedRouteId` is checked this way, and an overhead takes no route */}
-{/* api-check: skip 400 "Changing stageId on deliverable update is not supported" -- only a stage node's `data.stageId` meets it, and these calls edit an overhead */}
-{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- only a stage node meets it, and these calls edit an overhead */}
+{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- an overhead has no steps, so none can be on it */}
 {/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- only a component on a route that orders use is refused this way */}
-{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record." -- only a `data` carrying a `fieldRequest` or `estimate` block is refused this way, and an overhead's calls send none */}
 {/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here." -- only a route change meets materials, and an overhead takes no route */}
 {/* api-check: skip 409 "A form is required for this change." -- only a change to `data.dueDate` meets a form trigger, and the calls here send none */}
 {/* api-check: skip 400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to." -- QC inspection sets belong to QC steps, never to an overhead */}
