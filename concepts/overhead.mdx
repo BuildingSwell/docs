@@ -99,8 +99,8 @@ save and the timesheet import. They refuse with `400`:
 
 Removing a session, or correcting one already there, skips the first two checks. Creating
 a session with `POST /deliverable/work-sessions`, or moving one to another task with a
-`PATCH` that sends `deliverableId`, checks only the last one, and only while **Requests**
-or **Estimates** is on for the shop: it refuses work under a request or an estimate that
+`PATCH` that sends `deliverableId`, checks only the last one, and only while **Planning: Requests**
+or **Planning: Estimates** is turned on for your organization: it refuses work under a request or an estimate that
 isn't yet approved or won. It doesn't check that the task is a stage or an overhead, that
 it is active, or that it isn't under a route template.
 
