@@ -2279,116 +2279,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-  /deliverable/{id}/items:
-    put:
-      tags:
-      - Deliverables
-      summary: Set a group's items
-      description: |-
-        Sets the exact item set of a group deliverable. When the group is paired with a delivery, the cargo rules apply. Needs update on the group. Answers the group.
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                itemIds:
-                  type: array
-                  items:
-                    type: string
-                    format: uuid
-              required:
-              - itemIds
-      responses:
-        '200':
-          description: Successful response.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  id:
-                    type: string
-                    format: uuid
-                  type:
-                    type: string
-                  data:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: true
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /deliverable/{id}/groups:
-    put:
-      tags:
-      - Deliverables
-      summary: Set the groups a deliverable is in
-      description: |-
-        Sets the exact set of groups the deliverable belongs to. When a group is paired with a delivery, the cargo rules apply. Needs update on the deliverable. Answers the deliverable.
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                groupIds:
-                  type: array
-                  items:
-                    type: string
-                    format: uuid
-              required:
-              - groupIds
-      responses:
-        '200':
-          description: Successful response.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  id:
-                    type: string
-                    format: uuid
-                  type:
-                    type: string
-                  data:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: true
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
   /deliverable/reorder:
     post:
       tags:
@@ -19205,7 +19095,12 @@ paths:
                   values:
                     type: array
                     items:
-                      $ref: '#/components/schemas/DeliveryCargoPlan'
+                      allOf:
+                      - $ref: '#/components/schemas/DeliveryCargoPlan'
+                      - type: object
+                        properties:
+                          materialLineCount:
+                            type: integer
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -27917,8 +27812,6 @@ components:
         deliveryId:
           type: string
           format: uuid
-        materialLineCount:
-          type: integer
         spans:
           type: array
           items:
@@ -27946,6 +27839,11 @@ components:
                 nullable: true
               notLoadedReason:
                 type: string
+                enum:
+                - damaged
+                - not_ready
+                - no_room
+                - other
                 nullable: true
               otherAllocations:
                 type: array

@@ -261,8 +261,6 @@
               "GET /deliverable/crew-time",
               "POST /deliverable/crew-time",
               "POST /deliverable/groups",
-              "PUT /deliverable/{id}/items",
-              "PUT /deliverable/{id}/groups",
               "POST /deliverable/reorder",
               "POST /deliverable/restore/batch",
               "POST /deliverable/root/{rootId}/progress/{id}",
