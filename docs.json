@@ -261,6 +261,8 @@
               "GET /deliverable/crew-time",
               "POST /deliverable/crew-time",
               "POST /deliverable/groups",
+              "PUT /deliverable/{id}/items",
+              "PUT /deliverable/{id}/groups",
               "POST /deliverable/reorder",
               "POST /deliverable/restore/batch",
               "POST /deliverable/root/{rootId}/progress/{id}",
@@ -913,7 +915,16 @@
               "POST /delivery/{id}/restore",
               "POST /delivery/{id}/complete",
               "GET /delivery/{id}/itinerary",
-              "GET /delivery/{id}/cargo-plan"
+              "GET /delivery/{id}/cargo-plan",
+              "PUT /delivery/{id}/cargo-plan",
+              "POST /delivery/{id}/cargo-plan/progress",
+              "POST /delivery/cargo-plans/query",
+              "POST /delivery/cargo-allocations/query",
+              "POST /delivery/{id}/cargo",
+              "POST /delivery/{id}/cargo/remove",
+              "POST /delivery/{id}/cargo/partial-shipment",
+              "GET /delivery/paired-group/{groupId}",
+              "POST /delivery/paired-groups"
             ]
           },
           {
