@@ -168,7 +168,7 @@ On main's test environment it answered no holidays:
 { "values": [], "hasMore": false }
 ```
 
-The tool turns that into `entries` `[]`, `count` `0`, `page` `1`, `hasMore` `false` and `complete` `true`. The tool's own answer is unchecked: `POST /api/v2/mcp` can't be run by `get-example.mjs`. A list that has holidays is also unchecked: main had none, so each record's fields are as the spec gives them (`id`, `shop`, `name`, `firstDate`, `lastDate`, `workHours`, `appliesWhenUnscheduled`, `isArchived`, `archivedAt`, `createdAt`, `updatedAt`).
+The tool turns that into `entries` `[]`, `count` `0`, `page` `1`, `hasMore` `false` and `complete` `true`. The tool's own answer is unchecked. A list that has holidays is also unchecked: main had none, so each record's fields are as the spec gives them (`id`, `shop`, `name`, `firstDate`, `lastDate`, `workHours`, `appliesWhenUnscheduled`, `isArchived`, `archivedAt`, `createdAt`, `updatedAt`).
 
 ### Close a department for a week
 

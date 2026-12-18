@@ -123,7 +123,7 @@ Reads one project by id. It reads. It answers `value`, the project, with `bswlPa
 
 ### bswl_query_deliveries
 
-Finds deliveries. It reads. With `vendor`, `poNumber`, `status` or `direction` it lists the matches, among them `vendorName`, `bswlPath` and `purchaseOrderNumbers`; it lists every match only when you send `poNumber`, and `vendors`, the vendors the name matched. A vendor name that matches no vendor answers `values: []` and a `note`. A `poNumber` is compared however the document prints it, on the delivery or on any of its lines' purchase orders. When no delivery has that number and the organization has Purchasing, the answer says `purchasing: true` and `canImportPurchaseOrders`. With none of those four, it runs `query` as a raw query and adds `expectedDay` to each row.
+Finds deliveries. It reads. With `vendor`, `poNumber`, `status` or `direction` it lists the matches, among them `vendorName`, `bswlPath` and `purchaseOrderNumbers`; `vendor` also adds `vendors`, the vendors the name matched. A vendor name that matches no vendor answers `values: []` and a `note`. A `poNumber` is compared however the document prints it, on the delivery or on any of its lines' purchase orders. When no delivery has that number and the organization has Purchasing, the answer says `purchasing: true` and `canImportPurchaseOrders`. With none of those four, it runs `query` as a raw query and adds `expectedDay` to each row.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -161,7 +161,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
   }'
 ```
 
-It answers `200`, an event stream whose result carries `ok`, `status`, `compact`, `count`, `hasMore` and `items`. This answer is unchecked: `get-example.mjs` sends only GET.
+It answers `200`, an event stream whose result carries `ok`, `status`, `compact`, `count`, `hasMore` and `items`. This answer is unchecked.
 
 ### Read one deliverable
 

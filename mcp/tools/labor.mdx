@@ -107,7 +107,7 @@ It answers `ok`, `since`, `before`, `groupBy`, `grandTotalHours`, `sessionCount`
 
 ### bswl_get_order_labor
 
-Reads planned against actual labor for one order, one row per node. It reads. It answers `ok`, `count`, `hasMore`, `order` (the order's own row, only when that row is among the rows read: no `type`, or `type` `order`) and `nodes`. `count` includes the order's row; `nodes` doesn't. Each row has `id`, `name`, `identifier`, `type`, `status`, `progressPercent`, `dueDate`, `plannedMh`, `earnedMh`, `completedMh`, `actualHours`, `expectedProgressPct`, `actualProgressPct`, `hoursVariance`, `bswlPath` and `bswlUrl`, with the numbers rounded to two places.
+Reads planned against actual labor for one order, one row per node. It reads. It answers `ok`, `count`, `hasMore`, `order` (the order's own row, only when that row is on the page read: sent with no `type` or `type` `order`; with no `type` it is missing when the order's row isn't on that page) and `nodes`. `count` includes the order's row; `nodes` doesn't. Each row has `id`, `name`, `identifier`, `type`, `status`, `progressPercent`, `dueDate`, `plannedMh`, `earnedMh`, `completedMh`, `actualHours`, `expectedProgressPct`, `actualProgressPct`, `hoursVariance`, `bswlPath` and `bswlUrl`, with the numbers rounded to two places.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |

@@ -194,7 +194,7 @@ curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/count" \
   -d '{ "filter": "status eq \"pending\"" }'
 ```
 
-It answers `200` with `{ "count": <number> }`. The tool's answer is `groupBy` `status`, `sampled` `false` and `groups`, one `{ key, count }` per status. Unchecked: the count call is a POST, and `get-example.mjs` sends only GET. `GET /qc-inspection-set/count` answers the same shape for all entries:
+It answers `200` with `{ "count": <number> }`. The tool's answer is `groupBy` `status`, `sampled` `false` and `groups`, one `{ key, count }` per status. Unchecked: the count call is a POST. `GET /qc-inspection-set/count` answers the same shape for all entries:
 
 ```json
 { "count": 115 }

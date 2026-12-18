@@ -192,7 +192,7 @@ Find the lead's user id with `bswl_list_team_lead_candidates`, then create the t
 }
 ```
 
-Post it to `https://app.buildingswell.com/api/v2/mcp` with `X-API-Key: <your-api-key>`, `Content-Type: application/json` and `Accept: application/json, text/event-stream`. It answers `200` with `ok`, `status` and `value`, the team with `id`, `name`, `shopId` and `leadIds`. The answer is unchecked: `get-example.mjs` sends only GET, and the key used to check examples can't write. `GET /api/v2/team` answers a team as `id`, `shopId`, `name`, `isArchived` and `shopName` among its fields, without `leadIds`.
+Post it to `https://app.buildingswell.com/api/v2/mcp` with `X-API-Key: <your-api-key>`, `Content-Type: application/json` and `Accept: application/json, text/event-stream`. It answers `200` with `ok`, `status` and `value`, the team with `id`, `name`, `shopId` and `leadIds`. The answer is unchecked. `GET /api/v2/team` answers a team as `id`, `shopId`, `name`, `isArchived` and `shopName` among its fields, without `leadIds`.
 
 ### Add crew members
 

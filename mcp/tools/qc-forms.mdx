@@ -183,7 +183,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
   }'
 ```
 
-It answers `200` in an event stream: `ok` `true`, `status` `200` and `value` with the draft's `versionId`, `templateId`, `name`, `isDraft` `true`, `versionNumber`, `requiresPassFail`, `questionCount` `2`, `externallyFillable` and `captureLocationOnSubmit`. Read it back with `bswl_get_qc_form` and `versionId`, show the questions to a person, then call `bswl_publish_qc_form` with the same `versionId`. It answers `200` with the same summary and `isDraft` `false`. These answers are unchecked: the tools run inside the server and `get-example.mjs` sends only GET to `/api/v2`.
+It answers `200` in an event stream: `ok` `true`, `status` `200` and `value` with the draft's `versionId`, `templateId`, `name`, `isDraft` `true`, `versionNumber`, `requiresPassFail`, `questionCount` `2`, `externallyFillable` and `captureLocationOnSubmit`. Read it back with `bswl_get_qc_form` and `versionId`, show the questions to a person, then call `bswl_publish_qc_form` with the same `versionId`. It answers `200` with the same summary and `isDraft` `false`. These answers are unchecked.
 
 ### Read a form
 

@@ -19,7 +19,7 @@ For a route the figures are the plan: each quantity is per unit of an order made
 | `parts` in the answer | Parts | The items the owner makes, or that a stage works on without using up. |
 | `madeAt`, `processedAt` in a part | Made at, Processed at | The stages that make a part, with their share, and the stages that work on it. |
 | `produced` in a part | Made | On an order, how many have been made so far. |
-| `progress` in the answer | Used, planned | On an order only: per material, `planned`, `used`, `left` (planned less used, negative when more was used), `reserved` and `stages`. `reserved` is `null` today: the tool reads it from a field the production status route doesn't return, so don't rely on it. |
+| `progress` in the answer | Used, planned | On an order only: per material, `planned`, `used`, `left` (planned less used, negative when more was used), `reserved` and `stages`. `reserved` is always `null`: don't rely on it. |
 | `drawsStock` in `progress` | not shown | `false` for a material that draws no stock: its `used` is a count. |
 
 ## Rules
@@ -89,7 +89,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
   }'
 ```
 
-It answers `200`, an event stream whose result carries `order`, `materials`, `parts` and `progress`. The tool's own answer is unchecked: `get-example.mjs` sends only GET.
+It answers `200`, an event stream whose result carries `order`, `materials`, `parts` and `progress`. The tool's own answer is unchecked.
 
 The `progress` of an order comes from the order's production status, which you can read directly:
 
