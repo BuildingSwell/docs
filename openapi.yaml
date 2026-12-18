@@ -19073,6 +19073,8 @@ paths:
       tags:
       - Deliveries
       summary: Read delivery cargo-plan
+      description: |-
+        Reads one delivery's cargo plan. Needs delivery read. An archived delivery, or one the caller can't reach, answers 404 "Delivery not found."
       responses:
         '200':
           description: Successful response.
@@ -19082,8 +19084,7 @@ paths:
                 type: object
                 properties:
                   value:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/DeliveryCargoPlan'
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -19176,7 +19177,7 @@ paths:
       - Deliveries
       summary: Read many delivery cargo plans
       description: |-
-        Reads the cargo plan of each delivery id, 1 to 1000 ids. Needs delivery read.
+        Reads the cargo plan of each delivery id, 1 to 1000 ids. Needs delivery read. It leaves out archived deliveries and ids the caller can't reach, so it can answer fewer plans than ids.
       requestBody:
         required: true
         content:
