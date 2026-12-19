@@ -154,7 +154,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/ProjectCreate'
       responses:
-        '200':
+        '201':
           description: The created project. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -1227,7 +1227,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/DeliverableCreate'
       responses:
-        '200':
+        '201':
           description: The created deliverable. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -3561,7 +3561,7 @@ paths:
       tags:
       - Dependencies
       summary: Get dependencies in a subtree
-      description: Return every dependency link in the subtree rooted at this id.
+      description: Return every dependency link in the tree this node belongs to, under its root, whichever node of the tree you name.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -6048,7 +6048,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/CodeCreate'
       responses:
-        '200':
+        '201':
           description: The created cost code. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -6415,7 +6415,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/CodeCreate'
       responses:
-        '200':
+        '201':
           description: The created union code. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -6782,7 +6782,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/CodeCreate'
       responses:
-        '200':
+        '201':
           description: The created per diem code. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -7144,7 +7144,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/RoleCreate'
       responses:
-        '200':
+        '201':
           description: The created role. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -7551,7 +7551,7 @@ paths:
                   description: '`admin` grants everything. `custom` follows `roleId`.'
                   default: custom
       responses:
-        '200':
+        '201':
           description: The new membership.
           content:
             application/json:
@@ -21199,17 +21199,17 @@ components:
           nullable: true
         scheduledStartDate:
           type: string
-          format: date
+          format: date-time
           description: Planned start of the project.
           nullable: true
         scheduledEndDate:
           type: string
-          format: date
+          format: date-time
           description: Planned finish of the project.
           nullable: true
         actualEndDate:
           type: string
-          format: date
+          format: date-time
           description: Date the project actually finished.
           nullable: true
         costCode:
@@ -25409,7 +25409,8 @@ components:
           readOnly: true
           description: True when reservations are more than live stock on hand.
         reservedMoreThanOnHand:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
           description: How much the reservations are above live stock on hand; 0 when they are not.
         id:
@@ -25476,10 +25477,12 @@ components:
           format: uuid
           nullable: true
         unitsPerPurchase:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         stockLength:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         defaultLocationId:
           type: string
@@ -25496,28 +25499,35 @@ components:
           - piece
           - lot
         minQuantity:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         maxQuantity:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         unitCost:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         metadata:
           type: object
           additionalProperties: true
         onHand:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
         allocated:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
         available:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
         onOrder:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
         isShort:
           type: boolean
@@ -25805,7 +25815,8 @@ components:
           format: uuid
           readOnly: true
         quantityOnHand:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
     InventoryTransaction:
       type: object
@@ -25845,14 +25856,16 @@ components:
           - ship
           - return
         quantity:
-          type: number
+          type: string
+          format: decimal
           description: Base-unit quantity. Adjust is a signed delta; transfer and return use nonnegative magnitudes.
         unitMeasureId:
           type: string
           format: uuid
           nullable: true
         unitCost:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         fromLocationId:
           type: string
@@ -25928,7 +25941,8 @@ components:
           nullable: true
           readOnly: true
         quantityReserved:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
           description: Material set aside for the owner, in base units. Never negative.
         isArchived:
@@ -25991,13 +26005,16 @@ components:
           - per_unit
           - per_order
         outputPerUnit:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         quantity:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         quantityActual:
-          type: number
+          type: string
+          format: decimal
         unitMeasureId:
           type: string
           format: uuid
@@ -26016,7 +26033,8 @@ components:
           - route_template
           - adhoc
         sortOrder:
-          type: number
+          type: string
+          format: decimal
         notes:
           type: string
           nullable: true
@@ -26233,13 +26251,16 @@ components:
           format: uuid
           nullable: true
         producedPerUnit:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         quantity:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         quantityActual:
-          type: number
+          type: string
+          format: decimal
         locationId:
           type: string
           format: uuid
@@ -26255,7 +26276,8 @@ components:
           - route_template
           - adhoc
         sortOrder:
-          type: number
+          type: string
+          format: decimal
         notes:
           type: string
           nullable: true
@@ -26973,7 +26995,8 @@ components:
           type: string
           nullable: true
         sourceQuantity:
-          type: number
+          type: string
+          format: decimal
           minimum: 0
           maximum: 1000000000
           description: Ordered, in the line's unit.
@@ -26981,13 +27004,15 @@ components:
           type: string
           nullable: true
         baseUnitsPerSourceUnit:
-          type: number
+          type: string
+          format: decimal
           exclusiveMinimum: true
           minimum: 0
           nullable: true
           description: "Conversion: base units in one unit of the line. Setting it confirms it; null clears it."
         unitPrice:
-          type: number
+          type: string
+          format: decimal
           minimum: 0
           nullable: true
           description: Price per line unit. Absent from every answer without View costs.
@@ -26996,7 +27021,8 @@ components:
           format: date-time
           nullable: true
         closedShortQuantity:
-          type: number
+          type: string
+          format: decimal
           minimum: 0
           maximum: 1000000000
         closedShortReason:
@@ -27025,7 +27051,8 @@ components:
           - person
           nullable: true
         backorderedQuantity:
-          type: number
+          type: string
+          format: decimal
           minimum: 0
           maximum: 1000000000
         backorderDate:
@@ -27326,7 +27353,8 @@ components:
           nullable: true
           description: "The project it is for. Send this or `deliverableId`, never both."
         quantity:
-          type: number
+          type: string
+          format: decimal
           exclusiveMinimum: true
           minimum: 0
           description: Base units of the line's material.
@@ -28386,17 +28414,20 @@ components:
           format: uuid
           nullable: true
         quantityExpected:
-          type: number
+          type: string
+          format: decimal
           minimum: 0
         quantityActual:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         unitMeasureId:
           type: string
           format: uuid
           nullable: true
         unitCost:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         locationId:
           type: string
@@ -28449,30 +28480,36 @@ components:
           nullable: true
           description: The buyer's release number this line was scheduled under.
         quantityCounted:
-          type: number
+          type: string
+          format: decimal
           nullable: true
           readOnly: true
           description: Counted at the truck, in base units. `null` means not counted yet.
         quantityActualBase:
-          type: number
+          type: string
+          format: decimal
           nullable: true
           readOnly: true
           description: '`quantityActual` in the item''s base unit, frozen at each acceptance.'
         quantitySlip:
-          type: number
+          type: string
+          format: decimal
           nullable: true
           readOnly: true
           description: What the packing slip says shipped, in the line's unit.
         quantityDamaged:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
           description: Base units.
         quantityHeld:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
           description: Base units.
         quantityRefused:
-          type: number
+          type: string
+          format: decimal
           readOnly: true
           description: Base units.
         countedAt:
@@ -28726,13 +28763,16 @@ components:
           type: integer
           nullable: true
         deckLengthFt:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         deckWidthFt:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         maxHeightFt:
-          type: number
+          type: string
+          format: decimal
           nullable: true
         notes:
           type: string

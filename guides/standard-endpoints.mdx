@@ -94,7 +94,7 @@ whether it is archived or not. See
 
 ## Creating one record or many
 
-`POST` takes either an object or an array. An object comes back as `value`, an
+`POST` takes either an object or an array and answers `201`. An object comes back as `value`, an
 array as `values`:
 
 ```bash
@@ -108,6 +108,15 @@ curl -X POST "https://app.buildingswell.com/api/v2/project" \
   -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '[{ "name": "Warehouse A" }, { "name": "Warehouse B" }]'
 ```
+
+## Decimal numbers come back as strings
+
+Quantities, costs, prices and measurements that can hold a fraction come back as
+strings, such as `"6.0000"` or `"12.5"`, so no precision is lost on the way. The
+resource pages mark them as a decimal string. Parse them before you do arithmetic.
+Writes take a number or the same kind of string.
+
+Whole numbers, such as counts, seconds and ordinals, come back as numbers.
 
 ## When your filter is too long for a URL
 

@@ -10,7 +10,7 @@ Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints).
 
 ## Fields
 
-Every property the API returns for a dependency.
+The properties the API returns for a dependency.
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
@@ -51,11 +51,13 @@ leads it.
 
 ## Hierarchy
 
-Return every link in the subtree rooted at an id:
+Return every link in the tree a node belongs to. Name any node of it, the root, a stage or a step, and the answer is the same: every link under that node's root.
 
 ```http
 GET /deliverable/dependencies/<id>/hierarchy
 ```
+
+An id that doesn't exist, is archived or is outside your access answers `404 "Deliverable not found"`.
 
 ## Reordering instead of writing links
 
