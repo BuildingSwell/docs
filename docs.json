@@ -169,6 +169,40 @@
             ]
           },
           {
+            "group": "MCP",
+            "icon": "plug",
+            "pages": [
+              "mcp/overview",
+              "mcp/connect",
+              "mcp/errors-and-limits",
+              "mcp/tools",
+              "mcp/tools/help",
+              "mcp/tools/context",
+              "mcp/tools/records",
+              "mcp/tools/work",
+              "mcp/tools/workers",
+              "mcp/tools/departments-and-shifts",
+              "mcp/tools/crew-and-teams",
+              "mcp/tools/projects",
+              "mcp/tools/qc-forms",
+              "mcp/tools/department-calendar",
+              "mcp/tools/routes",
+              "mcp/tools/documents-and-notes",
+              "mcp/tools/labor",
+              "mcp/tools/progress",
+              "mcp/tools/imports",
+              "mcp/tools/import-workspaces",
+              "mcp/tools/qc-results",
+              "mcp/tools/comments",
+              "mcp/tools/orders-from-routes",
+              "mcp/tools/inbound-deliveries",
+              "mcp/tools/vendors",
+              "mcp/tools/purchase-orders",
+              "mcp/tools/materials",
+              "mcp/tools/order-materials"
+            ]
+          },
+          {
             "group": "Examples",
             "icon": "terminal",
             "pages": [

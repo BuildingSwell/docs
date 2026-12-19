@@ -1,0 +1,124 @@
+---
+title: "Connect an MCP client"
+description: "Make a read-only API key and connect Claude Code, Claude Desktop or GitHub Copilot in VS Code to the BuildingSwell MCP endpoint."
+---
+
+You connect an AI agent to BuildingSwell by making an API key and giving it to the
+agent's MCP client. The endpoint is `https://app.buildingswell.com/api/v2/mcp`, and
+the client sends the key in an `X-API-Key` header on every request. Start with a key
+that can only read, and add write permissions one area at a time.
+
+## Make a key
+
+1. In the BuildingSwell app, open **Settings → API Keys** and create a key. See [authentication](/getting-started/authentication#getting-a-key).
+2. Give it read permissions only. A tool that reads needs the same read permissions as the matching API call, so a key with read on the areas the agent should see is enough to start.
+3. Copy the secret when it is shown. It is shown once.
+
+<Warning>
+  Write tools run the moment the agent calls them. The endpoint shows no approval
+  card and asks no question, and one route tool can delete: `bswl_apply_route_update`
+  with `options.pruneMissingNodes` or `options.pruneMissingDependencies` removes what
+  the plan leaves out. Give the key write permission only for the areas you want the
+  agent to change.
+</Warning>
+
+A key's permissions are capped at its creator's, so the agent never gets more than
+the person who made the key. A tool the key's permissions don't reach still shows in
+the tool list; calling it fails with the refusal in its result. To let the agent
+write in one area, edit the key and add that area's write permissions. The change
+takes effect on the client's next request.
+
+## Connect a client
+
+The steps below follow each vendor's current setup, which can change: check the
+vendor's own documentation if a command or file below doesn't match your version.
+Every client needs the same two things, the URL and the `X-API-Key` header.
+
+### Claude Code
+
+```bash
+claude mcp add --transport http buildingswell \
+  https://app.buildingswell.com/api/v2/mcp \
+  --header "X-API-Key: <your-api-key>"
+```
+
+Then run `claude mcp list` to see the server, or `/mcp` inside Claude Code.
+
+### Claude Desktop
+
+Claude Desktop's configuration file starts local servers. To reach the endpoint, run
+the `mcp-remote` bridge from `claude_desktop_config.json` and pass the header
+through an environment variable:
+
+```json
+{
+  "mcpServers": {
+    "buildingswell": {
+      "command": "npx",
+      "args": [
+        "mcp-remote",
+        "https://app.buildingswell.com/api/v2/mcp",
+        "--header",
+        "X-API-Key:${BSWL_API_KEY}"
+      ],
+      "env": { "BSWL_API_KEY": "<your-api-key>" }
+    }
+  }
+}
+```
+
+Restart Claude Desktop after you save the file.
+
+### GitHub Copilot in VS Code
+
+Add the server to `.vscode/mcp.json`, or to your user `mcp.json`. VS Code asks for the
+key once and keeps it out of the file:
+
+```json
+{
+  "servers": {
+    "buildingswell": {
+      "type": "http",
+      "url": "https://app.buildingswell.com/api/v2/mcp",
+      "headers": { "X-API-Key": "${input:bswl-api-key}" }
+    }
+  },
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "bswl-api-key",
+      "description": "BuildingSwell API key",
+      "password": true
+    }
+  ]
+}
+```
+
+### Clients that need OAuth
+
+The endpoint offers no OAuth sign-in. A client that can only connect through a browser
+sign-in, such as a hosted connector that asks you to sign in, can't connect yet. Use a
+client that lets you set a request header.
+
+## Check the connection
+
+Ask the client to list the tools, or run the call yourself:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }'
+```
+
+It answers `200`, an event stream whose message carries `result.tools`: 97 tools,
+whatever the key's permissions. A `401 "Unauthorized"` means the key is missing, was
+deleted, or is a SCIM token. A `406` means the `Accept` header doesn't list both
+`application/json` and `text/event-stream`. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [Tool index](/mcp/tools)
+- [Errors and limits](/mcp/errors-and-limits)

@@ -1,0 +1,322 @@
+---
+title: "Purchase orders tools"
+description: "The MCP tools that find and read purchase orders, show what is on order for an order or project, record a vendor's acknowledgment and schedule PO lines on a delivery: their arguments, calls, permissions and refusals."
+---
+
+The Purchase orders group has six tools that work on `purchase_order` records and their `purchase_order_line` lines: `bswl_query_purchase_orders`, `bswl_get_purchase_order`, `bswl_get_purchasing_coverage`, `bswl_preview_po_acknowledgment`, `bswl_record_po_acknowledgment` and `bswl_schedule_po_delivery`. Four read and two write. Quantities are in each material's stock unit, as the purchase order's own page shows them.
+
+Every tool needs **Purchasing** on the organization. A shop without it is refused `403 "Purchasing is not enabled for this organization."` by every `/purchase-order` call, and the tools say so in `error`.
+
+<Warning>
+  `bswl_record_po_acknowledgment` writes the moment it is called, and a changed
+  backorder can take quantity off Expected deliveries and cancel a delivery it
+  empties. Call `bswl_preview_po_acknowledgment` first with the same arguments
+  and show its `trucks` to a person. The endpoint asks for no approval.
+</Warning>
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `purchase_order` record | Purchase order | The buyer's order to one vendor: a number, a vendor, an optional order or project it is for, and lines. |
+| `purchase_order.number` | PO number | The shop's one identifier for a PO. |
+| `purchase_order.lifecycleStatus` | Draft, Ordered, Canceled | The part of a PO's state a person sets: `draft`, `ordered` or `cancelled`. |
+| `purchase_order.status` | PO status | What a PO shows: its lifecycle status, with Partially received and Received worked out from receipts. |
+| `purchase_order_line` record | Line | One thing ordered on a PO, in the vendor's unit. |
+| `sourceLineNumber` in a line | Line | The number the vendor's paper gives a line, unique within its PO. |
+| `vendorStatus` in a line | Unconfirmed, Vendor confirmed, Substitute offered | Whether the vendor has answered a line: `unconfirmed`, `accepted` or `substitute_offered`. |
+| `owned`, `received`, `outstanding` in a line | ordered, received, outstanding | What was ordered, what has arrived and what is still to come, in the stock unit. |
+| `unscheduledOutstanding` in a line | Unscheduled | What is outstanding and not yet on a delivery. |
+| `backorderDate` in a line | Backordered until | When a backordered quantity is due. |
+| `acknowledgmentNumber` | Acknowledgment | The vendor's own number for its answer. |
+| `owners` in a line | Owner | The shares of a line split between an order, a project and stock. Each has `for`, `id` and `unscheduledOutstanding`. |
+| `method` of a schedule | Vendor delivery, Will-call pickup | `vendor_delivery`, or `will_call` when the shop collects it. |
+
+## Rules
+
+### Preview before you record
+
+`bswl_preview_po_acknowledgment` takes exactly what `bswl_record_po_acknowledgment` takes and runs the same code, then rolls back. Nothing is kept and nobody is notified. A truck counted between the preview and the write can change the answer; the recording's own answer is the record.
+
+### An acknowledgment only updates
+
+Recording an acknowledgment updates a line's vendor status, backordered quantity and confirmed dates on a delivery that already exists. It never creates a delivery, and it never closes a line short or changes a price: those stay in the app. Sending the same answer again changes values in place and creates nothing.
+
+### The vendor's latest answer sets a line's status
+
+A `vendorStatus` in the answer replaces the line's. A line you send with no `vendorStatus` becomes Vendor confirmed only when it is still unconfirmed, so a status another buyer set stays theirs. Recording a backorder is the vendor answering: an unconfirmed line becomes Vendor confirmed, and a Substitute offered line stays.
+
+### A backorder makes room first
+
+A backorder quantity replaces the line's backorder, and `0` clears it. A backorder date goes only with a backorder quantity above 0: sent without `backorderedQuantity`, or with `0`, the tool drops it. With one, a date you leave out keeps the one on file, and `null` clears it. What Unscheduled quantity can't hold comes off Expected deliveries nobody has started counting, latest arrival first, and a delivery left with no lines is canceled. A delivery in transit or part counted keeps its quantity. A backorder is capped:
+
+```text
+400 "At most {n} of line {no} can be backordered. The rest has arrived, is closed short, or is on a truck that is moving or being counted."
+```
+
+### A dated backorder is offered, never scheduled
+
+A backorder with a date comes back in `backorderOffers`. Nothing is created. Schedule it with `bswl_schedule_po_delivery`.
+
+### Confirmed dates land on one open delivery
+
+A confirmed ship date or arrival date is written to the delivery you name with `deliveryId`, else to the only open inbound delivery holding the line. A ship date never sets an arrival date. A line with dates and no single open delivery comes back in `ambiguous`: send it again with `deliveryId`. When two lines on one delivery confirm different dates, neither is written and the delivery comes back in `conflictingDates`.
+
+### Scheduling moves quantity from Unscheduled to Scheduled
+
+With no `deliveryId`, `bswl_schedule_po_delivery` makes a new inbound delivery from the lines' vendor. With one, the lines join that delivery. An existing delivery must be inbound, Expected and live, and from the same vendor and to the same place. Every line on a delivery is from one vendor. The quantity for one line and owner is at most that owner's Unscheduled quantity, and the purchase order's ordered quantity never changes. Refusals:
+
+```text
+400 "Lines can only be added to an Expected inbound delivery."
+400 "That delivery comes from another vendor. Add lines only to an Expected delivery from the same vendor."
+400 "That delivery goes to another destination."
+400 "That delivery doesn't exist."
+400 "Counting has started on that delivery. Schedule onto another one."
+400 "A delivery comes from one vendor. Schedule each vendor's lines separately."
+400 "A purchase order line to schedule doesn't exist."
+400 "{sku} on PO {number} isn't on order, so it can't be scheduled."
+400 "Match {sku} on PO {number} to a material and confirm its unit conversion before scheduling it."
+400 "Only {n} of {sku} on PO {number} is unscheduled for {owner}, so {n} can't be scheduled."
+```
+
+### A write tool writes when it is called
+
+Both write tools change records as soon as an outside client calls them, and refuse any argument they don't list: `Unknown argument "<name>". This tool takes only: <arguments>. Nothing was changed.` When a call to the API times out or answers a `5xx`, the result carries `outcomeUnknown: true`: read the purchase order with `bswl_get_purchase_order` before you try again.
+
+## How a PO is named
+
+Every tool that takes `purchaseOrder` accepts the PO number as the user or a document gives it, or its id. `PO #4500-0110` and `45000110` find the same PO. The tool compares numbers itself and reads up to 5 pages of 100 purchase orders to find one. When more remain unread and it found one or none, it refuses rather than guess. Every tool that takes `purchaseOrder` refuses this way, reads included: `bswl_get_purchase_order`, `bswl_preview_po_acknowledgment`, `bswl_record_po_acknowledgment` and `bswl_schedule_po_delivery`. Only `bswl_query_purchase_orders` answers `hasMore` and a `note` instead.
+
+```text
+The organization has more purchase orders than one lookup reads, so the PO numbered <number> that was found may not be the only one. Ask the user for the vendor, find it with bswl_query_purchase_orders by number and vendor, then use its id.
+The organization has more purchase orders than one lookup reads, and none read so far is numbered <number>. Ask the user for the vendor, find it with bswl_query_purchase_orders by number and vendor, then use its id.
+```
+
+It also refuses a number it can't find, a number that names several purchase orders, and an id it can't read:
+
+```text
+No purchase order is numbered <number>. Check the number with the user, or look it up with bswl_query_purchase_orders by vendor.
+<n> purchase orders are numbered <number>: <number> (<vendor>, id <id>); <number> (<vendor>, id <id>). Ask the user which one, then use its id.
+Reading the purchase order failed: No purchase_order with that id.
+Reading the purchase order was refused (403): this organization doesn't have Purchasing, or this account can't use it. Say so; don't retry.
+```
+
+## The tools
+
+### bswl_query_purchase_orders
+
+Finds live purchase orders by number, vendor or state. It reads. Each answer has `id`, `number`, `vendorId`, `vendorName`, `lifecycleStatus`, `status`, `orderName`, `projectName`, `orderedAt`, `needByDate`, `nextExpectedArrival`, `anyLate`, `lineCount`, `unconfirmedLineCount`, `backorderedLineCount`, `inReconcileLineCount`, `acknowledgmentNumber` and `bswlPath`, plus `matchedCount`. `hasMore` and a `note` say that more remain than were read.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `number` | string 1 to 100, optional | The PO number as printed. |
+| `vendor` | string 1 to 200, optional | The vendor's name, code or id. |
+| `lifecycleStatus` | `draft`, `ordered` or `cancelled`, optional | Only POs in this state. |
+
+Refused with `Reading purchase orders was refused (403): this organization doesn't have Purchasing, or this account can't use it. Say so; don't retry.`, with `Reading purchase orders failed: <error>.`, and with the vendor refusals of `bswl_update_vendor` when `vendor` names none or several.
+
+### bswl_get_purchase_order
+
+Reads one purchase order with its lines. It reads. It answers `purchaseOrder`, `lines` and `lineCount`. Each line has `purchaseOrderLineId`, `sourceLineNumber`, `itemSku`, `itemName`, `stockUnit`, `owned`, `received`, `outstanding`, `unscheduledOutstanding`, `vendorStatus`, `backorderDate`, `needByDate`, `nextArrival`, `anyLate`, `openBackorder` and `inReconcile`. A line split between owners lists `owners`. A line past the first 200 is left out and `omittedLines` counts them. Read this before you record an acknowledgment or schedule.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `purchaseOrder` | string 1 to 200, required | The PO number or its id. |
+| `view` | `all`, `open` or `attention`, optional | Which lines: `all` (default), `open` (quantity still to come), or `attention` (late, backordered, unconfirmed too long, or waiting in Reconcile). |
+
+### bswl_get_purchasing_coverage
+
+Shows what is on order for one order or one project, and where it stands. It reads. It answers `materials` (per material: `received`, `scheduled`, `confirmed`, `unscheduled`, `needBy` and `reasons` it may not cover), `lines`, `projectLines` (lines the project still holds for materials on the order's bill of materials), `orderFinished` and, for an order, `bswlPath`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `orderId` | UUID, optional | The order, a `deliverable` of `type` `order`. |
+| `projectId` | UUID, optional | The project. |
+
+Send exactly one. Refused with `Give exactly one of orderId or projectId.`, with `The purchasing coverage came back empty.` and with the call's own refusal.
+
+### bswl_preview_po_acknowledgment
+
+Shows what recording an acknowledgment would do to deliveries now, without changing anything. It reads. It answers `ok`, `purchaseOrder`, `trucks` (each delivery a backorder takes quantity off, or empties and cancels, with what it loses per line), `conflictingDates` when lines on one delivery confirm different dates, and a `note`. It takes the arguments of `bswl_record_po_acknowledgment`. Refused with `{ ok: false, status, error }` carrying the call's own refusal.
+
+### bswl_record_po_acknowledgment
+
+Records a vendor's answer on a purchase order, as **Record acknowledgment** does in the app. It writes. It resolves the PO and each line you name against all of the PO's lines, then sends one acknowledgment.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `purchaseOrder` | string 1 to 200, required | The PO number or its id. |
+| `acknowledgmentNumber` | string 1 to 100, optional | The vendor's acknowledgment number. |
+| `lines` | array of 1 to 200, required | One entry per PO line the vendor answered for. |
+| `lines[].line` | string 1 to 200, required | The line number as `bswl_get_purchase_order` shows it, or the material's SKU; its id only when it has neither. |
+| `lines[].vendorStatus` | `accepted`, `substitute_offered` or `unconfirmed`, optional | Pass it only when the user says what the vendor answered. |
+| `lines[].backorderedQuantity` | number 0 or more, optional | What the vendor backordered, in the stock unit; `0` clears a backorder. |
+| `lines[].backorderDate` | `YYYY-MM-DD` or `null`, optional | When the backordered quantity is due. Sent only with a `backorderedQuantity` above 0. `null` only when the vendor withdraws the date. |
+| `lines[].confirmedShipDate` | `YYYY-MM-DD`, optional | The ship date the vendor confirms. |
+| `lines[].confirmedArrivalDate` | `YYYY-MM-DD`, optional | The arrival date the vendor confirms; it re-dates the delivery the line rides. |
+| `lines[].deliveryId` | UUID, optional | Which delivery the dates are for, when the line rides more than one open delivery. |
+
+Refused, before the write, when a line names none or several lines of the PO:
+
+```text
+PO <number> has no line "<line>". Its lines: <number sku; ...>.
+"<line>" names <n> lines of PO <number>. Name it by its line number.
+```
+
+It answers `{ ok: true, purchaseOrder, updatedLines, redatedDeliveries }`, and when they apply `trucks`, `trimmedDeliveryIds`, `cancelledDeliveryIds`, `ambiguous` with a `note`, `unmatched`, `conflictingDates` and `backorderOffers`, then a `hint` to read the PO back. Tell the person about every truck trimmed or cancelled.
+
+### bswl_schedule_po_delivery
+
+Puts purchase order lines on an inbound delivery, as **Schedule delivery** does in the app. It writes. It makes a new Expected delivery from the PO's vendor on a day, or adds lines to an Expected delivery from the same vendor.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `purchaseOrder` | string 1 to 200, required | The PO number or its id. |
+| `lines` | array of 1 to 200, required | The lines to schedule. |
+| `lines[].line` | string 1 to 200, required | The line number or the material's SKU. |
+| `lines[].quantity` | number above 0, required | How much, in the stock unit: at most the line's `unscheduledOutstanding`. |
+| `lines[].for` | string 1 to 200, optional | Whose share, when the line lists `owners`. Required then. |
+| `expectedDate` | `YYYY-MM-DD`, optional | The expected day. Required for a new delivery. |
+| `receivingLocation` | string 1 to 200, optional | Where a new delivery is received: a location's name, code or id. The PO's receiving default when left out. |
+| `deliveryId` | UUID, optional | Add the lines to this Expected delivery instead of making one. |
+| `releaseNumber` | string 1 to 100, optional | The buyer's release (call-off) number against a blanket PO. |
+| `willCall` | boolean, optional | `true` when the shop collects it. |
+
+Refused, before the write, with the refusals of Rules and with these, each ending `Nothing was changed.` where the tool says so:
+
+```text
+A new delivery needs the day it is expected. Ask the user, or give deliveryId to add to an existing one. Nothing was changed.
+Line <no> of PO <number> has <left> left to schedule, so <quantity> can't be scheduled. Nothing was changed.
+Line <no> of PO <number> is split between owners: <for (n left); ...>. Ask the user whose share to schedule, then pass it as for.
+Line <no> of PO <number> has no share for "<for>". Its shares: <...>. Name one of them in for.
+That delivery has no receiving location, so lines can't be added to it here. Add them from the purchase order in the app. Nothing was changed.
+That delivery has no expected date. Give expectedDate, or set the delivery's date in the app first. Nothing was changed.
+This purchase order has no receiving default. Ask the user where the delivery is received (bswl_query_locations), then name it in receivingLocation. Nothing was changed.
+How this purchase order's lines are shared between owners could not be read, so nothing was scheduled. Try again.
+No location matches "<term>". Ask the user which location it is. Nothing was changed.
+"<term>" matches <n> locations: <name> (code <code>, <type>, id <id>); <name> (code <code>, <type>, id <id>)[; and <m> more]. Ask the user which one, then pass its code or id. Nothing was changed.
+No location has the id <id>. Nothing was changed.
+The location could not be read: <error>. Nothing was changed.
+```
+
+A list of matches names at most 10; past that it ends with `; and <m> more`.
+
+It answers `{ ok: true, purchaseOrder, delivery, scheduledLines, hint }`, where `delivery` has `id`, `identifier`, `name`, `status`, `expectedDate` and `bswlPath`.
+
+## Common tasks
+
+### Find a purchase order
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_query_purchase_orders",
+      "arguments": { "number": "PO-26-4125", "lifecycleStatus": "ordered" }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `values`, `matchedCount` and `bswlPath` on each. The tool reads with `POST /purchase-order/query`. Main's environment has no purchase orders, so `GET /purchase-order?pageSize=1` answered `{ "values": [], "hasMore": false }` and the shape of a purchase order is unchecked.
+
+### Read the lines before you answer for the vendor
+
+`bswl_get_purchase_order` reads the PO, its lines with `GET /purchase-order/open-lines?purchaseOrderId=<purchaseOrderId>&view=all` and the owners of each line with `GET /purchase-order/<purchaseOrderId>/quantities`. Main has no lines to read, so a line's shape is unchecked.
+
+### Preview, then record an acknowledgment
+
+Send the arguments to `bswl_preview_po_acknowledgment`, show its `trucks` to a person, then send the same arguments to `bswl_record_po_acknowledgment`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_record_po_acknowledgment",
+    "arguments": {
+      "purchaseOrder": "PO-26-4125",
+      "acknowledgmentNumber": "ACK-7731",
+      "lines": [
+        { "line": "1", "backorderedQuantity": 30, "backorderDate": "2026-12-30" },
+        { "line": "2", "confirmedArrivalDate": "2026-12-22" }
+      ]
+    }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `ok`, `updatedLines`, `redatedDeliveries` and the lists named under the tool. A write is never run on main, and main has no purchase order to read the same shape from, so the answer is unchecked.
+
+### Schedule lines on a new delivery
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_schedule_po_delivery",
+    "arguments": {
+      "purchaseOrder": "PO-26-4125",
+      "lines": [{ "line": "1", "quantity": 20 }],
+      "expectedDate": "2026-12-22",
+      "receivingLocation": "2-BAY"
+    }
+  }
+}
+```
+
+It answers `200`, an event stream whose result carries `ok`, `purchaseOrder`, `delivery` (`id`, `identifier`, `name`, `status`, `expectedDate` and `bswlPath`), `scheduledLines` and `hint`. A write is never run on main, and main has no purchase order to read the same shape from, so no response body is shown.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every `/purchase-order` call also needs Purchasing on the organization. The lookups of a vendor by name (`POST /vendor/query`) and of a location by name (`POST /location/query`) are also refused with `403 "Access denied to vendor"` or `403 "Access denied to location"`, and with `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` for a filter they can't hold. A caller without **View costs** gets `unitPrice` left out of every purchase order answer.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_query_purchase_orders` | `POST /vendor/query` when you send `vendor`, then `POST /purchase-order/query` | `purchase_order` read (**Purchasing** module); `vendor` read for `vendor` | `403 "Access denied to {subject}"`, the subject being `purchase_order`; `403 "Purchasing is not enabled for this organization."` |
+| `bswl_get_purchase_order` | `GET /purchase-order/{id}` or `POST /purchase-order/query`, `GET /purchase-order/open-lines`, `GET /purchase-order/{id}/quantities` | `purchase_order` read and `purchase_order_line` read (**Purchasing** module) | `404 "No purchase_order with that id."`; `403 "Access denied to {subject}"`, the subject being `purchase_order`; `403 "Action 'read' not allowed on purchase_order_line"`; `403 "Purchasing is not enabled for this organization."` |
+| `bswl_get_purchasing_coverage` | `GET /purchase-order/by-owner?orderId=` or `?projectId=` | `deliverable` read with `orderId` (**Orders** module, with **Projects** read and **Departments** read); `project_v2` read with `projectId` (**Projects** module) | `400 "Pass an orderId or a projectId."`; `404 "Order not found."`; `404 "Project not found."`; `403 "Action 'read' not allowed on deliverable"` with `orderId`; `403 "Action 'read' not allowed on project_v2"` with `projectId`; `403 "No project access"` and `403 "No shop access"` for an order; `403 "Purchasing is not enabled for this organization."` |
+| `bswl_preview_po_acknowledgment` | the PO and line reads of `bswl_get_purchase_order`, then `POST /purchase-order/acknowledgments/preview` | `purchase_order_line` update (**Purchasing** module) and the reads of `bswl_get_purchase_order` | `400 "That purchase order line doesn't exist."`; `400 "At most {n} of line {no} can be backordered. The rest has arrived, is closed short, or is on a truck that is moving or being counted."`; `403 "Action 'update' not allowed on purchase_order_line"` |
+| `bswl_record_po_acknowledgment` | the PO and line reads of `bswl_get_purchase_order`, then `POST /purchase-order/acknowledgments` | `purchase_order_line` update (**Purchasing** module); `delivery` update to date a delivery (**Logistics** or **Materials** module); the reads of `bswl_get_purchase_order` | `400 "That purchase order line doesn't exist."`; `400 "At most {n} of line {no} can be backordered. The rest has arrived, is closed short, or is on a truck that is moving or being counted."`; `403 "Action 'update' not allowed on purchase_order_line"` |
+| `bswl_schedule_po_delivery` | the PO, line and owner reads, `GET /purchase-order/{id}/schedule-defaults`, `GET /delivery/{id}` or `POST /location/query`, then `POST /purchase-order/schedule` | `purchase_order_line` update (**Purchasing** module), and `delivery` create (or `delivery` read and update on `deliveryId`) (**Logistics** or **Materials** module); `location` read for `receivingLocation`; `purchase_order` read for the schedule defaults | `403 "Action 'create' not allowed on delivery"` for a new delivery; with `deliveryId`, `403 "Access denied to delivery"` and `404 "No delivery with that id."` from its read, then `403 "Action 'update' not allowed on delivery"` or `403 "Access denied: 'update' not permitted on this delivery"`; `400 "Choose where the delivery goes before scheduling it."`; `400 "Pick at least one line to schedule."`; `400 "Schedule a quantity above zero on each line."`; `400 "Only a will-call pickup has a collector."`; `400 "A purchase order line to schedule doesn't exist."`; `400 "{sku} on PO {number} isn't on order, so it can't be scheduled."`; `400 "Match {sku} on PO {number} to a material and confirm its unit conversion before scheduling it."`; `400 "A delivery comes from one vendor. Schedule each vendor's lines separately."`; `400 "Only {n} of {sku} on PO {number} is unscheduled for {owner}, so {n} can't be scheduled."`; `400 "That delivery doesn't exist."`; `400 "Lines can only be added to an Expected inbound delivery."`; `400 "That delivery comes from another vendor. Add lines only to an Expected delivery from the same vendor."`; `400 "That delivery goes to another destination."`; `400 "Counting has started on that delivery. Schedule onto another one."`; `403 "Action 'update' not allowed on purchase_order_line"` |
+
+{/* api-check: skip 400 "Choose where the delivery goes before scheduling it." -- the tool always sends toLocationId or refuses first */}
+{/* api-check: skip 400 "Pick at least one line to schedule." -- the tool's input requires at least one line */}
+{/* api-check: skip 400 "Schedule a quantity above zero on each line." -- the tool's input requires a quantity above zero */}
+{/* api-check: skip 400 "Only a will-call pickup has a collector." -- the tool sends no collector */}
+{/* api-check: skip 400 "That delivery goes to another destination." -- the tool reads the delivery first and sends its own toLocationId, so the destination always matches */}
+{/* api-check: skip 400 "That delivery doesn't exist." -- the tool reads the delivery first, and a missing id is refused by that read: "Reading that delivery failed: No delivery with that id." */}
+{/* api-check: skip 404 "Purchase order not found." -- the tool ignores a failed schedule-defaults read and asks for receivingLocation instead */}
+{/* api-check: code 403 "Action 'create' not allowed on delivery" -- packages/server/src/features/purchase-order/scheduling.router.ts (Delivery.assertCanCreate; text built in packages/server/src/core/model/index.ts) */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this delivery" -- packages/server/src/features/purchase-order/scheduling.router.ts (Delivery.assertCanUpdateEntity; text built in packages/server/src/core/model/index.ts) */}
+{/* api-check: code 403 "Action 'read' not allowed on deliverable" -- packages/server/src/features/purchase-order/read.router.ts (validatedOwnerQuery, Deliverable.assertCanRead; text built in packages/server/src/core/model/index.ts) */}
+{/* api-check: code 403 "Action 'read' not allowed on project_v2" -- packages/server/src/features/purchase-order/read.router.ts (validatedOwnerQuery, Project.assertCanRead; text built in packages/server/src/core/model/index.ts) */}
+{/* api-check: code 404 "No purchase_order with that id." -- packages/server/src/platform/api/factory/index.ts */}
+{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 403 "Access denied to delivery" -- packages/server/src/core/model/index.ts (the tool's GET /delivery/{id} read of deliveryId) */}
+{/* api-check: code 404 "No delivery with that id." -- packages/server/src/platform/api/factory/index.ts (the tool's GET /delivery/{id} read of deliveryId) */}
+{/* api-check: code 403 "Action 'update' not allowed on delivery" -- packages/server/src/features/purchase-order/scheduling.router.ts (Delivery.assertCanUpdateEntity; text built in packages/server/src/core/model/index.ts) */}
+{/* api-check: code 403 "Action 'read' not allowed on purchase_order_line" -- packages/server/src/features/purchase-order/read.router.ts (open-lines gate, PurchaseOrderLine.assertCanRead) */}
+{/* api-check: skip 400 "Pass an orderId or a projectId." -- the tool's input requires exactly one of orderId or projectId */}
+{/* api-check: code 403 "Action 'update' not allowed on purchase_order_line" -- packages/server/src/features/purchase-order/acknowledgment.router.ts and scheduling.router.ts (gate, then PurchaseOrderLine.assertCanUpdate; text built in packages/server/src/core/model/index.ts) */}
+
+A read a tool makes, as opposed to its write, comes back wrapped: any `403` as `<what> was refused (403): this organization doesn't have Purchasing, or this account can't use it. Say so; don't retry.`, and any other refusal as `<what> failed: <error>.`, such as `Reading that delivery failed: No delivery with that id.`
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Inbound deliveries tools](/mcp/tools/inbound-deliveries)
+- [Vendors tools](/mcp/tools/vendors)
+- [Materials tools](/mcp/tools/materials)

@@ -1,0 +1,343 @@
+---
+title: "Departments and shifts tools"
+description: "The MCP tools that read and set up departments, their shifts and who works each shift: their arguments, what they check, the permissions they need and what they refuse."
+---
+
+The Departments and shifts group has nine tools that work on departments (the `shop` record) and their shifts (the `shift` record): `bswl_list_departments`, `bswl_get_department_setup`, `bswl_list_shifts`, `bswl_get_shift`, `bswl_create_department`, `bswl_update_department`, `bswl_create_shift`, `bswl_update_shift` and `bswl_assign_workers_to_shift`. Four read and five write. These tools don't call the `/api/v2` routes: they run inside the server under your key's identity and check the key's permissions themselves.
+
+<Warning>
+  `bswl_update_shift` with `week` replaces the whole stored week: a day you leave out stops being a working day. `bswl_update_department` with `defaultShiftId`, and `bswl_update_shift` on the default shift when its daily or weekly working time changes, recalculate the durations of the department's routes, which resets any deliberate Float on them. Read the shift with `bswl_get_shift` first and send every day that should stay. The endpoint asks for no approval: a write runs the moment it is called.
+</Warning>
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `departmentId` argument, `shop.id` | **Department** | A department. The tools call it a department and the record `shop`. A shift's own field for it is `shopId`. |
+| `shop.isProductionShop` (`isProductionShop` argument) | **Shop location** | `true` for a physical build location, the default; `false` for design or procurement. |
+| `shop.defaultShiftId` | default shift | The shift that route durations follow. |
+| `shop.shiftId` (`hoursShiftId` in the tool's answer) | the shift the **Hours** tab edits | In older departments it can differ from `defaultShiftId`. |
+| `shift.weekDayWorkHours` (`week` argument) | the department's working week | The week of working hours. The tools take named days (`sunday` to `saturday`), each with `startTime`, `endTime` and optional `breaks`; the stored week is keyed by weekday number, 0 for Sunday to 6 for Saturday. |
+| `week.<day>.breaks[].durationMinutes` | break | An unpaid break, such as lunch. Stored as `durationInSec`. |
+| `shift.assignedWorkerCount` | workers on the shift | How many active workers are on the shift. |
+| `routeRecalculationTriggered` | not shown | `true` when the write queued a recalculation of the department's route durations. |
+
+## Rules
+
+### A new department comes with one shift
+
+A department is created with a name and a time zone. Creating one also makes a shift named after the department, `<department name> Shift`, with Monday to Friday 09:00 to 17:00, and makes it both the hours shift and the default shift. `bswl_create_department` answers it as `defaultShift`. Change its hours with `bswl_update_shift` rather than creating another shift, and use `bswl_create_shift` only for an additional shift such as a night shift.
+
+### A department's time zone is fixed
+
+`bswl_create_department` takes `timezone`, an IANA time zone such as `America/Chicago`, and `bswl_update_department` takes no `timezone`. An unrecognized `timezone` is refused with `400`, and its `error` is a JSON list of issues, one with the `message` `Timezone value is invalid.` at `path` `["timezone"]`.
+
+A refusal from the server's input schema always comes back this way: this page quotes it by the issue's `message`. An update that sends no field, for example, answers `400` with this `error`:
+
+```json
+[
+  {
+    "code": "custom",
+    "message": "At least one field must be provided.",
+    "path": []
+  }
+]
+```
+
+### A name is unique
+
+Two departments in an organization can't share a name, and a shift's name is unique within its department; archived records count. The department comparison ignores capitals; the tools' check of a shift name does not, so match the capitals when you search. Search with `bswl_list_departments` (`search`) or `bswl_list_shifts` before you create.
+
+`bswl_create_department` and `bswl_create_shift` are refused by the stored uniqueness:
+
+```text
+409 "A resource with these values already exists."
+```
+
+`bswl_update_department` and `bswl_update_shift` check the new `name` themselves, and refuse it with:
+
+```text
+409 "This name is already in use. Choose another name or reuse the existing record."
+```
+
+### A shift's hours are replaced, not merged
+
+`bswl_update_shift` with `week` replaces the whole week, and `bswl_create_shift` takes the whole week too. A day left out is a day off. The tool's input refuses a `week` with no day before any call, as an input validation result (see [errors and limits](/mcp/errors-and-limits)) whose reason is:
+
+```text
+Include at least one working day. at week
+```
+
+A time must be `HH:mm`, 24-hour. An `endTime` earlier than the `startTime` is an overnight day that ends the next day. Breaks must fall inside the working hours and not overlap; each has a `startTime` and `durationMinutes` from 1 to 720, at most 10 to a day.
+
+### The default shift is one of the department's own
+
+`defaultShiftId` is the id of a shift of the same department. A shift of another department is refused with `Default shift must belong to this department.`, and an archived shift of the department with:
+
+```text
+409 "An archived shift cannot be the department's default shift."
+```
+
+Changing the default shift recalculates the durations of the department's routes after the change is saved. A save that leaves the average working seconds per day and the working days per week as they were recalculates nothing; `bswl_update_shift` answers `routeRecalculationTriggered` `false` then.
+
+### An archived department or shift takes no setup
+
+`bswl_update_department` on an archived department is refused with:
+
+```text
+409 "This department is archived. Restore it before changing its setup."
+```
+
+`bswl_create_shift`, `bswl_update_shift` and `bswl_assign_workers_to_shift` in an archived department are refused with:
+
+```text
+409 "This department is archived. Restore it before changing its shifts."
+```
+
+`bswl_update_shift` and `bswl_assign_workers_to_shift` on an archived shift are refused with:
+
+```text
+409 "This shift is archived. Restore it before changing it."
+```
+
+### A shift stays in its department
+
+`bswl_update_shift` takes no department, so it can't move a shift to another one.
+
+### Assigning workers moves them within one department
+
+`bswl_assign_workers_to_shift` puts each listed worker on the shift. For each listed worker it replaces only their shift in the shift's own department: a worker already on another shift there moves to this one, their shifts in other departments are untouched, and nobody is taken off the shift. Every worker must exist, be readable by you and be active, and all are checked before anything changes, so one refusal moves nobody:
+
+```text
+404 "Workers not found or not accessible: <ids>."
+409 "Archived workers cannot be assigned: <names>."
+```
+
+A key limited to some departments reaches only the workers on a shift or team in those departments, and is refused with `403 "Forbidden"` for any other worker. `bswl_get_shift` with `workerIds` shows where each of those workers sits now.
+
+### A limited key reaches only its departments
+
+A key whose role is limited to some departments reads and writes only those departments and their shifts. A department or shift outside them, or one that doesn't exist, is refused with `403 "Forbidden"`. A key that reaches every department gets `404 "Department not found."` or `404 "Shift not found."` for a missing id.
+
+## The tools
+
+### bswl_list_departments
+
+Lists the departments the key can see, by name, with timezone and default shift id. It reads. It lists live departments unless you send `includeArchived`. It is paged: when `hasMore` is `true`, the list is incomplete. A failed read is an error, never an empty list.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string 1 to 200 characters, optional | Case-insensitive part of the name. |
+| `includeArchived` | boolean, optional | Include archived departments. |
+| `page` | integer from 1, optional | The page; 1 when left out. |
+| `pageSize` | integer 1 to 100, optional | How many to a page; 50 when left out. |
+
+It answers `ok`, `page`, `count`, `hasMore`, `complete` and `departments`, each with `id`, `name`, `timezone`, `isProductionShop`, `costCode`, `isArchived`, `defaultShiftId` and `hoursShiftId`.
+
+### bswl_get_department_setup
+
+Reads one department's setup: the department, and its active shifts with each day's hours, breaks and assigned-worker count. It reads. Call it before you change a department or its hours. `shifts.status` is `ok`, `forbidden` (the key can't read shifts) or `failed`; only `ok` with `complete` `true` means the shift list is the whole picture.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `departmentId` | UUID, required | The department's id, from `bswl_list_departments`. |
+
+It answers `ok`, `department` and `shifts` (`status`, `count`, `hasMore`, `complete` and `values`).
+
+### bswl_list_shifts
+
+Lists a department's shifts with each day's hours, breaks, paid hours, whether it is the department default and how many active workers are on it. It reads, and is paged like `bswl_list_departments`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `departmentId` | UUID, required | The department's id. |
+| `includeArchived` | boolean, optional | Include archived shifts. |
+| `page`, `pageSize` | integers, optional | As for `bswl_list_departments`. |
+
+It answers `ok`, `departmentId`, `page`, `count`, `hasMore`, `complete` and `shifts`, each with `id`, `departmentId`, `name`, `isArchived`, `isDefault`, `isHoursShift`, `assignedWorkerCount`, `workingDays`, `paidHoursPerWeek` and `week`.
+
+### bswl_get_shift
+
+Reads one shift with its week and its active workers, up to 200. It reads. Send `workerIds` to see where each of those workers sits now in the shift's department.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `shiftId` | UUID, required | The shift's id. |
+| `workerIds` | array of 1 to 100 UUIDs, optional | Workers to check, from `bswl_resolve_people`. |
+
+It answers `ok`, `shift`, `department`, `assignedWorkers`, `assignedWorkersComplete` and, with `workerIds`, `requestedWorkers`.
+
+### bswl_create_department
+
+Creates a department with its one default shift. It writes, and it is not idempotent: a repeat is refused as a duplicate name. Search `bswl_list_departments` by name first. The shifts and workers of the new department must wait for this call's answer.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `name` | string 1 to 200 characters, required | The department's name. |
+| `timezone` | string, required | An IANA time zone. Fixed once created. |
+| `isProductionShop` | boolean, optional | **Shop location**; `true` when left out. |
+| `costCode` | string or `null`, optional | The default cost code. |
+
+It answers `ok`, `department`, `defaultShift` and `readBack`. `readBack` is `ok` when the department and its shift were read back after the save, and `failed` when the department was saved but its default shift could not be read; call `bswl_get_department_setup` then.
+
+### bswl_update_department
+
+Renames a department, sets its **Shop location** or cost code, or chooses its default shift. It writes. Only the fields you send change. At least one field is required, or the call is refused with `400` and the issue `message` `At least one field must be provided.`
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `departmentId` | UUID, required | The department's id. |
+| `name` | string 1 to 200 characters, optional | The new name. |
+| `isProductionShop` | boolean, optional | **Shop location**. |
+| `costCode` | string or `null`, optional | `null` clears it. |
+| `defaultShiftId` | UUID, optional | An active shift of this department. |
+
+It answers `ok`, `department`, `previousDefaultShiftId`, `defaultShiftChanged`, `routeRecalculationTriggered` and `readBack`.
+
+### bswl_create_shift
+
+Creates an additional shift in a department. It writes. The new shift isn't the default and has no workers.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `departmentId` | UUID, required | The department's id. |
+| `name` | string 1 to 200 characters, required | Unique within the department. |
+| `week` | object, required | The whole week. See below. |
+
+It answers `ok` and `shift`.
+
+### bswl_update_shift
+
+Renames a shift, replaces its week, or both. It writes. At least one of `name` and `week` is required, or the call is refused with `400` and the issue `message` `At least one field must be provided.`
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `shiftId` | UUID, required | The shift's id. |
+| `name` | string 1 to 200 characters, optional | The new name. |
+| `week` | object, optional | The whole week; replaces the stored one. Leave it out to keep the hours. |
+
+It answers `ok`, `shift`, `hoursChanged`, `durationChanged`, `routeRecalculationTriggered` and `readBack`.
+
+### bswl_assign_workers_to_shift
+
+Puts the listed workers on a shift. It writes. Resolve names with `bswl_resolve_people` first and check where they sit now with `bswl_get_shift` and `workerIds`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `shiftId` | UUID, required | The shift's id. |
+| `workerIds` | array of 1 to 100 UUIDs, required | The workers to put on the shift. |
+
+It answers `ok`, `shift`, `assigned`, `moved`, `unchanged`, `readBack`, `allVerified` and `workers`, each with `id`, `name`, `change` (`assigned`, `moved` or `unchanged`), `previousShift` and `verified`.
+
+### The week
+
+`week` is an object with up to seven keys: `sunday`, `monday`, `tuesday`, `wednesday`, `thursday`, `friday` and `saturday`. Any other key is refused. Each day takes:
+
+| Field | Type | Means |
+| ----- | ---- | ----- |
+| `startTime` | string `HH:mm`, required | Start, 24-hour, in the department's time zone. |
+| `endTime` | string `HH:mm`, required | End. Earlier than `startTime` means the day ends the next day. |
+| `breaks` | array of up to 10, optional | Each has `startTime` (`HH:mm`) and `durationMinutes` (integer 1 to 720). |
+
+## Common tasks
+
+### Find a department and read its setup
+
+Call `bswl_list_departments` with `search`, then `bswl_get_department_setup` with the `id` it returns:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_list_departments",
+      "arguments": { "search": "Fabrication", "pageSize": 5 }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `count`, `hasMore` and `departments`. This answer is unchecked.
+
+### Set a department's working week
+
+Read the shift with `bswl_get_shift`, then send the whole week to `bswl_update_shift`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_update_shift",
+    "arguments": {
+      "shiftId": "<shiftId>",
+      "week": {
+        "monday": { "startTime": "07:00", "endTime": "15:30", "breaks": [{ "startTime": "11:00", "durationMinutes": 30 }] },
+        "tuesday": { "startTime": "07:00", "endTime": "15:30", "breaks": [{ "startTime": "11:00", "durationMinutes": 30 }] },
+        "wednesday": { "startTime": "07:00", "endTime": "15:30", "breaks": [{ "startTime": "11:00", "durationMinutes": 30 }] },
+        "thursday": { "startTime": "07:00", "endTime": "15:30", "breaks": [{ "startTime": "11:00", "durationMinutes": 30 }] },
+        "friday": { "startTime": "07:00", "endTime": "15:30", "breaks": [{ "startTime": "11:00", "durationMinutes": 30 }] }
+      }
+    }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with `ok`, `shift`, `hoursChanged`, `durationChanged`, `routeRecalculationTriggered` and `readBack`. Saturday and Sunday become days off because the week leaves them out. The answer is unchecked: the key used to check examples can't write.
+
+### Create a department
+
+Send `name` and `timezone` to `bswl_create_department`. It answers `200` with `ok`, `department`, `defaultShift`, `readBack` and `nextStep`. Then send the `defaultShift.id` to `bswl_update_shift` to set the hours. Unchecked.
+
+### Put workers on a shift
+
+Resolve the names with `bswl_resolve_people`, check them with `bswl_get_shift` and `workerIds`, then send the ids to `bswl_assign_workers_to_shift`. It answers `200` with `assigned`, `moved`, `unchanged` and one entry in `workers` for each id. Unchecked.
+
+## In the API
+
+These tools make no `/api/v2` call. Each checks that the key holds at least one of the permission statements in its row, and then the department the key reaches, before it reads or writes. A key that holds none is refused with `403 "Forbidden"`. The department, shift and worker records are the **Departments**, shift and **People** permissions: **Departments** read includes shift read.
+
+The write tools also run the same model the **Departments** screen uses, which checks the write's own action: `shop` create for `bswl_create_department`, `shop` update for `bswl_update_department`, `shift` create or update for the shift writes, and `worker_shift` for the worker assignment. **Departments** and **Teams** grant `shift` read only. A role that holds `shop` or `team` create, update or delete gets `shift` create and update, and a role that holds `shop` create, update or delete gets `shop`, through the same parity the screens use. A role that holds `shop`, `app_user`, `team` or `worker` create, update or delete gets `worker_shift` create, update and delete the same way, so every role that passes the gate of `bswl_assign_workers_to_shift` holds it under parity. That applies when the role's older permission keys match its statements, which is the case for a role written by the role editor, and never to an unrestricted caller, who skips parity. The statements parity adds carry no row filters. Any other role is refused after the gate with `403 "Action 'create' not allowed on shift"` or `403 "Action 'update' not allowed on shift"`, and for a department with `403 "Action 'create' not allowed on shop"` or `403 "Action 'update' not allowed on shop"`. `bswl_assign_workers_to_shift` is refused on `worker_shift`, not on the shift: it first takes each listed worker off their current shift in this department and checks `403 "Action 'delete' not allowed on worker_shift"`, then puts them on this shift and checks `403 "Action 'create' not allowed on worker_shift"`. Nobody else is taken off the shift.
+
+{/* api-check: code 403 "Action 'create' not allowed on shift" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on shift" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'delete' not allowed on worker_shift" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'create' not allowed on worker_shift" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'create' not allowed on shop" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on shop" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Forbidden" -- packages/server/src/core/api/statement-gate.ts */}
+{/* api-check: code 404 "Department not found." -- packages/server/src/features/ai/setup/departments.ts */}
+{/* api-check: code 404 "Shift not found." -- packages/server/src/features/ai/setup/shift.ts */}
+{/* api-check: code 409 "This name is already in use. Choose another name or reuse the existing record." -- packages/server/src/features/ai/setup/names.ts */}
+{/* api-check: code 409 "This department is archived. Restore it before changing its setup." -- packages/server/src/features/ai/setup/shop.ts */}
+{/* api-check: code 409 "This department is archived. Restore it before changing its shifts." -- packages/server/src/features/ai/setup/shift.ts */}
+{/* api-check: code 409 "This shift is archived. Restore it before changing it." -- packages/server/src/features/ai/setup/shift.ts */}
+{/* api-check: code 409 "An archived shift cannot be the department's default shift." -- packages/server/src/features/ai/setup/shop.ts */}
+{/* api-check: code 404 "Workers not found or not accessible: <ids>." -- packages/server/src/features/ai/setup/shift.ts */}
+{/* api-check: code 409 "Archived workers cannot be assigned: <names>." -- packages/server/src/features/ai/setup/shift.ts */}
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_list_departments` | none, runs in the server | `shop` read (**Departments** read) | `403 "Forbidden"` |
+| `bswl_get_department_setup` | none, runs in the server | `shop` read (**Departments** read); the shift list needs `shop`, `team` or `worker` read | `403 "Forbidden"`; `404 "Department not found."`; the shift list's own refusal in `shifts.error` |
+| `bswl_list_shifts` | none, runs in the server | `shop`, `team` or `worker` read (**Departments**, **Teams** or **People** read) | `403 "Forbidden"`; `404 "Department not found."` |
+| `bswl_get_shift` | none, runs in the server | `shop`, `team` or `worker` read (**Departments**, **Teams** or **People** read) | `403 "Forbidden"`; `404 "Shift not found."` |
+| `bswl_create_department` | none, runs in the server | `shop` create, update or delete (**Departments** create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on shop"`; `400` with the issue `message` `Timezone value is invalid.`; `409 "A resource with these values already exists."` |
+| `bswl_update_department` | none, runs in the server | `shop` create, update or delete (**Departments** update) | `403 "Forbidden"`; `403 "Action 'update' not allowed on shop"`; `404 "Department not found."`; `400` with the issue `message` `At least one field must be provided.`; `409 "This department is archived. Restore it before changing its setup."`; `409 "This name is already in use. Choose another name or reuse the existing record."`; `409 "An archived shift cannot be the department's default shift."` |
+| `bswl_create_shift` | none, runs in the server | `shop` or `team` create, update or delete (**Departments** or **Teams** create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on shift"`; `404 "Department not found."`; `409 "This department is archived. Restore it before changing its shifts."`; `409 "A resource with these values already exists."` |
+| `bswl_update_shift` | none, runs in the server | `shop` or `team` create, update or delete (**Departments** or **Teams** update) | `403 "Forbidden"`; `403 "Action 'update' not allowed on shift"`; `404 "Shift not found."`; `400` with the issue `message` `At least one field must be provided.`; `409 "This department is archived. Restore it before changing its shifts."`; `409 "This shift is archived. Restore it before changing it."`; `409 "This name is already in use. Choose another name or reuse the existing record."` |
+| `bswl_assign_workers_to_shift` | none, runs in the server | `shop` or `team` create, update or delete (**Departments** or **Teams** update); `worker` read for the workers | `403 "Forbidden"`; `403 "Action 'delete' not allowed on worker_shift"`; `403 "Action 'create' not allowed on worker_shift"`; `404 "Shift not found."`; `404 "Workers not found or not accessible: <ids>."`; `409 "Archived workers cannot be assigned: <names>."`; `409 "This department is archived. Restore it before changing its shifts."`; `409 "This shift is archived. Restore it before changing it."` |
+
+A failed call is a tool result with `isError: true`, not an HTTP error. A setup tool that fails with a `5xx` says `outcomeUnknown: true`: read the record before you try again. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Crew and teams tools](/mcp/tools/crew-and-teams)
+- [Projects tools](/mcp/tools/projects)
