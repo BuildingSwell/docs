@@ -61,7 +61,8 @@
             "pages": [
               "index",
               "getting-started/authentication",
-              "getting-started/rate-limits"
+              "getting-started/rate-limits",
+              "guides/build-with-ai"
             ]
           },
           {
