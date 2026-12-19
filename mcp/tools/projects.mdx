@@ -189,6 +189,7 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 {/* api-check: skip permission `project_v2` delete -- only a PATCH that sets isArchived needs it, and neither tool sends isArchived */}
 {/* api-check: skip 404 "No project_v2 with that id." -- the tool answers a read it can't make as Cannot verify existing project dates, before it writes */}
 {/* api-check: code 400 "Project planned start must be on or before planned end." -- packages/mcp-server/src/tools/setupProjects.ts */}
+{/* api-check: skip permission `deliverable` update; permission `item` update -- the materials spec gives these for archiving orders and materials, and this tool never archives a project: it takes no `isArchived` */}
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |

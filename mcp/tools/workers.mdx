@@ -122,8 +122,10 @@ Each tool calls `/api/v2` with the caller's own key. The **People** module inclu
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
 | `bswl_search_workers` | `POST /worker/query` | `worker` read (**People** read) | the call's own refusal in `error` |
-| `bswl_get_worker` | `GET /worker/{id}` | `worker` read (**People** read) | `404 "No worker with that id."` |
+| `bswl_get_worker` | `GET /worker/{id}` | `worker` read (**People** read) | `404 "No worker with that id."`; `403 "Access denied to worker"` without `worker` read; `400 "Invalid uuid"` for an `id` that isn't a UUID |
 | `bswl_resolve_people` | `POST /worker/query` once per name, and once for all the ids | `worker` read (**People** read) | the first failed read's own refusal, for the whole call |
+
+{/* api-check: skip 403 "Access denied to worker"; 400 "A value in the request has the wrong format."; 400 "The request referenced an unknown field in its filter or sort." -- the search and resolve rows hand back the read's own refusal as the tool's `error` */}
 
 ## Related
 

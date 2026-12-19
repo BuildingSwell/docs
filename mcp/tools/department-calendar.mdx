@@ -236,6 +236,7 @@ The tools check their arguments before any call, so these refusals can't come fr
 {/* api-check: skip 400 "Array must contain at least 1 element(s)" -- the tool requires at least one department before the call */}
 {/* api-check: skip 400 "Array must contain at most 100 element(s)" -- the tool takes at most 25 departments, so the call never gets more */}
 {/* api-check: skip 400 "Number must be less than or equal to 100" -- the tool's pageSize is at most 10 */}
+{/* api-check: skip 400 "Ends before cannot be combined with first date." -- the list tool sends a `firstDate` and `lastDate` window and has no ends-before argument */}
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 

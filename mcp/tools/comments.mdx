@@ -151,6 +151,7 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what that call 
 
 {/* api-check: code 403 "Action 'create' not allowed on comment" -- packages/server/src/core/model/index.ts (checkCreateAuthorization, through the factory POST in packages/server/src/features/comment/router.ts) */}
 {/* api-check: skip 400 "Unknown comment channel: <type>" -- the tool always sends the channel type deliverable */}
+{/* api-check: skip permission `purchase_order` read -- the tool sends no `channelType`, so every comment goes on a deliverable channel, the default; `purchase_order` read is for a comment on a purchase order */}
 
 A failed comment is reported in its `outcomes` entry, and the call as a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 
