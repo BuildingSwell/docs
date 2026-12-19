@@ -27,14 +27,14 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `projectId` | uuid \| null | Optional on create; see constraints below. |
 | `mode` | string | `ratio`, `total`. Optional on create; see constraints below. |
 | `scaling` | string | `per_unit`, `per_order`. Optional on create; see constraints below. |
-| `outputPerUnit` | number \| null | Optional on create; see constraints below. |
-| `quantity` | number \| null | Optional on create; see constraints below. |
-| `quantityActual` | number | Optional on create; see constraints below. |
+| `outputPerUnit` | decimal string \| null | Optional on create; see constraints below. |
+| `quantity` | decimal string \| null | Optional on create; see constraints below. |
+| `quantityActual` | decimal string | Optional on create; see constraints below. |
 | `unitMeasureId` | uuid \| null | Optional on create; see constraints below. |
 | `poNumber` | string \| null | Optional on create; see constraints below. |
 | `subOrderRef` | string \| null | Optional on create; see constraints below. |
 | `source` | string | `manual`, `import`, `route_template`, `adhoc`. Optional on create; see constraints below. |
-| `sortOrder` | number | Optional on create; see constraints below. |
+| `sortOrder` | decimal string | Optional on create; see constraints below. |
 | `notes` | string \| null | Optional on create; see constraints below. |
 | `metadata` | object | Optional on create; see constraints below. |
 | `purchaseOrderId` | uuid \| null | The one live [purchase order](/resources/purchase-order) whose `number` is this line's `poNumber`, trimmed and in any case. Null when none or several match. Read-only. |

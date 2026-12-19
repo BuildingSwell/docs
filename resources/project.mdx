@@ -19,7 +19,7 @@ by `PATCH` with `isArchived` true or by `DELETE`, needs delete as well (see
 
 ## Fields
 
-Every property the API returns for a project.
+The properties the API returns for a project.
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
@@ -29,9 +29,9 @@ Every property the API returns for a project.
 | `name` | string | Display name. **Required on create.** |
 | `isArchived` | boolean | Archived records are hidden from list results unless you ask for them. Set this to archive or restore the record. Defaults to `false`. |
 | `archivedAt` | date-time \| null | When the record was archived. Set automatically when `isArchived` flips to `true`, and cleared on restore. Server-managed. |
-| `scheduledStartDate` | date \| null | Planned start of the project. |
-| `scheduledEndDate` | date \| null | Planned finish of the project. |
-| `actualEndDate` | date \| null | Date the project actually finished. |
+| `scheduledStartDate` | date-time \| null | Planned start of the project. A day sent as `2026-10-15` is stored and returned as `2026-10-15T00:00:00.000Z`. |
+| `scheduledEndDate` | date-time \| null | Planned finish of the project, stored the same way. |
+| `actualEndDate` | date-time \| null | When the project actually finished, stored the same way. |
 | `costCode` | string \| null | Cost code. Trimmed on write, and an empty string is rejected: send a non-empty string or `null`. Stored as a plain string and not validated against the [cost code list](/resources/codes). |
 | `createdAt` | date-time | When the record was created. Server-managed. |
 | `updatedAt` | date-time | When the record last changed. Server-managed. |

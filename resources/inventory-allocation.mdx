@@ -18,7 +18,7 @@ The standard list, single-record read, query, count, and group-and-count endpoin
 | `itemId` | uuid | Read-only. |
 | `deliverableId` | uuid \| null | Read-only. |
 | `projectId` | uuid \| null | Read-only. |
-| `quantityReserved` | number | Material set aside for the owner, in base units. Never negative. Read-only. |
+| `quantityReserved` | decimal string | Material set aside for the owner, in base units. Never negative. Read-only. |
 | `isArchived` | boolean | Read-only. |
 
 Each row is one item set aside for one owner: exactly one of `deliverableId` (an order) or `projectId`. `quantityReserved` is the balance. It changes only by logged moves (reserve, release, draw, a move between owners), never by setting a figure, and a reversal undoes the logged draws. An order's reserve takes material out of its project's reservation, so the two never claim the same units. A fully drawn reservation is a balance of 0; the row has no consumed quantity and no status.

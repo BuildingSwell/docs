@@ -25,13 +25,13 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `routeDeliverableId` | uuid \| null | Optional on create; see constraints below. |
 | `orderDeliverableId` | uuid \| null | Optional on create; see constraints below. |
 | `scaling` | string | `per_unit`, `per_order`. Defaults to `per_unit`. A route's output must be `per_unit`: `400 "A part a route makes is per unit of an order made from it, so its Scaling is Per unit."` Optional on create. |
-| `producedPerUnit` | number \| null | Optional on create; see constraints below. |
-| `quantity` | number \| null | Optional on create; see constraints below. |
-| `quantityActual` | number | What has been made. Written by production, not by create or edit: a call that sets it to anything but its current value (0 on a new row) is refused `400 "Made can't be set directly. Record it from production (complete the stage, or record a count for parts that aren't stocked)."` |
+| `producedPerUnit` | decimal string \| null | Optional on create; see constraints below. |
+| `quantity` | decimal string \| null | Optional on create; see constraints below. |
+| `quantityActual` | decimal string | What has been made. Written by production, not by create or edit: a call that sets it to anything but its current value (0 on a new row) is refused `400 "Made can't be set directly. Record it from production (complete the stage, or record a count for parts that aren't stocked)."` |
 | `locationId` | uuid \| null | Optional on create; see constraints below. |
 | `unitMeasureId` | uuid \| null | Optional on create; see constraints below. |
 | `source` | string | `manual`, `route_template`, `adhoc`. Optional on create; see constraints below. |
-| `sortOrder` | number | Optional on create; see constraints below. |
+| `sortOrder` | decimal string | Optional on create; see constraints below. |
 | `notes` | string \| null | Optional on create; see constraints below. |
 | `metadata` | object | Optional on create; see constraints below. |
 

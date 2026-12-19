@@ -20,9 +20,9 @@ The standard list, single-record read, query, count, and group-and-count endpoin
 | `itemId` | uuid | Immutable after posting. |
 | `shopId` | uuid | Immutable after posting. |
 | `type` | string | `receipt`, `consume`, `transfer`, `adjust`, `produce`, `ship`, `return`. Immutable after posting. |
-| `quantity` | number | Immutable after posting. |
+| `quantity` | decimal string | Immutable after posting. |
 | `unitMeasureId` | uuid \| null | Immutable after posting. |
-| `unitCost` | number \| null | Immutable after posting. |
+| `unitCost` | decimal string \| null | Immutable after posting. |
 | `fromLocationId` | uuid \| null | Immutable after posting. |
 | `toLocationId` | uuid \| null | Immutable after posting. |
 | `deliverableId` | uuid \| null | Immutable after posting. |

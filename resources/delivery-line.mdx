@@ -22,10 +22,10 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `deliveryId` | uuid | Required on create. |
 | `itemId` | uuid \| null | Optional on create; see constraints below. |
 | `deliverableId` | uuid \| null | Optional on create; see constraints below. |
-| `quantityExpected` | number | Optional on create; see constraints below. |
-| `quantityActual` | number \| null | Optional on create; see constraints below. |
+| `quantityExpected` | decimal string | Optional on create; see constraints below. |
+| `quantityActual` | decimal string \| null | Optional on create; see constraints below. |
 | `unitMeasureId` | uuid \| null | Optional on create; see constraints below. |
-| `unitCost` | number \| null | Optional on create; see constraints below. |
+| `unitCost` | decimal string \| null | Optional on create; see constraints below. |
 | `locationId` | uuid \| null | Optional on create; see constraints below. |
 | `loadStopId` | uuid \| null | Optional on create; see constraints below. |
 | `unloadStopId` | uuid \| null | Optional on create; see constraints below. |
@@ -38,12 +38,12 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `projectId` | uuid \| null | The project the line is for. Optional on create; see constraints below. |
 | `orderDeliverableId` | uuid \| null | The order (`type` `order` deliverable) the line is for. Optional on create; see constraints below. |
 | `releaseNumber` | string \| null | The buyer's release number this line was scheduled under. Trimmed, at most 100 characters. Optional on create. |
-| `quantityCounted` | number \| null | What the truck count found, in base units. `null` means not counted yet. Read-only. |
-| `quantityDamaged` | number | Counted damaged, in base units. Read-only. |
-| `quantityHeld` | number | Held, in base units. Read-only. |
-| `quantityRefused` | number | Refused, in base units. Read-only. |
-| `quantityActualBase` | number \| null | `quantityActual` in the item's base unit, frozen at each acceptance. Read-only. |
-| `quantitySlip` | number \| null | What the packing slip says shipped, in the line's unit. Read-only. |
+| `quantityCounted` | decimal string \| null | What the truck count found, in base units. `null` means not counted yet. Read-only. |
+| `quantityDamaged` | decimal string | Counted damaged, in base units. Read-only. |
+| `quantityHeld` | decimal string | Held, in base units. Read-only. |
+| `quantityRefused` | decimal string | Refused, in base units. Read-only. |
+| `quantityActualBase` | decimal string \| null | `quantityActual` in the item's base unit, frozen at each acceptance. Read-only. |
+| `quantitySlip` | decimal string \| null | What the packing slip says shipped, in the line's unit. Read-only. |
 | `countedById` | uuid \| null | Who counted the line. Read-only. |
 | `countedAt` | date-time \| null | When it was counted. Read-only. |
 | `reconciledAt` | date-time \| null | Set by any reconcile action. Read-only. |
