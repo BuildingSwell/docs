@@ -58,7 +58,8 @@ POST /organization-member
 Pass `name` as well to set the display name on a brand-new account.
 
 If no account exists for that email, one is created. Either way an invitation goes
-out and `appUser.status` stays `pending` until the person accepts.
+out and `appUser.status` stays `pending` until the person accepts. It answers `201`
+with `{ "value": <member> }`.
 
 Resend it if the first one was missed:
 

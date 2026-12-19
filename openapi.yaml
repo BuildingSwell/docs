@@ -2679,7 +2679,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/DeliverableWorkSessionCreate'
       responses:
-        '200':
+        '201':
           description: The created work session. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -3248,7 +3248,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/DeliverableDependencyCreate'
       responses:
-        '200':
+        '201':
           description: The created dependency. An array request returns `values` instead of `value`.
           content:
             application/json:
@@ -3560,7 +3560,7 @@ paths:
     get:
       tags:
       - Dependencies
-      summary: Get dependencies in a subtree
+      summary: Get the dependencies of a node's whole tree
       description: Return every dependency link in the tree this node belongs to, under its root, whichever node of the tree you name.
       parameters:
       - $ref: '#/components/parameters/id'
@@ -7464,7 +7464,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
-        '200':
+        '201':
           description: The new role.
           content:
             application/json:
@@ -26997,8 +26997,6 @@ components:
         sourceQuantity:
           type: string
           format: decimal
-          minimum: 0
-          maximum: 1000000000
           description: Ordered, in the line's unit.
         sourceUnit:
           type: string
@@ -27006,14 +27004,11 @@ components:
         baseUnitsPerSourceUnit:
           type: string
           format: decimal
-          exclusiveMinimum: true
-          minimum: 0
           nullable: true
           description: "Conversion: base units in one unit of the line. Setting it confirms it; null clears it."
         unitPrice:
           type: string
           format: decimal
-          minimum: 0
           nullable: true
           description: Price per line unit. Absent from every answer without View costs.
         needByDate:
@@ -27023,8 +27018,6 @@ components:
         closedShortQuantity:
           type: string
           format: decimal
-          minimum: 0
-          maximum: 1000000000
         closedShortReason:
           type: string
           enum:
@@ -27053,8 +27046,6 @@ components:
         backorderedQuantity:
           type: string
           format: decimal
-          minimum: 0
-          maximum: 1000000000
         backorderDate:
           type: string
           format: date-time
@@ -27355,8 +27346,6 @@ components:
         quantity:
           type: string
           format: decimal
-          exclusiveMinimum: true
-          minimum: 0
           description: Base units of the line's material.
     PurchaseOrderLineLinkCreate:
       type: object
@@ -28416,7 +28405,6 @@ components:
         quantityExpected:
           type: string
           format: decimal
-          minimum: 0
         quantityActual:
           type: string
           format: decimal
