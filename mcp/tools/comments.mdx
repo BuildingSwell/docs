@@ -27,13 +27,14 @@ The Comments group has one tool, `bswl_create_deliverable_comments`, and it writ
 
 ### A comment is posted only where the key can read
 
-A person writes comments with the **Discussion** permission, and only on records they can read. A comment on a deliverable the key can't read is refused as not found:
+A person writes comments with the **Discussion** permission, and only on records they can read. A key without `comment` create gets the first refusal. A comment on a deliverable the key can't read, or on an id that no record has, gets the second:
 
 ```text
+403 "Action 'create' not allowed on comment"
 404 "Record not found"
 ```
 
-The same refusal covers an id that no record has.
+A `deliverableId` that isn't a UUID gets a `400` validation refusal instead.
 
 ### A comment needs text or an attachment
 
@@ -146,8 +147,9 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what that call 
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_create_deliverable_comments` | `POST /comment`, once per comment | `comment` create (**Discussion** create), and read access to the deliverable (the module that reads its type, such as **Orders** read) | `400 "Either text or at least one attachment is required"`; `404 "Record not found"`; the call's own refusal in the comment's `error` |
+| `bswl_create_deliverable_comments` | `POST /comment`, once per comment | `comment` create (**Discussion** create), and read access to the deliverable (the module that reads its type, such as **Orders** read) | `403 "Action 'create' not allowed on comment"`; `400 "Either text or at least one attachment is required"`; `404 "Record not found"`; `400` for a `deliverableId` that isn't a UUID; the call's own refusal in the comment's `error` |
 
+{/* api-check: code 403 "Action 'create' not allowed on comment" -- packages/server/src/core/model/index.ts (checkCreateAuthorization, through the factory POST in packages/server/src/features/comment/router.ts) */}
 {/* api-check: skip 400 "Unknown comment channel: <type>" -- the tool always sends the channel type deliverable */}
 
 A failed comment is reported in its `outcomes` entry, and the call as a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).

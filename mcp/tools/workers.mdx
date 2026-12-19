@@ -29,7 +29,7 @@ When a worker read is denied or fails, `bswl_resolve_people` fails the whole cal
 
 ### Archived workers are left out
 
-`bswl_search_workers` leaves archived workers out unless you send `includeArchived: true`. `bswl_resolve_people` searches without archived workers, and reads worker ids as they are.
+`bswl_search_workers` leaves archived workers out unless you send `includeArchived: true`. `bswl_resolve_people` searches without archived workers, and an archived worker's id resolves as `not-found`. `bswl_get_worker` answers `404` for an archived worker's id too.
 
 ### A tool reads only what its key can read
 
@@ -55,11 +55,11 @@ Reads one worker by id. It reads. It answers `ok`, `status`, `body` and the link
 | -------- | ---- | ----- |
 | `id` | string, required | The worker's id. |
 
-Refused with `404 "No worker with that id."` for an id that isn't there or that the key can't read.
+Refused with `404 "No worker with that id."` for an id that isn't there, that the key can't read, or of an archived worker.
 
 ### bswl_resolve_people
 
-Resolves names to worker ids, worker ids to names, or both. It reads. For each name it searches 10 workers and answers `byName`, a list of `{ query, status, matches }` with each match compact. For each id it answers `byId`, a list of compact workers, or `{ id, status: "not-found" }` for an id that isn't there. A part you don't send is left out of the answer.
+Resolves names to worker ids, worker ids to names, or both. It reads. For each name it searches 10 workers and answers `byName`, a list of `{ query, status, matches }` with each match compact. For each id it answers `byId`, a list of compact workers, or `{ id, status: "not-found" }` for an id that isn't there or of an archived worker. A part you don't send is left out of the answer.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |

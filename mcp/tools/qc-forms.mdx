@@ -74,6 +74,7 @@ A publish refuses a draft that can't work, and says nothing was published:
 ```text
 400 "The draft has no questions yet. Add questions before publishing. Nothing was published."
 400 "The draft isn't ready to publish. <question>: <problems>. <what to do> Nothing was published."
+400 "This draft is too large for chat to read in full, so chat cannot safely replace or publish its questions. Use the form editor. No changes were saved."
 ```
 
 A question with a malformed validation rule is refused by name. A question that holds settings these tools can't write (another question type, validation rules, units, media) can be kept or removed by the tools, and completed only in the form editor.

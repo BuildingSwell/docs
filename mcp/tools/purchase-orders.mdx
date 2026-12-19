@@ -92,12 +92,13 @@ The organization has more purchase orders than one lookup reads, so the PO numbe
 The organization has more purchase orders than one lookup reads, and none read so far is numbered <number>. Ask the user for the vendor, find it with bswl_query_purchase_orders by number and vendor, then use its id.
 ```
 
-It also refuses a number it can't find, a number that names several purchase orders, and an id that names none:
+It also refuses a number it can't find, a number that names several purchase orders, and an id it can't read:
 
 ```text
 No purchase order is numbered <number>. Check the number with the user, or look it up with bswl_query_purchase_orders by vendor.
-<n> purchase orders are numbered <number>: <number (vendor, id), ...>. Ask the user which one, then use its id.
-No purchase order has the id <id>.
+<n> purchase orders are numbered <number>: <number> (<vendor>, id <id>); <number> (<vendor>, id <id>). Ask the user which one, then use its id.
+Reading the purchase order failed: No purchase_order with that id.
+Reading the purchase order was refused (403): this organization doesn't have Purchasing, or this account can't use it. Say so; don't retry.
 ```
 
 ## The tools
@@ -193,7 +194,7 @@ That delivery has no expected date. Give expectedDate, or set the delivery's dat
 This purchase order has no receiving default. Ask the user where the delivery is received (bswl_query_locations), then name it in receivingLocation. Nothing was changed.
 How this purchase order's lines are shared between owners could not be read, so nothing was scheduled. Try again.
 No location matches "<term>". Ask the user which location it is. Nothing was changed.
-"<term>" matches <n> locations: <name (code, type, id), ...>. Ask the user which one, then pass its code or id. Nothing was changed.
+"<term>" matches <n> locations: <name> (code <code>, <type>, id <id>); <name> (code <code>, <type>, id <id>). Ask the user which one, then pass its code or id. Nothing was changed.
 No location has the id <id>. Nothing was changed.
 The location could not be read: <error>. Nothing was changed.
 ```
@@ -280,7 +281,7 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 | ---- | ----- | ---------- | ------------ |
 | `bswl_query_purchase_orders` | `POST /vendor/query` when you send `vendor`, then `POST /purchase-order/query` | `purchase_order` read (**Purchasing** module); `vendor` read for `vendor` | `403 "Access denied to {subject}"`, the subject being `purchase_order`; `403 "Purchasing is not enabled for this organization."` |
 | `bswl_get_purchase_order` | `GET /purchase-order/{id}` or `POST /purchase-order/query`, `GET /purchase-order/open-lines`, `GET /purchase-order/{id}/quantities` | `purchase_order` read and `purchase_order_line` read (**Purchasing** module) | `404 "No purchase_order with that id."`; `403 "Access denied to {subject}"`, the subject being `purchase_order`; `403 "Action 'read' not allowed on purchase_order_line"`; `403 "Purchasing is not enabled for this organization."` |
-| `bswl_get_purchasing_coverage` | `GET /purchase-order/by-owner?orderId=` or `?projectId=` | `deliverable` read with `orderId` (**Orders** module, with **Projects** read and **Departments** read); `project_v2` read with `projectId` (**Projects** module) | `400 "Pass an orderId or a projectId."`; `404 "Order not found."`; `404 "Project not found."`; `403 "Access denied to {subject}"`, the subject being `deliverable` or `project_v2`; `403 "No project access"` and `403 "No shop access"` for an order; `403 "Purchasing is not enabled for this organization."` |
+| `bswl_get_purchasing_coverage` | `GET /purchase-order/by-owner?orderId=` or `?projectId=` | `deliverable` read with `orderId` (**Orders** module, with **Projects** read and **Departments** read); `project_v2` read with `projectId` (**Projects** module) | `400 "Pass an orderId or a projectId."`; `404 "Order not found."`; `404 "Project not found."`; `403 "Action 'read' not allowed on deliverable"` with `orderId`; `403 "Action 'read' not allowed on project_v2"` with `projectId`; `403 "No project access"` and `403 "No shop access"` for an order; `403 "Purchasing is not enabled for this organization."` |
 | `bswl_preview_po_acknowledgment` | the PO and line reads of `bswl_get_purchase_order`, then `POST /purchase-order/acknowledgments/preview` | `purchase_order_line` update (**Purchasing** module) and the reads of `bswl_get_purchase_order` | `400 "That purchase order line doesn't exist."`; `400 "At most {n} of line {no} can be backordered. The rest has arrived, is closed short, or is on a truck that is moving or being counted."`; `403 "Action 'update' not allowed on purchase_order_line"` |
 | `bswl_record_po_acknowledgment` | the PO and line reads of `bswl_get_purchase_order`, then `POST /purchase-order/acknowledgments` | `purchase_order_line` update (**Purchasing** module); `delivery` update to date a delivery (**Logistics** or **Materials** module); the reads of `bswl_get_purchase_order` | `400 "That purchase order line doesn't exist."`; `400 "At most {n} of line {no} can be backordered. The rest has arrived, is closed short, or is on a truck that is moving or being counted."`; `403 "Action 'update' not allowed on purchase_order_line"` |
 | `bswl_schedule_po_delivery` | the PO, line and owner reads, `GET /purchase-order/{id}/schedule-defaults`, `GET /delivery/{id}` or `POST /location/query`, then `POST /purchase-order/schedule` | `purchase_order_line` update (**Purchasing** module), and `delivery` create (or `delivery` read and update on `deliveryId`) (**Logistics** or **Materials** module); `location` read for `receivingLocation`; `purchase_order` read for the schedule defaults | `403 "Action 'create' not allowed on delivery"` for a new delivery; with `deliveryId`, `403 "Access denied to delivery"` and `404 "No delivery with that id."` from its read, then `403 "Action 'update' not allowed on delivery"` or `403 "Access denied: 'update' not permitted on this delivery"`; `400 "Choose where the delivery goes before scheduling it."`; `400 "Pick at least one line to schedule."`; `400 "Schedule a quantity above zero on each line."`; `400 "Only a will-call pickup has a collector."`; `400 "A purchase order line to schedule doesn't exist."`; `400 "{sku} on PO {number} isn't on order, so it can't be scheduled."`; `400 "Match {sku} on PO {number} to a material and confirm its unit conversion before scheduling it."`; `400 "A delivery comes from one vendor. Schedule each vendor's lines separately."`; `400 "Only {n} of {sku} on PO {number} is unscheduled for {owner}, so {n} can't be scheduled."`; `400 "That delivery doesn't exist."`; `400 "Lines can only be added to an Expected inbound delivery."`; `400 "That delivery comes from another vendor. Add lines only to an Expected delivery from the same vendor."`; `400 "That delivery goes to another destination."`; `400 "Counting has started on that delivery. Schedule onto another one."`; `403 "Action 'update' not allowed on purchase_order_line"` |
@@ -294,6 +295,8 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 {/* api-check: skip 404 "Purchase order not found." -- the tool ignores a failed schedule-defaults read and asks for receivingLocation instead */}
 {/* api-check: code 403 "Action 'create' not allowed on delivery" -- packages/server/src/features/purchase-order/scheduling.router.ts (Delivery.assertCanCreate; text built in packages/server/src/core/model/index.ts) */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this delivery" -- packages/server/src/features/purchase-order/scheduling.router.ts (Delivery.assertCanUpdateEntity; text built in packages/server/src/core/model/index.ts) */}
+{/* api-check: code 403 "Action 'read' not allowed on deliverable" -- packages/server/src/features/purchase-order/read.router.ts (validatedOwnerQuery, Deliverable.assertCanRead; text built in packages/server/src/core/model/index.ts) */}
+{/* api-check: code 403 "Action 'read' not allowed on project_v2" -- packages/server/src/features/purchase-order/read.router.ts (validatedOwnerQuery, Project.assertCanRead; text built in packages/server/src/core/model/index.ts) */}
 {/* api-check: code 404 "No purchase_order with that id." -- packages/server/src/platform/api/factory/index.ts */}
 {/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
@@ -303,6 +306,8 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 {/* api-check: code 403 "Action 'read' not allowed on purchase_order_line" -- packages/server/src/features/purchase-order/read.router.ts (open-lines gate, PurchaseOrderLine.assertCanRead) */}
 {/* api-check: skip 400 "Pass an orderId or a projectId." -- the tool's input requires exactly one of orderId or projectId */}
 {/* api-check: code 403 "Action 'update' not allowed on purchase_order_line" -- packages/server/src/features/purchase-order/acknowledgment.router.ts and scheduling.router.ts (gate, then PurchaseOrderLine.assertCanUpdate; text built in packages/server/src/core/model/index.ts) */}
+
+A read a tool makes, as opposed to its write, comes back wrapped: any `403` as `<what> was refused (403): this organization doesn't have Purchasing, or this account can't use it. Say so; don't retry.`, and any other refusal as `<what> failed: <error>.`, such as `Reading that delivery failed: No delivery with that id.`
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 

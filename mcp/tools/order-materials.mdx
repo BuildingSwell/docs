@@ -44,13 +44,13 @@ A failed call is a tool result with `isError: true`. An argument the tool doesn'
 
 ### bswl_get_order_materials
 
-Reads the materials of one order or route. It reads. Up to 50 lines and parts are listed; `moreMaterials` and `moreParts` count the rest.
+Reads the materials of one order or route. It reads. Up to 50 lines and parts are listed; `moreMaterials` and `moreParts` count the rest. `progress` also stops at 50 materials, with no count of the rest.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
 | `orderId` | UUID, optional | The order's id, as `bswl_search_work` returns it. Send this or `routeId`. |
 | `routeId` | UUID, optional | The route's id, as `bswl_search_routes` returns it. Send this or `orderId`. |
-| `search` | string 1 to 100, optional | Only the materials and parts whose SKU or name holds this text. |
+| `search` | string 1 to 100, optional | Only the materials and parts whose SKU or name holds this text, in `materials`, `parts` and `progress`. |
 
 It answers `order` or `route` (`id`, `name`, `bswlPath`, and an order's `quantity`), `materials`, `parts` and, for an order, `progress`.
 

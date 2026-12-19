@@ -23,7 +23,7 @@ The Work group has two read tools: `bswl_search_work` and `bswl_summarize_work`.
 
 ### Risk reads the due date and the planned end
 
-A node's risk is the first of these that applies. **On Hold**: its status is On Hold. No risk at all: its status is Closed. **Late**: it isn't Done and now is past its date, its due date, else its planned end. **At Risk**: an order, phase, component or stage that isn't Done, whose planned end is after its own due date, or that has a Late child. **No Risk**: anything else. Late work with no `dueDate` is past its scheduled end, not past due, so say "past scheduled end" and not "overdue". For counts of work past a due date that is set, use `groupBy` `dueBucket`.
+A node's risk is the first of these that applies. **On Hold**: its status is On Hold. No risk at all: its status is Closed. **Late**: it isn't Done and now is a day or more past its date, its due date, else its planned end. **At Risk**: work less than a day past its date, with `riskNote` "Due today"; or an order, phase, component or stage that isn't Done, whose planned end is after its own due date, or that has a Late child. **No Risk**: anything else. Late work with no `dueDate` is past its scheduled end, not past due, so say "past scheduled end" and not "overdue". For counts of work past a due date that is set, use `groupBy` `dueBucket`.
 
 ### Work is orders unless you say otherwise
 
@@ -41,11 +41,11 @@ Both tools read `deliverable` records, so the key also needs **Projects** read a
 
 ### bswl_search_work
 
-Finds work as compact rows. It reads. Each item carries `id`, `name`, `identifier`, `type`, `quantity`, `status`, `progressPercent`, `risk`, `riskNote`, `bswlPath`, `rootParentId`, `project` (`id` and `name`), `dueDate`, `scheduledEndDate`, `daysOverdue`, `currentPhases`, `currentStageMasterIds`, `assignedWorkers` and `updatedAt`. The answer has `ok`, `filter` (the filter it ran), `page`, `count`, `hasMore` and `items`. It resolves project and worker names with one read each unless you send `resolveNames: false`. With `compact: false` it answers raw `values` instead of `items`.
+Finds work as compact rows. It reads. Each item carries `id`, `name`, `identifier`, `type`, `quantity`, `status`, `progressPercent`, `risk`, `riskNote`, `bswlPath`, `rootParentId`, `project` (`id` and `name`), `dueDate`, `scheduledEndDate`, `daysOverdue`, `currentPhases`, `currentStageMasterIds`, `assignedWorkers` and `updatedAt`. The answer has `ok`, `filter` (the filter it ran), `page`, `count`, `hasMore` and `items`. It resolves project and worker names with one read each unless you send `resolveNames: false`, which leaves `assignedWorkers` as ids only; a name read that fails leaves the names out without an error. With `compact: false` it answers raw `values` instead of `items`.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
-| `status` | string or array of strings, optional | Only these `progress.status` values. Done work is left out when none is given and `includeDone` isn't `true`. |
+| `status` | string or array of strings, optional | Only these `progress.status` values. Done work is left out when none is given and `includeDone` isn't `true`; Closed work stays in, at risk `no-risk`. |
 | `risk` | `late`, `at-risk`, `on-hold` or `no-risk`, or an array, optional | Only work at this risk. |
 | `type` | string or array of strings, optional | Only these `deliverable` types. Orders when left out. |
 | `projectId` | string, optional | Only work of this project. |
@@ -69,7 +69,7 @@ Counts a filtered set of work grouped by one dimension. It reads. It takes the s
 | `groupBy` | Groups |
 | --------- | ------ |
 | `risk` | `late`, `at-risk`, `on-hold`, `no-risk`. `late` includes work past its scheduled end with no due date, so never report it as overdue. |
-| `status` | `waiting`, `todo`, `wip`, `rework`, `on-hold`, `done`. The filters leave out the `status` and `includeDone` you send. |
+| `status` | `waiting`, `todo`, `wip`, `rework`, `on-hold`, `done`. The filters leave out the `status` and `includeDone` you send. Closed work has no group but counts in `total`, so the groups can add up to less. |
 | `dueBucket` | `overdue` (past a due date that is set) and `no-due-date`. |
 | `project`, `phase`, `stage`, `worker` | One group per id or name found in the sample. |
 
@@ -154,7 +154,7 @@ Each tool calls `/api/v2` with the caller's own key. A failed call is a tool res
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
 | `bswl_search_work` | `POST /deliverable/query`, then `POST /project/query` and `POST /worker/query` to name them | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | `{ ok: false, status, error, filter }` carrying the read's own refusal; `403 "No project access"`; `403 "No shop access"` |
-| `bswl_summarize_work` | `POST /deliverable/count` for `risk`, `status` and `dueBucket`; `POST /deliverable/query`, `POST /project/query` and `POST /worker/query` for the entity groupings | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | none: it never answers `ok: false`. A read it can't make counts as 0 for `risk`, `status` and `dueBucket`, and sets `partial: true` for the entity groupings |
+| `bswl_summarize_work` | `POST /deliverable/count` for `risk`, `status` and `dueBucket`; `POST /deliverable/query`, `POST /project/query` and `POST /worker/query` for the entity groupings | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | none for a refused read: a read it can't make counts as 0 for `risk`, `status` and `dueBucket`, and sets `partial: true` for the entity groupings. Any other error answers `{ ok: false, error }` with `isError: true` |
 
 ## Related
 

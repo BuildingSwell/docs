@@ -54,7 +54,7 @@ Reads one `deliverable` by id. It reads. By default it answers a compact item, a
 
 ### bswl_get_deliverable_activity
 
-Reads the comments, notes and documents attached to one `deliverable`, in one call. It reads. Comments are read by `channelId` (the deliverable's id), notes by `deliverableId`, and documents are those linked to the deliverable. A kind whose read failed is listed in `failed` with its `status` and `error`, and has no list, so an empty list always means none. When only some kinds failed the answer carries `partial: true`.
+Reads the comments, notes and documents attached to one `deliverable`, in one call. It reads. Comments are read by `channelId` (the deliverable's id), notes by `deliverableId`, and documents are those linked to the deliverable. A kind whose read failed is listed in `failed` with its `status` and `error`, and has no list. When only some kinds failed the answer carries `partial: true`. An empty list doesn't always mean none: comments and notes on a deliverable the key can't read are left out, not refused, so an unreachable `deliverableId` answers `ok: true` with empty lists unless `includeDeliverable` is `true`, which adds the deliverable's `404` to `failed`.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -95,7 +95,7 @@ Runs a paginated read of `deliverable` records. It reads. It answers compact ite
 
 ### bswl_get_order_tree
 
-Reads the tree under a root `deliverable` as a flat list of compact nodes that keep `parentId`. It reads. Call it before a progress write, to find the exact node id. The compact answer carries `count` and `items`, each with its assigned workers by name; it reads the whole tree (up to 9,999 nodes), ordered by creation. With `compact: false` it answers the raw `values` and `totalCount`.
+Reads the tree under a root `deliverable` as a flat list of compact nodes that keep `parentId`. It reads. Call it before a progress write, to find the exact node id. The compact answer carries `count` and `items`, each with its assigned workers by name; it reads the whole tree (up to 9,999 nodes), ordered by creation, and has no `hasMore`, so a larger tree is cut off without saying so. With `compact: false` it answers the raw `values` and `totalCount`.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -123,7 +123,7 @@ Reads one project by id. It reads. It answers `value`, the project, with `bswlPa
 
 ### bswl_query_deliveries
 
-Finds deliveries. It reads. With `vendor`, `poNumber`, `status` or `direction` it lists the matches, among them `vendorName`, `bswlPath` and `purchaseOrderNumbers`; `vendor` also adds `vendors`, the vendors the name matched. A vendor name that matches no vendor answers `values: []` and a `note`. A `poNumber` is compared however the document prints it, on the delivery or on any of its lines' purchase orders. When no delivery has that number and the organization has Purchasing, the answer says `purchasing: true` and `canImportPurchaseOrders`. With none of those four, it runs `query` as a raw query and adds `expectedDay` to each row.
+Finds deliveries. It reads. With `vendor`, `poNumber`, `status` or `direction` it lists the matches, among them `vendorName`, `bswlPath` and `purchaseOrderNumbers`; `vendor` also adds `vendors`, the vendors the name matched. A vendor name that matches no vendor answers `values: []` and a `note`. A `poNumber` is compared however the document prints it, on the delivery or on any of its lines' purchase orders. When no delivery has that number and the organization has Purchasing, the answer says `purchasing: true` and `canImportPurchaseOrders`. With any of the four it reads only live deliveries, and with `poNumber` up to 5 pages of 100, adding `hasMore` and a `note` when more remain. With none of those four, it runs `query` as a raw query and adds `expectedDay` to each row.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -135,7 +135,7 @@ Finds deliveries. It reads. With `vendor`, `poNumber`, `status` or `direction` i
 
 ### bswl_get_delivery
 
-Reads one delivery by id. It reads. It answers `value`, the delivery with `expectedDay` and `bswlPath` added.
+Reads one delivery by id. It reads. It answers `value`, the delivery with `expectedDay` and `bswlPath` added. `expectedDay` can be left out when the read of its location fails, as it does without `location` read (**Locations** or **Materials** module).
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -300,19 +300,19 @@ The tool adds `expectedDay` when the delivery has an `expectedDate`, and `bswlPa
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Projects** read and **Departments** read (see Rules); the delivery reads need **Logistics** read only. A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Projects** read and **Departments** read (see Rules); the delivery reads need **Logistics** or **Materials** read. A tool that names assigned people keeps each person's `id` with `name: null` when the worker read fails. A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
 | `bswl_get_deliverable` | `GET /deliverable/{id}`, and one `POST /worker/query` to name the assigned people | `deliverable` read (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Projects** read; **Departments** read; **People** read to name people | `404 "No deliverable with that id."`; `403 "No project access"`; `403 "No shop access"` |
-| `bswl_get_deliverable_activity` | `POST /comment/query`, `POST /note/query`, `POST /document/query`, and `GET /deliverable/{id}` with `includeDeliverable` | **Discussion** read for comments, and `deliverable` read on the parent for comments and notes (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Documents** read for documents; **Projects** read; **Departments** read | the failing kind's own refusal in `failed`; `403 "No project access"`; `403 "No shop access"` |
+| `bswl_get_deliverable_activity` | `POST /comment/query`, `POST /note/query`, `POST /document/query`, and `GET /deliverable/{id}` with `includeDeliverable` | **Discussion** read for comments, and `deliverable` read on the parent for comments and notes (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Documents** read for documents; **Projects** read; **Departments** read | the failing kind's own refusal in `failed`, among them `403 "No project access"` and `403 "No shop access"` for notes or the deliverable; comments on a parent the key can't read are left out, never refused |
 | `bswl_search_stages` | `POST /stage/query` | **Stages** read (it includes **Departments** read) | the call's own refusal in `error` |
 | `bswl_query_deliverables` | `POST /deliverable/query`, and one `POST /worker/query` with `detail` | `deliverable` read (**Orders**, **Routes**, **View requests** or **Manage estimates**); **Projects** read; **Departments** read | `403 "No project access"`; `403 "No shop access"` |
 | `bswl_get_order_tree` | `GET /deliverable/{id}/hierarchy`, and one `POST /worker/query` to name the assigned people | `deliverable` read (**Orders** read); **Projects** read; **Departments** read | `404 "Deliverable not found"`; `403 "No project access"`; `403 "No shop access"` |
 | `bswl_query_projects` | `POST /project/query` | **Projects** read | the call's own refusal in `error` |
 | `bswl_get_project` | `GET /project/{id}` | **Projects** read | `404 "No project_v2 with that id."` |
-| `bswl_query_deliveries` | `POST /delivery/query`, and with a filter `POST /vendor/query`, `POST /location/query` and `GET /import-draft/contracts` | **Logistics** read (which needs `deliverable` read from another module); **Vendors** read with `vendor` | the call's own refusal in `error` |
-| `bswl_get_delivery` | `GET /delivery/{id}`, and a location read for `expectedDay` | **Logistics** read | `404 "No delivery with that id."` |
+| `bswl_query_deliveries` | `POST /delivery/query`, and with a filter `POST /vendor/query`, `POST /location/query` and `GET /import-draft/contracts` | **Logistics** read (which needs `deliverable` read from another module) or **Materials** read; **Vendors** read with `vendor` | the call's own refusal in `error` |
+| `bswl_get_delivery` | `GET /delivery/{id}`, and a location read for `expectedDay` | **Logistics** or **Materials** read; `location` read for `expectedDay` | `404 "No delivery with that id."` |
 
 ## Related
 
