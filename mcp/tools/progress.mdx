@@ -39,15 +39,13 @@ An action needs `deliverable` update on the target (**Orders** update). A key wi
 403 "Access denied: 'update' not permitted on this deliverable"
 ```
 
-### Only an order advances
+### Work under an unreleased request or estimate takes no progress
 
 An action on a node under a request or an estimate is refused until it is approved or won:
 
 ```text
 400 "Approve this request or mark this estimate won before work can start."
 ```
-
-Routes, overhead and the other roots take no progress.
 
 ### Start marks the first startable step Started
 

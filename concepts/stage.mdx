@@ -381,7 +381,7 @@ a feature switch.
 | Match names, creating the missing ones | `POST /stage/resolve` | Any **Stages** write, and `stage` read; `stage` create to make one | `403 "Forbidden"`; `403 "Access denied to stage"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
 | Create Stage Masters | `POST /stage`, one object or an array | **Stages** (`stage` create) | `403 "Forbidden"`; `409 "Stage with that name already exists."` for one object; `409 "A resource with these values already exists."` for an array; `400 "Please enter a Stage Name."`; `400 "Cost code cannot be empty."` |
 | Edit, rename or restore | `PATCH /stage/{id}` | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `404 "Stage with id <id> not found"`, or `404 "Entity with id <id> not found"` when the body has `isArchived`; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
-| Archive | `DELETE /stage/{id}` | **Stages** (`stage` delete) | `403 "Forbidden"`; `400 "Can't update an archived stage."`; `404 "Entity with id <id> not found"` |
+| Archive | `DELETE /stage/{id}` | **Stages** (`stage` delete) | `403 "Forbidden"`; `403 "Action 'delete' not allowed on stage"`; `403 "Access denied: 'delete' not permitted on this stage"`; `400 "Can't update an archived stage."`; `404 "Entity with id <id> not found"` |
 | Delete many | `DELETE /stage/bulk` | Any **Stages** write | `403 "Not allowed to delete many records."` |
 | List or read steps | `GET /stage-step`, `POST /stage-step/query`, `GET /stage-step/{id}` | **Stages** (`stage_step` read), on a stage you can read | `403 "Access denied to stage_step"`; `404 "No stage_step with that id."` for an unknown id on `GET /stage-step/{id}` |
 | Add a step | `POST /stage-step` | **Stages** (`stage_step` create) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access."`; `409 "A step with that name already exists."`; `400 "Please enter a Step Name."`; `400 "Parameter value must be provided."` |
@@ -400,6 +400,8 @@ return archived ones too.
 {/* api-check: code 403 "Action 'create' not allowed on stage" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Action 'update' not allowed on stage" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'delete' not allowed on stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this stage" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Cannot create: data does not satisfy create permissions for stage" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 404 "Stage with id <id> not found" -- packages/server/src/features/stage/model.ts */}
 {/* api-check: code 404 "Stage not found for deliverable update" -- packages/server/src/features/deliverable/methods/apply-template-stage.ts */}

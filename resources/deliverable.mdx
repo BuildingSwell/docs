@@ -457,7 +457,7 @@ Everything else in the table above is set by BuildingSwell.
 | `identifier` | Optional | Yes |
 | `name` | Required | Yes |
 | `isArchived` | Optional | Yes |
-| `type` | Required | Yes |
+| `type` | Required | No: a different type is refused with `400 "Cannot change the type of a deliverable"` |
 | `quantity` | Optional | Yes |
 | `parentId` | Optional | Yes |
 | `rootParentId` | Optional | Yes |

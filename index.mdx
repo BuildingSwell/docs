@@ -20,7 +20,7 @@ Every request and response is `application/json`.
 <Steps>
   <Step title="Create an API key">
     In the BuildingSwell app, go to **Settings → API Keys**. Your role
-    needs **API Key** create to make one. The secret is shown once, so store it before you close the
+    needs **API Keys** create to make one. A key can't be given permissions you don't have yourself. The secret is shown once, so store it before you close the
     dialog.
   </Step>
   <Step title="Make your first request">
@@ -66,6 +66,10 @@ Every request and response is `application/json`.
   <Card title="Concepts" icon="git-branch" href="/concepts/overview">
     Deliverable writes with the nesting rules enforced. Prefer these over raw
     writes.
+  </Card>
+  <Card title="Connect an AI agent" icon="robot" href="/mcp/connect">
+    The MCP endpoint at `https://app.buildingswell.com/api/v2/mcp` gives an
+    agent the same data through tools, with the same API key.
   </Card>
 </Columns>
 
