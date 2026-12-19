@@ -29,7 +29,7 @@ Phases** on a phase template, **View requests** under a request,
 **Manage estimates** or **View budgets** under an estimate), and also **Projects**
 read and **Departments** read, or it answers `403 "No project access"` or
 `403 "No shop access"`. **Orders**, **View requests**, **Manage estimates** and
-**View budgets** include both; **Routes** and **Template Phases** don't include
+**View budgets** include both; **Routes**, **Template Phases** and **Overhead** don't include
 **Projects** read.
 
 ## Fields
@@ -295,6 +295,9 @@ setting, which is on unless turned off, and answers
 start date needs a node that has started and a finish date a node that is `done`,
 or the call answers `400 "The actual start date can only be edited once work has started"`
 or `400 "The actual completion date can only be edited on a completed deliverable"`.
+Sending neither date answers `400 "No actual dates were provided"`, and a start
+after the finish answers
+`400 "The actual start date can't be after the actual completion date"`.
 
 When the organization sets a form for `rework` or `put-on-hold`, a caller that isn't
 an Integration Hub connector key gets a prompt before the change runs, and nothing

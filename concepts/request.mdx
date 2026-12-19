@@ -100,10 +100,12 @@ A canceled or declined request refuses the calls that update its root (`type`
 `POST /deliverable/archive/batch` or `POST /deliverable/restore/batch` with the root
 among the rows, `POST /deliverable` and `POST /concepts/deliverables` under it,
 `POST /deliverable/move`, and a `PATCH` or `PUT` that changes `parentId` into or out
-of it. Each answers
+of it. An update of the root or a create under it answers
 `400 "This request was canceled and can't be changed."` or
 `400 "This request was declined and can't be changed."`, and the reviewer save
-answers the same message with `409`. Other calls, such as updating a phase under the
+answers the same message with `409`. A move, or a `parentId` change into or out of
+it, answers
+`400 "A canceled or declined request can't be changed, so work can't be moved into or out of it."`. Other calls, such as updating a phase under the
 request or deleting its root, aren't refused for that reason. An approved request is
 an ordinary `order`: only the reviewer save refuses it, with
 `409 "This request was approved, so it can't be changed here."`.
@@ -358,7 +360,7 @@ leaves out a key's user, so a key decides a request only through **Review reques
 Every read of a `deliverable` also needs **Projects** read and **Departments** read,
 or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
 **View requests**, **Manage estimates** and **View budgets** include both;
-**Routes** and **Template Phases** don't include **Projects** read.
+**Routes**, **Template Phases** and **Overhead** don't include **Projects** read.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |

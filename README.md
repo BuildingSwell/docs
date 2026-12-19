@@ -41,7 +41,7 @@ If the Mintlify MCP server is enabled in Cursor Settings, you can use `checkout`
 | `getting-started/` | Auth and rate limits |
 | `guides/` | Querying, responses, standard endpoints |
 | `resources/` | Per-resource field and endpoint docs |
-| `concepts/` | Domain concepts layer |
+| `concepts/` | Concept pages |
 | `api-reference/` | API reference tab overview |
 | `images/logo/` | BuildingSwell logos |
 

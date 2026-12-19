@@ -623,7 +623,7 @@
             ]
           },
           {
-            "group": "Domain concepts",
+            "group": "Concepts",
             "openapi": "openapi.yaml",
             "pages": [
               "GET /concepts",
