@@ -39,9 +39,9 @@ Pick the tool by the question:
 
 `bswl_get_order_labor` answers one row per live order, phase, component or stage, each with whole-subtree totals, so an order row already holds everything under it. Steps have no row, archived nodes have no row, and nothing under an unreleased request or estimate has one. Summing rows across levels counts the same hours once per level, so sum one level only. The tool returns the order's own row apart, as `order`, only when that row is among the rows it read: with no `type` or with `type` `order`. With `type` `phase`, `component` or `stage` there is no `order`.
 
-### Work sessions are logged on stages and steps, never on the order
+### Work sessions are logged on stages and overheads, never on the order
 
-A work session is logged on a stage or step, not on the root order. To total an order's time with `bswl_query_timesheets`, list the order's stage nodes first and pass them as `deliverableIds`. For hours on a whole order or project, call `bswl_summarize_project_hours` once instead of paging entries.
+A work session is logged on a stage or an overhead, not on a step or the root order. To total an order's time with `bswl_query_timesheets`, list the order's stage nodes first and pass them as `deliverableIds`. For hours on a whole order or project, call `bswl_summarize_project_hours` once instead of paging entries.
 
 ### A reader needs the read permission
 

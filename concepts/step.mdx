@@ -136,7 +136,7 @@ to the Stage Master the step is in:
 
 ## Common tasks
 
-Every example uses `https://api.buildingswell.com/api/v2` and an API key in
+Every example uses `https://app.buildingswell.com/api/v2` and an API key in
 `X-API-Key`. Responses are shortened to the fields that matter.
 
 ### Read a Stage Master's steps
@@ -145,8 +145,8 @@ Filter by `stageId`. The list comes back in no fixed order: follow `nextStepId` 
 the first step, the one no other step names, to read the chain.
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/stage-step?filter=stageId%20eq%20'<stageId>'&pageSize=1" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/stage-step?filter=stageId%20eq%20'<stageId>'&pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -174,8 +174,8 @@ curl "https://api.buildingswell.com/api/v2/stage-step?filter=stageId%20eq%20'<st
 The step goes last in the chain.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/stage-step" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/stage-step" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "stageId": "<stageId>", "name": "Fit up", "cycleTimeSec": 1800, "workerCount": 2 }'
 ```
 
@@ -201,8 +201,8 @@ fields `GET /stage-step/{id}` answers:
 ### Move a step in the chain
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/stage-step/<stepId>/move" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/stage-step/<stepId>/move" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "nextStepId": "<otherStepId>" }'
 ```
 
@@ -212,8 +212,8 @@ new order, each shaped as in the list above.
 ### Archive a step
 
 ```bash
-curl -X DELETE "https://api.buildingswell.com/api/v2/stage-step/<stepId>" \
-  -H "X-API-Key: <key>"
+curl -X DELETE "https://app.buildingswell.com/api/v2/stage-step/<stepId>" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers `204` with no body. The step leaves the chain and the default list. Steps
@@ -222,8 +222,8 @@ already copied under stage nodes are not changed.
 ### Find the steps in your trees
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'step'&pageSize=1&select=id,identifier,type,name,quantity,cycleTimeSec,peopleNum,data,parentId,rootParentId" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'step'&pageSize=1&select=id,identifier,type,name,quantity,cycleTimeSec,peopleNum,data,parentId,rootParentId" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -252,8 +252,8 @@ The filter syntax is in [Querying](/guides/querying). To list one stage's steps,
 ### Add a step under a stage node
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/concepts/deliverables" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "type": "step", "name": "Fit up", "parentId": "<stageNodeId>",
         "cycleTimeSec": 1800, "peopleNum": 2 }'
 ```
@@ -268,8 +268,8 @@ Set the Stage Master on a stage node that has no steps. Make the node with `POST
 
 
 ```bash
-curl -X PATCH "https://api.buildingswell.com/api/v2/deliverable/<stageNodeId>" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X PATCH "https://app.buildingswell.com/api/v2/deliverable/<stageNodeId>" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "data": { "stageId": "<stageId>" } }'
 ```
 

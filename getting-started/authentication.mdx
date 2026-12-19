@@ -16,6 +16,15 @@ curl "https://app.buildingswell.com/api/v2/project" \
 
 A missing or invalid key comes back as `401` with `code: "UNAUTHORIZED"`.
 
+The same key in the same header reaches the MCP endpoint at
+`https://app.buildingswell.com/api/v2/mcp`; see
+[Connect an MCP client](/mcp/connect). `/api/v2` and the MCP endpoint never take
+`Authorization: Bearer`. The one place that does is SCIM provisioning at
+`/api/scim/v2`, with a SCIM token instead of an API key; see
+[SCIM user provisioning](/guides/scim-user-provisioning). To see how the work tree
+and its records fit together before your first write, read the
+[concepts overview](/concepts/overview).
+
 ## Keys are scoped to one organization
 
 Your key belongs to a single organization, and every query is filtered to it before

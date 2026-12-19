@@ -1,9 +1,9 @@
 ---
-title: "BuildingSwell Public API (v2)"
+title: "BuildingSwell Public API"
 description: "Read and write your shop's projects, work, people, and hours."
 ---
 
-The v2 API gives you your BuildingSwell data: projects and the orders under them,
+The BuildingSwell API gives you your BuildingSwell data: projects and the orders under them,
 the work tree from phases down to individual steps, your people, and every hour
 logged against a job.
 
@@ -19,8 +19,8 @@ Every request and response is `application/json`.
 
 <Steps>
   <Step title="Create an API key">
-    In the BuildingSwell app, go to **Settings → API Keys**. Admin
-    access is required. The secret is shown once, so store it before you close the
+    In the BuildingSwell app, go to **Settings → API Keys**. Your role
+    needs **API Key** create to make one. The secret is shown once, so store it before you close the
     dialog.
   </Step>
   <Step title="Make your first request">
@@ -61,9 +61,9 @@ Every request and response is `application/json`.
     included.
   </Card>
   <Card title="Deliverables" icon="boxes" href="/resources/deliverable">
-    The work tree, its nine node types, and the schedule and progress actions.
+    The work tree, its 12 node types, and the schedule and progress actions.
   </Card>
-  <Card title="Domain concepts" icon="git-branch" href="/concepts/overview">
+  <Card title="Concepts" icon="git-branch" href="/concepts/overview">
     Deliverable writes with the nesting rules enforced. Prefer these over raw
     writes.
   </Card>
@@ -71,6 +71,10 @@ Every request and response is `application/json`.
 
 ## Archiving is not deleting
 
-Worth knowing before your first write. `DELETE` is permanent and cascades, while
-setting `isArchived` is reversible and is what the app itself does. See
-[archiving and deleting](/guides/archiving-and-deleting).
+Worth knowing before your first write. What `DELETE` does depends on the
+resource: on a deliverable, a document, a work session or a delivery it removes the
+record for good (a deliverable with its whole subtree), while on a project, a stage,
+a team and many others it archives. Setting `isArchived` is reversible and is what
+the app itself does. Check the table in
+[archiving and deleting](/guides/archiving-and-deleting#what-each-delete-actually-does)
+before you delete.

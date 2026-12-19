@@ -44,8 +44,8 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `allocated` | number | Read-only. |
 | `available` | number | Read-only. |
 | `onOrder` | number | Read-only. |
-| `isShort` | boolean | Read-only. |
-| `belowMin` | boolean | Read-only. |
+| `isShort` | boolean | True when demand from orders and projects that nothing reserves yet is more than `available` (counted as 0 when negative) plus `onOrder`. Read-only. |
+| `belowMin` | boolean | True when `available` plus `onOrder` is below `minQuantity`, the reorder point. `false` when `minQuantity` is `null`. Read-only. |
 | `vendorSkus` | string | Read-only. |
 | `ownerDeliverableId` | uuid \| null | The route or order that owns this item as its own part. Null for a catalog item. Optional on create. On update it can only be cleared. |
 | `overReserved` | boolean | True when reservations are more than live stock on hand. Read-only. |

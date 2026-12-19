@@ -11,6 +11,12 @@ up to it.
 
 Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints).
 
+Every call needs the **Projects** module on `project_v2`: read for a list, query,
+count or read by id, create for `POST`, and update for `PATCH` and `PUT`. Archiving,
+by `PATCH` with `isArchived` true or by `DELETE`, needs delete as well (see
+[Archive and restore](#archive-and-restore)). A call without one is refused with
+`403 "Action '<action>' not allowed on project_v2"`.
+
 ## Fields
 
 Every property the API returns for a project.
@@ -19,7 +25,7 @@ Every property the API returns for a project.
 | ----- | ---- | ----- |
 | `id` | UUID | Unique id. Generated on create unless you supply one. Server-managed. |
 | `organizationId` | UUID | Your organization. Taken from the API key, never from the request body. Read-only. |
-| `identifier` | string | Human-readable id, unique within your organization. Generated in the form `PROJ-a1b2c` when you leave it out. |
+| `identifier` | string | Human-readable id, unique within your organization. Generated from a counter in the form `PROJ-00052` when you leave it out. |
 | `name` | string | Display name. **Required on create.** |
 | `isArchived` | boolean | Archived records are hidden from list results unless you ask for them. Set this to archive or restore the record. Defaults to `false`. |
 | `archivedAt` | date-time \| null | When the record was archived. Set automatically when `isArchived` flips to `true`, and cleared on restore. Server-managed. |
@@ -35,12 +41,12 @@ Every property the API returns for a project.
 Only `name` is required:
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/project" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/project" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "name": "Warehouse A", "costCode": "WH-A" }'
 ```
 
-Leave `identifier` out and you get one like `PROJ-a1b2c`. Send your own if you
+Leave `identifier` out and you get the next number from your organization's counter, such as `PROJ-00052`. Send your own if you
 already have a project number in another system, and it becomes the value you can
 look the project up by later.
 
@@ -48,13 +54,16 @@ look the project up by later.
 
 Creating a project also creates one project-owned Jobsite location, in the same
 transaction. Your projects always have somewhere to ship to, and you never have to
-create the Jobsite yourself.
+create the Jobsite yourself. When your company sets **Standard project locations**,
+each new project also gets those locations under its Jobsite, in the same
+transaction. Existing projects never change. They carry no address of their own and use the
+Jobsite's.
 
 Pass an address on create and it lands on that Jobsite:
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/project" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/project" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{
         "name": "Warehouse A",
         "jobsiteAddress": {
@@ -78,8 +87,8 @@ curl -X POST "https://api.buildingswell.com/api/v2/project" \
 Pass `jobsiteCoordinates` on create to place the Jobsite on the map:
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/project" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/project" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "name": "Warehouse A", "jobsiteCoordinates": { "latitude": 41.6528, "longitude": -83.5379 } }'
 ```
 
@@ -100,6 +109,26 @@ Everything else in the table above is set by BuildingSwell.
 | `costCode` | Optional | Yes |
 | `jobsiteAddress` | Optional | No, create only |
 | `jobsiteCoordinates` | Optional | No, create only |
+
+### A name can't be empty, and the start can't be after the end
+
+Every create, update, `PUT` and batch write refuses a name that is empty or only
+spaces:
+
+```text
+400 "Project name can't be empty. Please inform a name to the project."
+```
+
+It also refuses a `scheduledStartDate` after the `scheduledEndDate`; equal dates are
+allowed:
+
+```text
+400 "Start date can't be greater than End date. Please change dates."
+```
+
+An update that sends one date is checked against the saved other date. An update
+that sends neither date isn't checked, so a project saved before this rule can
+still be renamed or archived. A batch write with one refused project fails whole.
 
 ## Archive and restore
 

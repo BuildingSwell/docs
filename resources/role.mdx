@@ -11,7 +11,9 @@ A role is a named set of permissions. Users carry a role through their
 Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints).
 
 <Info>
-  Requires admin access, or the `Role.Read` and `Role.Update` permissions.
+  Reading roles needs `role` read (**Roles** read). Every write, including
+  `POST /role/{id}/duplicate`, needs `role` create, update or delete (**Roles**
+  create, update or delete): any one of the three is enough.
 </Info>
 
 ## Fields

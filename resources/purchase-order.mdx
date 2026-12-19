@@ -180,7 +180,7 @@ A line is for a material (`itemId`) or, while unmatched, for a typed description
 
 `400 "A line can't move to another purchase order. Remove it and add it there."`
 
-A quantity can't be negative, and a conversion must be above zero. A line with a material and no part number takes the part number the material's approved source for the PO's vendor gives, when there is one.
+A quantity can't be negative, and a conversion must be above zero. A line created with a material and no `vendorPartNumber` takes the `vendorSku` of the material's live [item vendor](/resources/item-vendor) row for the PO's vendor, when that row has one.
 
 ### A line number is unique within its PO
 
@@ -343,8 +343,8 @@ The `delivery` permission isn't asked for the trimming: it follows from the line
 ### Create a purchase order
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/purchase-order" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/purchase-order" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "number": "4410", "vendorId": "<vendorId>", "lifecycleStatus": "ordered", "deliverableId": "<orderId>" }'
 ```
 
@@ -353,8 +353,8 @@ The call answers `201` with `{ "value": ... }`, the new PO as stored, without th
 ### Add a line
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/purchase-order-line" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/purchase-order-line" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "purchaseOrderId": "<purchaseOrderId>", "itemId": "<itemId>", "sourceLineNumber": "1", "sourceQuantity": 10, "sourceUnit": "box", "baseUnitsPerSourceUnit": 12 }'
 ```
 
@@ -363,8 +363,8 @@ The call answers `201` with `{ "value": ... }`, the new line as stored, without 
 ### Assign part of a line to an order
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/purchase-order-line-link" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/purchase-order-line-link" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "purchaseOrderLineId": "<purchaseOrderLineId>", "deliverableId": "<orderId>", "quantity": 24 }'
 ```
 
@@ -373,8 +373,8 @@ The call answers `201` with `{ "value": ... }`, the assignment. Remove it with `
 ### Schedule lines on a delivery
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/purchase-order/schedule" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/purchase-order/schedule" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "toLocationId": "<locationId>", "method": "vendor_delivery", "expectedDate": "2026-12-20T12:00:00.000Z", "lines": [{ "purchaseOrderLineId": "<purchaseOrderLineId>", "quantity": 60 }] }'
 ```
 
@@ -383,8 +383,8 @@ The call answers `200` with `{ "value": { "delivery": ..., "lines": [...] } }`: 
 ### Record a vendor acknowledgment
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/purchase-order/acknowledgments" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/purchase-order/acknowledgments" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '[{ "number": "4410", "lines": [{ "sourceLineNumber": "1", "vendorStatus": "accepted", "confirmedArrivalDate": "2026-12-20T12:00:00.000Z" }] }]'
 ```
 
@@ -399,8 +399,8 @@ The call answers `200` with `{ "value": ... }`; among its fields are `updatedLin
 A long filter goes in the body of `POST /purchase-order/query`, `POST /purchase-order-line/query` or `POST /purchase-order-line-link/query`. The body takes the options the list takes in its query string: `filter`, `search`, `page`, `pageSize`, `orderBy`, `select`, and any field as a filter.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/purchase-order/query" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/purchase-order/query" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "orderIds": { "inc": ["<orderId>"] }, "pageSize": 50 }'
 ```
 
@@ -409,8 +409,8 @@ It answers `200` with `{ "values": [...], "hasMore": false }`, the same answer a
 ### Count purchase orders
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/purchase-order/count" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/purchase-order/count" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json

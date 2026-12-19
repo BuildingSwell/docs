@@ -157,8 +157,8 @@ See [archiving and deleting](/guides/archiving-and-deleting) for how this compar
 `skillIds`, `shiftIds` and `shopIds` filter with "includes one of". Archived people are hidden unless the filter names `isArchived`. A role reads here exactly the people it reads at `GET /worker`; a name follows its id's rules, so a role that can't read `teamId`, `skillIds` or `shiftIds` has the matching name hidden too. `GET /worker-relations/count`, `POST /worker-relations/count`, `POST /worker-relations/query`, `POST /worker-relations/group-and-count` and `GET /worker-relations/<id>` work as the matching `/worker` calls do. `GET /worker-relations/<id>` on an archived person answers `404`.
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/worker-relations?pageSize=1" \
-  -H "X-API-Key: $BSWL_API_KEY"
+curl "https://app.buildingswell.com/api/v2/worker-relations?pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -203,8 +203,8 @@ curl "https://api.buildingswell.com/api/v2/worker-relations?pageSize=1" \
 - Only changes made through the current API are listed.
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/worker/<workerId>/history?pageSize=2" \
-  -H "X-API-Key: $BSWL_API_KEY"
+curl "https://app.buildingswell.com/api/v2/worker/<workerId>/history?pageSize=2" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -271,8 +271,8 @@ The body is `{ shopId | orgWide, include, workerIds?, includeWithoutShift?, isAr
 The person rows are read under your `worker` permission. The rows an include adds are read without your own permissions, so a role that reads people sees their team, attendance and sessions here. A `skillIds` or `shiftIds` your role can't read leaves `workerSkills` and `shifts` empty.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/worker/presence" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/worker/presence" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "shopId": "<shopId>", "include": ["team", "shifts"], "fields": ["name"] }'
 ```

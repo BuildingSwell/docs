@@ -63,8 +63,8 @@ The name and unit default from the item.
 | `source` | `new` or `order_level`. `order_level` is refused on a route. |
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/bom-line/order/<orderId>/lines" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/bom-line/order/<orderId>/lines" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "lines": [ { "flow": "used", "itemId": "<itemId>", "quantity": 12, "nodeDeliverableId": null } ] }'
 ```

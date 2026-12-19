@@ -1,4 +1,4 @@
-# Generated for the BuildingSwell v2 public API.
+# Generated for the BuildingSwell public API.
 # Field-level detail is derived from server models; see the
 # bswl-sync-docs skill for how to keep this in step with code.
 openapi: 3.0.3
@@ -6,7 +6,7 @@ info:
   title: BuildingSwell Public API
   version: 2.0.0
   description: |
-    The BuildingSwell v2 public API. Every request needs an `X-API-Key` header, and
+    The BuildingSwell public API. Every request needs an `X-API-Key` header, and
     every key is scoped to one organization, so you only ever see your own data.
 
     Base URL: `https://app.buildingswell.com/api/v2`
@@ -8356,8 +8356,8 @@ paths:
                   default: 1
                 dueDate:
                   type: string
-                  format: date-time
-                  description: When the order is due.
+                  nullable: true
+                  description: When the order is due. Send a day (`2026-04-15`), stored as midnight of that day in the route's department, or a timestamp, kept as given. `null` sets no due date. A day that doesn't exist, such as `2026-02-31`, is refused with `400`.
       responses:
         '201':
           description: The new order's context.
@@ -11853,7 +11853,7 @@ paths:
       tags:
       - Purchase orders
       summary: Read a PO's line quantities
-      description: "Each live line of the PO with its quantities split per owner. Needs `purchase_order` read."
+      description: "Each live line of the PO with its quantities split per owner. Needs `purchase_order` read and `purchase_order_line` read."
       parameters:
       - name: id
         in: path
@@ -12099,7 +12099,7 @@ paths:
       tags:
       - Purchase orders
       summary: Record vendor acknowledgments
-      description: "Updates line vendor status, backordered and closed-short quantities, a revised price, the PO's acknowledgment document and confirmed dates on a delivery that already exists. It never creates a delivery. At most 500 acknowledgments and 2000 lines in all. Needs `purchase_order_line` update (and `delivery` update to date a delivery)."
+      description: "Updates line vendor status, backordered and closed-short quantities, a revised price, the PO's acknowledgment document and confirmed dates on a delivery that already exists. It never creates a delivery. At most 500 acknowledgments and 2000 lines in all. Needs `purchase_order_line` update, `purchase_order` update when an answer sends `acknowledgmentNumber` or `acknowledgmentFile`, and `delivery` update to date a delivery."
       requestBody:
         required: true
         content:
@@ -20872,7 +20872,7 @@ components:
       in: header
       name: X-API-Key
       description: |-
-        Organization-scoped API key. Create one in the BuildingSwell app under Organization settings, API keys.
+        Organization-scoped API key. Create one in the BuildingSwell app under **Settings → API Keys**.
   parameters:
     id:
       name: id
@@ -21182,7 +21182,7 @@ components:
         identifier:
           type: string
           description: |-
-            Human-readable id, unique within your organization. Generated in the form `PROJ-a1b2c` when you leave it out.
+            Human-readable id, unique within your organization. Generated from a counter in the form `PROJ-00052` when you leave it out.
         name:
           type: string
           description: Display name.
@@ -21241,7 +21241,7 @@ components:
         identifier:
           type: string
           description: |-
-            Human-readable id, unique within your organization. Generated in the form `PROJ-a1b2c` when you leave it out.
+            Human-readable id, unique within your organization. Generated from a counter in the form `PROJ-00052` when you leave it out.
         name:
           type: string
           description: Display name.
@@ -21349,7 +21349,7 @@ components:
         identifier:
           type: string
           description: |-
-            Human-readable id, unique within your organization. Generated in the form `PROJ-a1b2c` when you leave it out.
+            Human-readable id, unique within your organization. Generated from a counter in the form `PROJ-00052` when you leave it out.
         name:
           type: string
           description: Display name.
@@ -21885,7 +21885,8 @@ components:
           nullable: true
         schedule:
           type: object
-          description: Scheduled window for the node. Present on `order` nodes only.
+          description: |-
+            Scheduled window for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. A `group` carries the window its delivery trip gives it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate.
           nullable: true
           properties:
             startDate:
@@ -21899,7 +21900,7 @@ components:
         progress:
           type: object
           description: |-
-            Progress for the node. Present on `order` nodes only. Write it through the progress action endpoint rather than by patching this object.
+            Progress for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Write it through the progress action endpoint rather than by patching this object.
           nullable: true
           properties:
             status:
@@ -24406,7 +24407,7 @@ components:
           additionalProperties:
             type: integer
           description: |-
-            How this entry's paid time is split across pay types: pay-type `code` to seconds. Read-only, like every field on this resource: pay types are set in Building Swell and read from here. `null` until somebody classifies it, and always `null` on a work session. Nothing is derived, Building Swell never infers overtime from hours worked. Codes are referenced BY VALUE, so renaming a catalog entry rewrites them here in the background.
+            How this entry's paid time is split across pay types: pay-type `code` to seconds. Read-only, like every field on this resource: pay types are set in BuildingSwell and read from here. `null` until somebody classifies it, and always `null` on a work session. Nothing is derived, BuildingSwell never infers overtime from hours worked. Codes are referenced BY VALUE, so renaming a catalog entry rewrites them here in the background.
           example:
             REG: 28800
             OT: 3600

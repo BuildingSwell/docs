@@ -280,8 +280,8 @@ Everything else in the fields table is set by BuildingSwell.
 ### Read a set's approval
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval" \
-  -H "X-API-Key: $BSWL_API_KEY"
+curl "https://app.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 A real answer for a set whose version doesn't ask for approval:
@@ -311,8 +311,8 @@ The four `can` answers are affordances for a screen. The server judges each agai
 The call opens a request on the set's latest inspection and submits the inspection when it wasn't submitted. The body is optional: `locationCapture` and `originInteractionId`, as a finish takes.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/request" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/request" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{}'
 ```
@@ -324,8 +324,8 @@ It answers `200` with the request itself, not wrapped: among its fields are `id`
 `outcome` is `approved`, `failed` or `sent_back`. A send-back needs a `note` of up to 4,000 characters.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/decide" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/decide" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "outcome": "sent_back", "note": "The weld photos are missing." }'
 ```
@@ -335,8 +335,8 @@ It answers `200` with `{ "decision": ..., "evaluation": ... }`: the signature an
 ### Correct a send-back note
 
 ```bash
-curl -X PATCH "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/decision/<decisionId>" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X PATCH "https://app.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/decision/<decisionId>" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "note": "The weld photos and the torque reading are missing." }'
 ```
@@ -346,8 +346,8 @@ It answers `200` with `{ "decision": ... }`.
 ### Reopen an approved set
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/reopen" \
-  -H "X-API-Key: $BSWL_API_KEY"
+curl -X POST "https://app.buildingswell.com/api/v2/qc-inspection-set/<entryId>/approval/reopen" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers `200` with `{ "ok": true }`. The set is unlocked, its approval state is cleared, and the inspection's Pass/Fail result and reviewer are cleared.
@@ -355,8 +355,8 @@ It answers `200` with `{ "ok": true }`. The set is unlocked, its approval state 
 ### Read a set's links
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/links" \
-  -H "X-API-Key: $BSWL_API_KEY"
+curl "https://app.buildingswell.com/api/v2/qc-inspection-set/<entryId>/links" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 A real answer for a set with no links:
@@ -377,8 +377,8 @@ Each item of `parents` (the forms this one answers) and `children` (the forms ra
 ### Link a set under another
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/links" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/qc-inspection-set/<entryId>/links" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "parentEntryId": "<parentEntryId>", "relationshipType": "corrective_action" }'
 ```
@@ -388,8 +388,8 @@ It answers `201` with `{ "link": ... }`, the new link. A link made by a person r
 ### Remove a link
 
 ```bash
-curl -X DELETE "https://api.buildingswell.com/api/v2/qc-inspection-set/<entryId>/links/<linkId>" \
-  -H "X-API-Key: $BSWL_API_KEY"
+curl -X DELETE "https://app.buildingswell.com/api/v2/qc-inspection-set/<entryId>/links/<linkId>" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers `200` with `{ "ok": true }`. Both ends' chains are worked out again.
@@ -397,8 +397,8 @@ It answers `200` with `{ "ok": true }`. Both ends' chains are worked out again.
 ### Add an inspection to a set
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/qc-inspection" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "qcTemplateVersionId": "<versionId>", "qcInspectionSetV2Id": "<entryId>", "quantity": 1 }'
 ```
@@ -410,8 +410,8 @@ It answers `201` with `{ "qcInspection": ... }`, the inspection. Its fields are 
 `PATCH /qc-inspection/<id>` saves any of `answers`, `comment`, `quantity`, `passed`, `qcTemplateVersionId`, `reason`, `submittedAt`, `locationCapture` and `originInteractionId`. A save carrying `passed` records the saving person as reviewer, with the time. A save carrying `submittedAt` records the time of the save, not the value sent. A field the schema doesn't list is dropped.
 
 ```bash
-curl -X PATCH "https://api.buildingswell.com/api/v2/qc-inspection/<inspectionId>" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X PATCH "https://app.buildingswell.com/api/v2/qc-inspection/<inspectionId>" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{
     "answers": [{ "questionId": "<questionId>", "options": [{ "optionId": "<optionId>", "value": "Square" }], "rows": [], "images": [] }],
@@ -424,8 +424,8 @@ It answers `200` with `{ "qcInspection": ... }`.
 ### Read an entry's inspections
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/qc-inspection?qcInspectionSetV2Id=<entryId>" \
-  -H "X-API-Key: $BSWL_API_KEY"
+curl "https://app.buildingswell.com/api/v2/qc-inspection?qcInspectionSetV2Id=<entryId>" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers `200` with `{ "qcInspections": [...] }`.

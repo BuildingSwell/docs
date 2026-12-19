@@ -17,9 +17,20 @@ Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints).
   [domain concepts](/concepts/overview) endpoints.
 </Warning>
 
-Hierarchy in brief: the roots are `order`, `route`, `overhead`, and
-`template-phase`. The containers `order`, `phase`, and `component` nest freely and
-hold `stage` nodes. `step` and `qcstep` are leaves under a `stage`.
+Hierarchy in brief: the roots are `order`, `field_request`, `estimate`, `route`,
+`overhead` and `template-phase`, and a `group` stands outside every tree. The
+containers `order`, `phase`, and `component` nest freely and hold `stage` nodes.
+`step` and `qcstep` are leaves under a `stage`.
+
+Every read of a deliverable, the list, query, count, read by id and hierarchy calls
+included, needs `deliverable` read from the module of the node's tree (**Orders** on
+an order's tree, **Routes** on a route's, **Overhead** on an overhead, **Template
+Phases** on a phase template, **View requests** under a request,
+**Manage estimates** or **View budgets** under an estimate), and also **Projects**
+read and **Departments** read, or it answers `403 "No project access"` or
+`403 "No shop access"`. **Orders**, **View requests**, **Manage estimates** and
+**View budgets** include both; **Routes**, **Template Phases** and **Overhead** don't include
+**Projects** read.
 
 ## Fields
 
@@ -37,15 +48,15 @@ Every property the API returns for a deliverable.
 | `type` | enum | Which concept this node represents. One of `order` \| `field_request` \| `estimate` \| `route` \| `overhead` \| `template-phase` \| `phase` \| `component` \| `stage` \| `step` \| `qcstep` \| `group`. **Required on create.** |
 | `quantity` | integer | How many of this node the work covers. Defaults to `1`. |
 | `parentId` | UUID \| null | Node directly above this one. |
-| `rootParentId` | UUID \| null | Root of this node's tree. A root node points at itself. |
+| `rootParentId` | UUID \| null | Root of this node's tree. An `order`, a `field_request` and an `estimate` point at themselves. A `route`, an `overhead`, a `template-phase` and a `group` have `null`. Every other node carries its root's id. |
 | `originTemplateId` | UUID \| null | Route or template this node was built from. |
 | `cycleTimeSec` | integer | Cycle time per unit, in seconds. Defaults to `0`. |
 | `durationSec` | integer | Total duration, in seconds. Defaults to `0`. |
 | `peopleNum` | integer | How many people the node is planned for. Defaults to `1`. |
 | `data` | object | Per-concept fields. Which keys apply depends on `type`: a stage node needs `stageId`, an order needs `projectId`, and so on. See the domain concepts guide for the full table. |
 | `costCode` | string \| null | Cost code. Trimmed on write, and an empty string is rejected: send a non-empty string or `null`. Stored as a plain string and not validated against the [cost code list](/resources/codes). |
-| `schedule` | object \| null | Scheduled window for the node. Present on `order` nodes only. Read-only. |
-| `progress` | object \| null | Progress for the node. Present on `order` nodes only. Write it through the progress action endpoint rather than by patching this object. Read-only. |
+| `schedule` | object \| null | Scheduled window for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. A `group` carries the window its delivery trip gives it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Read-only. |
+| `progress` | object \| null | Progress for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Write it through the progress action endpoint rather than by patching this object. Read-only. |
 | `computed` | object | Values BuildingSwell recalculates from the tree just after each write to it. All read-only: anything you send here is ignored. |
 | `alertType` | enum | Highest-priority alert state for the node. One of `on-hold` \| `late` \| `at-risk` \| `no-risk`. Derived on every read, and returned at the top level rather than inside `computed`. Read-only. |
 | `alertTypeOrdinal` | integer | `alertType` as a sortable number: 0 no-risk, 1 at-risk, 2 late, 3 on-hold. Sort on this rather than on `alertType`, whose values are not alphabetical. Read-only. |
@@ -59,7 +70,7 @@ Twelve concepts share this one model.
 | Value | Role | Description |
 | ----- | ---- | ----------- |
 | `group` | grouping node | Groups cargo/work by `data.itemIds` without changing each member’s parent. Delivery trips can own a paired group. |
-| `order` | root | Production ticket for a project. The only type that carries `schedule` and `progress`. |
+| `order` | root | Production ticket for a project. Its tree is the one that carries `schedule` and `progress`. |
 | `field_request` | root | A request for work that has not been approved yet. It becomes an `order` when approved, so a list by `type=order` picks it up only from then on: find it afterwards with `computed.intakeOrigin`. |
 | `estimate` | root | A priced estimate that has not been won yet. It becomes an `order` when won; `computed.intakeOrigin` still finds it. |
 | `route` | root | Reusable process blueprint, applied onto orders, phases, and components. |
@@ -268,6 +279,7 @@ Another action union, rather than a patch of the `progress` object:
 { "type": "start-work" }
 { "type": "close" }
 { "type": "reopen" }
+{ "type": "set-actual-dates", "startedAt": "2026-11-03T13:00:00Z", "completedAt": "2026-11-05T21:00:00Z" }
 ```
 
 `start-work` records the node as started with nothing completed. `close` sets the node and everything beneath it that is not `done` to `closed`; `done` work stays `done`. `reopen` makes closed work live again. A closed node accepts only `reopen`, `close` and `set-actual-dates`: `start-work` on it answers `400 "Reopen the work before starting it."`, and any other action `400 "Reopen the work before changing it."`. `start-work` on a `done` node answers `400 "This work is already complete, so it can't be started."`, and on an `on-hold` node `400 "Resume work before starting it."`.
@@ -275,6 +287,25 @@ Another action union, rather than a patch of the `progress` object:
 Add `?returnLeftovers=false` to keep the order's reservations when it turns `done` or `closed`. Left out, the query reads `true`.
 
 `set-percentage` is not allowed on `qcstep` nodes.
+
+`set-actual-dates` corrects the actual dates and changes nothing else: send
+`startedAt`, `completedAt` or both. It needs the **Edit actual dates** company
+setting, which is on unless turned off, and answers
+`403 "Editing actual dates is not enabled for this organization."` without it. A
+start date needs a node that has started and a finish date a node that is `done`,
+or the call answers `400 "The actual start date can only be edited once work has started"`
+or `400 "The actual completion date can only be edited on a completed deliverable"`.
+Sending neither date answers `400 "No actual dates were provided"`, and a start
+after the finish answers
+`400 "The actual start date can't be after the actual completion date"`.
+
+When the organization sets a form for `rework` or `put-on-hold`, a caller that isn't
+an Integration Hub connector key gets a prompt before the change runs, and nothing
+changes:
+
+```text
+409 "A form is required for this change."
+```
 
 Responds `200` with `{ "kickedWorkers": [...], ... }`, among them `bypassedRequiredQcSteps` (the required QC steps that were passed over, each `{ id, name }`) and, when the call returned leftovers or recorded work, their fields. `kickedWorkers` holds the ids of anyone whose open work
 sessions and daily-plan assignments were stopped because their deliverable reached
@@ -285,7 +316,7 @@ sessions and daily-plan assignments were stopped because their deliverable reach
 
 ```http
 GET /deliverable/routes/catalog
-X-API-Key: <your key>
+X-API-Key: <your-api-key>
 ```
 
 Returns every live `route` as its id, name and department, ordered by name, at most 1,000 (`hasMore` is `true` past that). The call takes no query parameters and needs `deliverable` read. A member's normal `GET /deliverable` read returns no routes, so use this call to offer a route to choose from.
@@ -304,7 +335,7 @@ Returns every live `route` as its id, name and department, ordered by name, at m
 
 ```http
 GET /deliverable/phase-templates/appearance
-X-API-Key: <your key>
+X-API-Key: <your-api-key>
 ```
 
 Returns one entry per phase template name, oldest template first (the first wins), for anyone who can read deliverables. It needs `deliverable` read, not template phases.
@@ -322,7 +353,7 @@ Returns one entry per phase template name, oldest template first (the first wins
 
 ```http
 POST /deliverable/move
-X-API-Key: <your key>
+X-API-Key: <your-api-key>
 
 { "id": "<deliverableId>", "newParentId": "<parentId>", "dryRun": true }
 ```
@@ -350,7 +381,7 @@ Needs `deliverable` update on the node and on the new parent, and `deliverable` 
 
 ```http
 POST /deliverable/<id>/project
-X-API-Key: <your key>
+X-API-Key: <your-api-key>
 
 { "projectId": "<projectId>", "reservations": "keep" }
 ```
@@ -367,7 +398,7 @@ A route change that meets materials is answered `409` with the code `ROUTE_MATER
 
 ```http
 POST /deliverable/<id>/route-apply
-X-API-Key: <your key>
+X-API-Key: <your-api-key>
 
 { "dryRun": true, "routeId": "<routeId>" }
 ```
@@ -410,7 +441,7 @@ All three need `deliverable` update on the route.
 
 ```http
 POST /deliverable/routes/<routeId>/nodes/<nodeId>/rename
-X-API-Key: <your key>
+X-API-Key: <your-api-key>
 
 { "name": "Frame" }
 ```

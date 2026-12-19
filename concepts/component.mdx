@@ -143,7 +143,7 @@ are shortened to the fields that matter.
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/deliverable?type=component&pageSize=1" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers `200` with `values` and `hasMore`, each record shaped as in
@@ -154,7 +154,7 @@ environment has no components, so this page shows no response of its own.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "type": "component", "name": "Rack frame", "parentId": "<orderId>", "quantity": 10 }'
 ```
 
@@ -169,7 +169,7 @@ on.
 
 ```bash
 curl -X PATCH "https://app.buildingswell.com/api/v2/deliverable/<componentId>" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "quantity": 5 }'
 ```
 
@@ -183,7 +183,7 @@ scaled.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/nodes/<componentId>/rename" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "name": "Rack frame" }'
 ```
 
@@ -197,7 +197,7 @@ Preview first. The preview writes nothing:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "id": "<componentId>", "newParentId": "<newParentId>", "dryRun": true }'
 ```
 
@@ -209,7 +209,7 @@ removes), `errors` and `warnings`. Then send the same call with `dryRun` set to
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "id": "<componentId>", "newParentId": "<newParentId>", "dryRun": false,
         "stateToken": "<stateToken>" }'
 ```
@@ -225,7 +225,7 @@ a new order, so add `confirmDependencyRemoval: true` when the plan lists
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "id": "<componentId>", "extractToRootOrder": true, "dryRun": false,
         "stateToken": "<stateToken>" }'
 ```
@@ -237,7 +237,7 @@ an `order`.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables/<componentId>/apply-route" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "routeId": "<routeId>" }'
 ```
 

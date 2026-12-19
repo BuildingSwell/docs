@@ -74,8 +74,10 @@ the table below: `#d9eef0` is refused. `POST /deliverable`,
 `PATCH /concepts/deliverables/{id}` all check a `data.color` they carry. A write
 that doesn't carry `data.color` leaves the stored color as it is.
 
-`data.color` holds the palette color's light-mode value, as in this table. Names
-the app shows: the first ten are the original colors.
+`data.color` holds the palette color's light-mode value, as in this table, with the
+name the app shows. The ten original colors are Orange, Yellow, Green, Blue, Purple,
+Pink, Red, Magenta, Gray and Tan; Teal, Cyan, Indigo, Lime, Brown and Navy were
+added later.
 
 | Color | `data.color` | Color | `data.color` |
 | ----- | ------------ | ----- | ------------ |
@@ -117,7 +119,7 @@ are shortened to the fields that matter.
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/deliverable?type=template-phase&pageSize=1" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -154,7 +156,7 @@ curl "https://app.buildingswell.com/api/v2/deliverable?type=template-phase&pageS
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/deliverable/phase-templates/appearance" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -172,7 +174,7 @@ first with a name wins). A `color` is the stored palette color or `null`.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "type": "template-phase", "name": "Modular production",
         "data": { "isProduction": true, "isDeliveryPhase": false, "color": "#D9EEF0" } }'
 ```
@@ -184,7 +186,7 @@ It answers `201` with `{ "value": ... }`, the new record in the shape of
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/deliverable/<phaseTemplateId>" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -208,7 +210,7 @@ curl "https://app.buildingswell.com/api/v2/deliverable/<phaseTemplateId>" \
 
 ```bash
 curl -X PATCH "https://app.buildingswell.com/api/v2/deliverable/<phaseTemplateId>" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "data": { "color": "#D9EEF0" } }'
 ```
 

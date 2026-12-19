@@ -16,7 +16,10 @@ arrive under a nested `appUser` object.
 **Search columns:** `appUser.name`, `appUser.email`
 
 <Info>
-  Requires admin access, or the `User.Read` and `User.Update` permissions.
+  Reading users needs `app_user` read (**Users** read) or `team` read (**Teams**
+  read, or another module that grants it). Every write needs `app_user` create,
+  update or delete (**Users** create, update or delete): any one of the three is
+  enough. A read never needs a write permission.
 </Info>
 
 ## Fields

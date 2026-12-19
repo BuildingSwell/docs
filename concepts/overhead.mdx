@@ -121,14 +121,14 @@ Archive it instead.
 
 ## Common tasks
 
-Every example uses `https://api.buildingswell.com/api/v2` and an API key in
+Every example uses `https://app.buildingswell.com/api/v2` and an API key in
 `X-API-Key`. Responses are shortened to the fields that matter.
 
 ### Find the overheads
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'overhead'&pageSize=1" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'overhead'&pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 When the organization has no overheads, or the key's scope hides them, it answers `200`:
@@ -147,8 +147,8 @@ Send the category in `data.category`, and the department in `data.shopId` when t
 overhead belongs to one.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/concepts/deliverables" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "type": "overhead", "name": "Safety training",
         "data": { "category": "Training", "shopId": "<shopId>" } }'
 ```
@@ -162,8 +162,8 @@ Type the hours for a person, a task and a day. The server derives the start and 
 times and writes closed sessions.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/office-time" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/work-sessions/office-time" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "entries": [ { "workerId": "<workerId>", "deliverableId": "<overheadId>",
                        "date": "2026-11-02", "durationInSec": 14400 } ] }'
 ```
@@ -175,8 +175,8 @@ It answers `200` with `createdSessions`, `updatedSessions`, `deletedSessions`,
 ### Add an overhead to a person's task list
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/timesheet/assign-task" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/timesheet/assign-task" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "workerId": "<workerId>", "deliverableId": "<overheadId>" }'
 ```
 
@@ -185,8 +185,8 @@ It answers `200` with `assigned`, `canAssignInPlanning` and the `task`.
 ### List the time logged to overheads
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/timesheet?overheadId:isnn=true&pageSize=1" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/timesheet?overheadId:isnn=true&pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 When no session is on an overhead, it answers `200`:
@@ -201,8 +201,8 @@ Each value carries `overheadId`, `overheadCategory` and `countsAsLabor`. Add
 ### Archive an overhead
 
 ```bash
-curl -X PATCH "https://api.buildingswell.com/api/v2/deliverable/<overheadId>" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X PATCH "https://app.buildingswell.com/api/v2/deliverable/<overheadId>" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "isArchived": true }'
 ```
 

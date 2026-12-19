@@ -173,7 +173,8 @@ description: Read and change BuildingSwell records through its REST API. Use whe
 
 - Base URL: `https://app.buildingswell.com/api/v2`
 - Send the key in an `X-API-Key` header on every request. Never use
-  `Authorization: Bearer`: the API doesn't take it.
+  `Authorization: Bearer`: `/api/v2` doesn't take it. Only SCIM provisioning at
+  `/api/scim/v2` takes a Bearer token, a SCIM token rather than an API key.
 - Start with a read-only key. Add write permissions one area at a time.
 
 Most resources, such as `/project`, `/deliverable` and `/stage`, answer the same calls (a few are read-only or refuse deletes):
