@@ -228,7 +228,7 @@ are shortened to the fields that matter.
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/deliverable/routes/catalog" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -251,7 +251,7 @@ a route's full records, filter `GET /deliverable` on `type eq 'route'`; that nee
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/concepts/routes/<routeId>" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -285,7 +285,7 @@ A route has no progress, so `byStatus` counts every node as `unknown`.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/concepts/orders/from-route" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "routeId": "<routeId>", "projectId": "<projectId>",
         "name": "Warehouse A, run 3", "dueDate": "2026-04-15" }'
 ```
@@ -298,7 +298,7 @@ remembers the route as `originTemplateId`.
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/concepts/deliverables/<orderId>/apply-route/plan?routeId=<routeId>" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers `200` with `deliverableId`, `routeId`, `stateToken`, `hasRoute`,
@@ -320,7 +320,7 @@ again, send a `mode`, as below. It keeps the materials already on the order.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables/<orderId>/apply-route" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "routeId": "<routeId>", "mode": "merge", "stateToken": "<stateToken>" }'
 ```
 
@@ -333,7 +333,7 @@ To be asked instead, use the `deliverable` routes. Preview, then apply:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/<orderId>/route-apply" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "dryRun": true, "routeId": "<routeId>" }'
 ```
 
@@ -344,7 +344,7 @@ token:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/<orderId>/route-apply" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "routeId": "<routeId>", "mode": "merge", "stateToken": "<stateToken>" }'
 ```
 
@@ -358,7 +358,7 @@ switch on an order that already has materials answers
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/usages?limit=100" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers `200` with `rows`, `total` and `orderTotal`. A row is `id`, `type`,
@@ -374,7 +374,7 @@ nodes, then send each order's token with the mode:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/apply-preview" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "targetIds": ["<orderId>"] }'
 ```
 
@@ -385,7 +385,7 @@ you can't update it or its order (**Orders** update). Then:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/apply" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "targetIds": ["<orderId>"], "mode": "merge",
         "stateTokens": { "<orderId>": "<stateToken>" } }'
 ```
@@ -397,7 +397,7 @@ the background.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/routes/<routeId>/nodes/<componentId>/rename" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "name": "Rack frame" }'
 ```
 
@@ -431,7 +431,7 @@ person or an API key.
 | Read a route's summary | `GET /concepts/routes/{id}` | `deliverable` read on the route (**Routes** read); **Projects** read | `404 "Deliverable not found"` |
 | Start an order from a route | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` for a taken `identifier` |
 | Apply a route to a node | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) and on the route (**Routes** read); **Projects** read. Asks nothing: no mode or materials prompt | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."` |
-| Plan a route apply | `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) | `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."`; `400 "\"<routeId>\" is not a route."` |
+| Plan a route apply | `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) | `403 "Action 'update' not allowed on deliverable"`; `403 "Access denied: 'update' not permitted on this deliverable"` for a node outside the caller's update permission, and for an id that doesn't exist when that permission is limited to some rows; `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."`; `400 "\"<routeId>\" is not a route."` and `404 "Deliverable not found"` for a `routeId` on a node that has a route |
 | Preview a route apply on a node | `POST /deliverable/{id}/route-apply` with `dryRun` | `deliverable` update on the node (**Orders** update) | `404 "Deliverable not found"`; `400 "A route can only be applied to an order, phase, or component."`; `400 "This item has no route to apply."`; `400 "A mode is required for the detail."`; `400 "\"<routeId>\" is not a route."` |
 | Apply a route to a node in a mode | `POST /deliverable/{id}/route-apply` with `mode` and `stateToken` | `deliverable` update on the node (**Orders** update) | `400 "Preview the apply first."`; `400 "Choose a mode to apply the route."`; `404 "Deliverable not found"`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "This item has no route to apply again."`; `404 "Route not found"`; `400 "\"<routeId>\" is not a route."`; `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` when the order changed since the preview, with fresh counts in `context.routeApply`; `409 ROUTE_MATERIALS_PROMPT "Confirm that the new route's materials replace the ones already here."` on a route switch that meets materials: send again with `materialsOnRouteChange: "replace"` and `materialsVersion` |
 | Re-apply a route by editing the node | `PATCH /deliverable/{id}` with `originTemplateId: "<routeId>"`, plus `reapplyRoute: true` for the route already there | `deliverable` update on the node (**Orders** update) | `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` on an order's tree when the node already has a route and no `routeApplyMode` is sent, or a stale `routeApplyStateToken` is: `context.routeApply` holds `byMode`, `defaultMode`, `stateToken` and `patch`, and you send `patch` again with `routeApplyMode` and `routeApplyStateToken`; `409 ROUTE_MATERIALS_PROMPT "Confirm that the new route's materials replace the ones already here."` on a route switch that meets materials: send again with `materialsOnRouteChange: "replace"` and `materialsVersion`; `400 "Rename this component with Rename, so the orders using the route follow."` for a plain rename of a route component; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "This route link would create a circular dependency"`; `409 FORM_TRIGGER_PROMPT "A form is required for this change."` when `data.dueDate` moves or clears a date already set and a form trigger watches it (send the form) |

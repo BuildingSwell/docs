@@ -100,8 +100,8 @@ Available endpoints: `GET /qc-template`, `GET /qc-template/{id}`,
 `GET /qc-template/by-template` answers one row per template: its latest published version, searchable by name with `search` and filterable by the version's fields. A template with no published version is left out, and archived templates are left out unless you send `includeArchived=true`. `select` may name columns only: an aggregate answers `400 "by-template selects columns only."`. It needs the same **Form Templates** read as the list.
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/qc-template/by-template?select=id,qcTemplateId,name&pageSize=2" \
-  -H "X-API-Key: $BSWL_API_KEY"
+curl "https://app.buildingswell.com/api/v2/qc-template/by-template?select=id,qcTemplateId,name&pageSize=2" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 A real answer, with the template's id fields left out of `template`:

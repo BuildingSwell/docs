@@ -66,7 +66,7 @@ stored. A name that is empty after that is refused with
 ### A name is unique in its department
 
 No two Stage Masters in one department share a name, ignoring capital letters. A
-clash on create, rename or restore is refused with
+clash on create or rename is refused with
 `409 "Stage with that name already exists."`. Two departments can each have a
 Welding.
 
@@ -147,14 +147,14 @@ A stage node names its Stage Master in `data.stageId`. Through
 
 ## Common tasks
 
-Every example uses `https://api.buildingswell.com/api/v2` and an API key in
+Every example uses `https://app.buildingswell.com/api/v2` and an API key in
 `X-API-Key`. Responses are shortened to the fields that matter.
 
 ### Find stations
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/stage?filter=isArchived%20eq%20false&pageSize=1" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/stage?filter=isArchived%20eq%20false&pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -179,8 +179,8 @@ curl "https://api.buildingswell.com/api/v2/stage?filter=isArchived%20eq%20false&
 ### Add a station to a department
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/stage" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/stage" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "name": "Welding", "shopId": "<departmentId>", "maxOrderCapacity": 4 }'
 ```
 
@@ -208,8 +208,8 @@ return `numberOfSteps`, so the answer has none. The fields are the ones
 Each step goes last, so add them in the order they are done.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/stage-step" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/stage-step" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "stageId": "<stageId>", "name": "Fit up", "cycleTimeSec": 1800, "workerCount": 2 }'
 ```
 
@@ -235,8 +235,8 @@ fields `GET /stage-step/{id}` answers:
 ### Read a station's steps in order
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/stage-step?filter=stageId%20eq%20'<stageId>'&select=id,name,nextStepId,cycleTimeSec,workerCount" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/stage-step?filter=stageId%20eq%20'<stageId>'&select=id,name,nextStepId,cycleTimeSec,workerCount" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -257,8 +257,8 @@ other step points at to read them in order.
 To change the order, move a step in front of another one, or to the end with `null`:
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/stage-step/<stepId>/move" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/stage-step/<stepId>/move" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "nextStepId": "<otherStepId>" }'
 ```
 
@@ -272,8 +272,8 @@ in one call. `match` only reads. `resolve` also creates the missing ones, with
 capacity 1.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/stage/match" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/stage/match" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "stages": [ { "name": "Welding", "shopId": "<departmentId>" },
                     { "name": "Paint",   "shopId": "<departmentId>" } ] }'
 ```
@@ -289,8 +289,8 @@ and BuildingSwell uses the department's Stage Master of the same name, or create
 one.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/concepts/deliverables" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "type": "stage", "name": "Welding", "parentId": "<phaseId>",
         "data": { "stageId": "<stageId>" } }'
 ```
@@ -310,8 +310,8 @@ master, make the node with `POST /deliverable` and `type` `stage`, leaving out
 `data.stageId`, then set the master on it:
 
 ```bash
-curl -X PATCH "https://api.buildingswell.com/api/v2/deliverable/<stageNodeId>" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X PATCH "https://app.buildingswell.com/api/v2/deliverable/<stageNodeId>" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "data": { "stageId": "<stageId>" } }'
 ```
 
@@ -324,8 +324,8 @@ already names another master.
 ### Find the stage nodes in your trees
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'stage'&pageSize=1&select=id,identifier,type,name,data,parentId" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'stage'&pageSize=1&select=id,identifier,type,name,data,parentId" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -378,9 +378,9 @@ a feature switch.
 | ------------- | ---- | ---------- | ------------ |
 | List, count or read Stage Masters | `GET /stage`, `POST /stage/query`, `GET /stage/count`, `GET /stage/{id}` | **Stages** (`stage` read) | `403 "Access denied to stage"`; `404 "No stage with that id."` for an unknown id on `GET /stage/{id}` |
 | Match names to Stage Masters | `POST /stage/match` | **Stages** (`stage` read) | `403 "Access denied to stage"`; `400` for an empty list, more than 500 names, an empty name or a `shopId` that isn't an id |
-| Match names, creating the missing ones | `POST /stage/resolve` | Any **Stages** write, and `stage` read; `stage` create to make one | `403 "Forbidden"`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
+| Match names, creating the missing ones | `POST /stage/resolve` | Any **Stages** write, and `stage` read; `stage` create to make one | `403 "Forbidden"`; `403 "Access denied to stage"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
 | Create Stage Masters | `POST /stage`, one object or an array | **Stages** (`stage` create) | `403 "Forbidden"`; `409 "Stage with that name already exists."` for one object; `409 "A resource with these values already exists."` for an array; `400 "Please enter a Stage Name."`; `400 "Cost code cannot be empty."` |
-| Edit, rename or restore | `PATCH /stage/{id}` | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `403 "Forbidden"`; `404 "Entity with id <id> not found"` when the body has `isArchived`; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
+| Edit, rename or restore | `PATCH /stage/{id}` | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `404 "Stage with id <id> not found"`, or `404 "Entity with id <id> not found"` when the body has `isArchived`; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
 | Archive | `DELETE /stage/{id}` | **Stages** (`stage` delete) | `403 "Forbidden"`; `400 "Can't update an archived stage."`; `404 "Entity with id <id> not found"` |
 | Delete many | `DELETE /stage/bulk` | Any **Stages** write | `403 "Not allowed to delete many records."` |
 | List or read steps | `GET /stage-step`, `POST /stage-step/query`, `GET /stage-step/{id}` | **Stages** (`stage_step` read), on a stage you can read | `403 "Access denied to stage_step"`; `404 "No stage_step with that id."` for an unknown id on `GET /stage-step/{id}` |
@@ -397,6 +397,11 @@ return archived ones too.
 
 {/* api-check: code 403 "Access denied to stage" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied to stage_step" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'create' not allowed on stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'update' not allowed on stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Cannot create: data does not satisfy create permissions for stage" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 404 "Stage with id <id> not found" -- packages/server/src/features/stage/model.ts */}
 {/* api-check: code 404 "Stage not found for deliverable update" -- packages/server/src/features/deliverable/methods/apply-template-stage.ts */}
 {/* api-check: skip 400 "Cannot change the type of a deliverable" -- the call sends only `data.stageId`, never `type` */}
 {/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- the call sends no `quantity` */}

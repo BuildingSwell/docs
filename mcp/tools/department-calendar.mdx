@@ -5,7 +5,7 @@ description: "The MCP tools that read, add and change department holidays: their
 
 The Department calendar group has four tools that work on department holidays, the `shop-holiday` records: `bswl_list_department_calendar`, `bswl_get_department_calendar_entry`, `bswl_create_department_calendar_entries` and `bswl_update_department_calendar_entry`. Two read and two write. A holiday is one record for one department over one run of calendar days, closed or on changed hours. The tools call `/api/v2/shop-holiday/holidays` with the caller's own key.
 
-No tool archives a holiday, and none moves a holiday to another department. Archive in the app, or with `POST /shop-holiday/holidays/{id}/archive` through the API.
+No tool archives a holiday, and none moves a holiday to another department. Archive a holiday in the app.
 
 <Warning>
   The two write tools change the calendar the moment they are called, and the

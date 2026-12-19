@@ -137,15 +137,15 @@ Only `PATCH /deliverable/{id}` can reach the archived-trip lock for a group's it
 
 ## Common tasks
 
-Every example uses `https://api.buildingswell.com/api/v2` and an API key in
+Every example uses `https://app.buildingswell.com/api/v2` and an API key in
 `X-API-Key`. Responses are shortened to the fields that matter, with ids as
 placeholders.
 
 ### Find a delivery's cargo group
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'group'&pageSize=1" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'group'&pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -181,8 +181,8 @@ group, including any not made for a delivery.
 ### Find the delivery a group belongs to
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/delivery/paired-group/<groupId>" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/delivery/paired-group/<groupId>" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -209,8 +209,8 @@ An archived delivery answers too. A group no delivery owns answers `200 { "value
 ### Read a cargo plan
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/delivery/<deliveryId>/cargo-plan" \
-  -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo-plan" \
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -250,8 +250,8 @@ answers `{ "values": [...] }` with one plan each.
 ### Make an outbound delivery with its cargo group
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/delivery/outbound" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/outbound" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "name": "Brookfield Student Residences - load 08",
         "direction": "outbound",
         "fromKind": "location", "fromLocationId": "<fromLocationId>",
@@ -270,8 +270,8 @@ end: `400 "Planned end must be after planned start."`
 ### Add a pack to a trip
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/delivery/<deliveryId>/cargo" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "deliverableId": "<packId>", "quantityAllocated": 4 }'
 ```
 
@@ -282,8 +282,8 @@ cargo plan, the same shape as [Read a cargo plan](#read-a-cargo-plan).
 ### Remove a pack from a trip
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/delivery/<deliveryId>/cargo/remove" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo/remove" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "deliverableId": "<packId>" }'
 ```
 
@@ -292,8 +292,8 @@ It answers `200 { "value": ... }` with the cargo plan, the same shape as the pla
 ### Place packs on the itinerary
 
 ```bash
-curl -X PUT "https://api.buildingswell.com/api/v2/delivery/<deliveryId>/cargo-plan" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X PUT "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo-plan" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "spans": [ { "deliverableId": "<packId>", "quantityAllocated": 4,
                      "loadStopId": "<loadStopId>", "unloadStopId": "<unloadStopId>",
                      "notes": null } ] }'
@@ -305,8 +305,8 @@ current pack, once.
 ### Mark a pack partial
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/delivery/<deliveryId>/cargo/partial-shipment" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo/partial-shipment" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "deliverableId": "<packId>", "partialShipment": true }'
 ```
 
@@ -315,8 +315,8 @@ It answers `200 { "value": { "deliverableId": "<packId>", "partialShipment": tru
 ### Tick a pack loaded or delivered
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/delivery/<deliveryId>/cargo-plan/progress" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo-plan/progress" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "entries": [ { "deliverableId": "<packId>", "loadedAt": "2026-11-04T12:30:00.000Z" } ] }'
 ```
 
@@ -326,8 +326,8 @@ mark set on the span.
 ### See what is left in the pool
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/delivery/cargo-allocations/query" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/cargo-allocations/query" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "deliverableIds": ["<packId>"] }'
 ```
 

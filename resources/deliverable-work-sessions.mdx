@@ -111,8 +111,8 @@ the difference itself, so you send the desired end state rather than a list of
 changes.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/save" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/work-sessions/save" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{
     "assignments": { "<workerId>": ["<deliverableId1>", "<deliverableId2>"] },
@@ -199,8 +199,8 @@ in one cell share a typed total by their own hours, and zero clears the cell. It
 edits hours, so it needs session update, not delete. A typed hour in a cell with no session yet creates one, which also needs session create.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/office-time" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/work-sessions/office-time" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "entries": [ { "workerId": "<workerId>", "deliverableId": "<stageId>", "date": "2026-11-02", "durationInSec": 14400 } ] }'
 ```
@@ -237,8 +237,8 @@ the record sends. A record is `id`, `workerId`, `startDate`, `endDate`, `type`
 `overheadId`, and the task as `deliverableId`.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/save-day" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/work-sessions/save-day" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{
     "timesheetRecordsToSave": [ {
@@ -294,8 +294,8 @@ running session is skipped, never ended or deleted. It needs session delete on t
 of `timesheets` update.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/delete" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/work-sessions/delete" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "sessionIds": ["<sessionId>"] }'
 ```

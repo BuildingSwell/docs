@@ -49,18 +49,18 @@ and groups stand alone.
 
 | Type | What it is | Sits under | Holds | Identifier |
 | ---- | ---------- | ---------- | ----- | ---------- |
-| `order` | Instance root: production work for a project. Its tree carries a schedule and progress. | nothing | phase, component, stage | `ORD-` |
-| `field_request` | Instance root: a request, made only from its form's share link. No schedule or progress until it becomes an order. | nothing | phase, component, stage | `REQ-` |
-| `estimate` | Instance root: an estimate, made only by the Estimates hub's create command. No schedule or progress until it becomes an order. | nothing | phase, component, stage | `EST-` |
-| `route` | Template root: a reusable blueprint applied onto work. | nothing | phase, component, stage | `RUT-` |
-| `overhead` | Standalone: a bucket for indirect time, with a `category` and an optional department. Time is logged to it. | nothing | nothing | `OVH-` |
-| `template-phase` | Standalone: a reusable phase that route phases are made from. | nothing | nothing | `PTM-` |
-| `phase` | Container: a part of the process. | an instance root, a route, a phase, a component | phase, component, stage | `PHA-` |
-| `component` | Container: a physical, quantity-bearing sub-assembly. | an instance root, a route, a phase, a component | phase, component, stage | `SUB-` |
-| `stage` | Work node: one department station. The concepts API links every stage it creates to a Stage Master (`data.stageId`). | an instance root, a route, a phase, a component | step, qcstep | `STA-` |
-| `step` | Leaf: a unit of work with its cycle time and crew. | stage | nothing | `STP-` |
-| `qcstep` | Leaf: a quality check backed by a QC form (`qcTemplateId`). | stage | nothing | `QCS-` |
-| `group` | Outside every tree: a list of items, such as a delivery's cargo. The concepts API neither lists nor creates groups. | nothing | nothing | `GRP-`, or its delivery's `DEL-` |
+| [`order`](/concepts/order) | Instance root: production work for a project. Its tree carries a schedule and progress. | nothing | phase, component, stage | `ORD-` |
+| [`field_request`](/concepts/request) | Instance root: a request, made only from its form's share link. No schedule or progress until it becomes an order. | nothing | phase, component, stage | `REQ-` |
+| [`estimate`](/concepts/estimate) | Instance root: an estimate, made only by the Estimates hub's create command. No schedule or progress until it becomes an order. | nothing | phase, component, stage | `EST-` |
+| [`route`](/concepts/route) | Template root: a reusable blueprint applied onto work. | nothing | phase, component, stage | `RUT-` |
+| [`overhead`](/concepts/overhead) | Standalone: a bucket for indirect time, with a `category` and an optional department. Time is logged to it. | nothing | nothing | `OVH-` |
+| [`template-phase`](/concepts/phase-template) | Standalone: a reusable phase that route phases are made from. | nothing | nothing | `PTM-` |
+| [`phase`](/concepts/phase) | Container: a part of the process. | an instance root, a route, a phase, a component | phase, component, stage | `PHA-` |
+| [`component`](/concepts/component) | Container: a physical, quantity-bearing sub-assembly. | an instance root, a route, a phase, a component | phase, component, stage | `SUB-` |
+| [`stage`](/concepts/stage) | Work node: one department station. The concepts API links every stage it creates to a Stage Master (`data.stageId`). | an instance root, a route, a phase, a component | step, qcstep | `STA-` |
+| [`step`](/concepts/step) | Leaf: a unit of work with its cycle time and crew. | stage | nothing | `STP-` |
+| [`qcstep`](/concepts/qc-step) | Leaf: a quality check backed by a QC form (`qcTemplateId`). | stage | nothing | `QCS-` |
+| [`group`](/concepts/delivery-cargo) | Outside every tree: a list of items, such as a delivery's cargo. The concepts API neither lists nor creates groups. | nothing | nothing | `GRP-`, or its delivery's `DEL-` |
 
 `GET /concepts` returns the grammar as data for the types it covers, so you can
 check a payload before you send it. It does not list `group`.
@@ -246,7 +246,7 @@ are shortened to the fields that matter.
 ### Read the nesting rules
 
 ```bash
-curl "https://app.buildingswell.com/api/v2/concepts" -H "X-API-Key: <key>"
+curl "https://app.buildingswell.com/api/v2/concepts" -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -269,7 +269,7 @@ curl "https://app.buildingswell.com/api/v2/concepts" -H "X-API-Key: <key>"
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "type": "phase", "name": "Prefab", "parentId": "<orderId>" }'
 ```
 
@@ -286,7 +286,7 @@ archived nodes.
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/deliverable/<orderId>/hierarchy" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -312,7 +312,7 @@ The answer lists every node of the tree in `values`, shortened here to one.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/archive/batch" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "ids": ["<phaseId>"] }'
 ```
 
@@ -337,6 +337,11 @@ orders and overheads. A request's tree takes **View requests** to read and
 estimate; once released, it reads as an order. The concepts create also reads the
 parent as you (`deliverable` read) and, for a stage, the department's Stage Masters
 (`stage` read).
+
+Every read of a `deliverable` also needs **Projects** read and **Departments** read,
+or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
+**View requests**, **Manage estimates** and **View budgets** include both;
+**Routes** and **Template Phases** don't include **Projects** read.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
@@ -391,6 +396,11 @@ See [order](/concepts/order).
 
 - [Order](/concepts/order): the instance root that carries a schedule and progress.
 - [Request](/concepts/request) and [estimate](/concepts/estimate): the intake roots held out of production until released.
+- [Route](/concepts/route) and [phase template](/concepts/phase-template): the blueprints work is copied from.
+- [Phase](/concepts/phase) and [component](/concepts/component): the containers.
+- [Stage](/concepts/stage), [step](/concepts/step) and [QC step](/concepts/qc-step): the work nodes and their leaves.
+- [Overhead](/concepts/overhead): the bucket for indirect time.
+- [Delivery cargo](/concepts/delivery-cargo): the `group` that lists a delivery's packs.
 - [Deliverable](/resources/deliverable): every field on a node.
-- [Stage](/resources/stage): a department's Stage Masters, which stage nodes link to.
+- [Stage Masters](/resources/stage): a department's stations, which stage nodes link to.
 - [Archiving and deleting](/guides/archiving-and-deleting).

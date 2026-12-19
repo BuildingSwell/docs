@@ -17,8 +17,8 @@ A material or part the caller may not read is left out of every answer. For what
 | `item.allocated`, `reserved` in a tool answer | Reserved | What is held for orders. |
 | `item.available` | Available | On hand less reserved. |
 | `item.onOrder` | On order | What is on purchase orders and not yet received. |
-| `item.isShort`, `short` in a tool answer | Short | Reserved is more than on hand. |
-| `item.belowMin`, `belowReorderPoint` in a tool answer | Below reorder point | On hand is below `item.minQuantity`, the reorder point. |
+| `item.isShort`, `short` in a tool answer | Short | Demand from orders and projects that nothing reserves yet is more than available stock (never below 0) plus what is on order. Reserved stock above on hand is `item.overReserved`, not short. |
+| `item.belowMin`, `belowReorderPoint` in a tool answer | Below reorder point | Available stock plus what is on order is below `item.minQuantity`, the reorder point. `false` when the material has no `minQuantity`. |
 | `inventory_stock.quantityOnHand` | On hand at a location | A material's quantity in one location. |
 | `matchedOn` in a candidate | not shown | Why a material is offered: a part number printed on the line, being on that delivery or that order's or route's own, or shared words. |
 | `probability` in a match | not shown | A number from 0 to 1. A pick is sure at 0.9 or more. |

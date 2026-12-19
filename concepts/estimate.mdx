@@ -207,7 +207,7 @@ are shortened to the fields that matter.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/estimate" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "name": "Warehouse A, bid", "projectId": "<projectId>", "estimatorId": "<memberId>", "firstDeliverable": { "name": "Frames", "type": "phase" } }'
 ```
 
@@ -222,7 +222,7 @@ and `data.estimate.status` `lead`.
 ```bash
 curl -G "https://app.buildingswell.com/api/v2/deliverable" \
   --data-urlencode "filter=type eq 'estimate' and isArchived eq false and data.estimate.status ne 'closed'" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers `200` with `{ values, hasMore }`, each root carrying its `data.estimate`
@@ -238,7 +238,7 @@ A won estimate is `type` `order`, so filter on the origin and keep the roots:
 ```bash
 curl -G "https://app.buildingswell.com/api/v2/deliverable" \
   --data-urlencode "filter=computed.intakeOrigin eq 'estimate' and (type eq 'estimate' or type eq 'order') and isArchived eq false" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers the same `{ values, hasMore }` list as above. Won estimates come back
@@ -249,7 +249,7 @@ only for a caller with **Orders** read, and unreleased ones only for one with
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/estimate/<estimateId>/summary" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -273,7 +273,7 @@ the same with every action off.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/estimate/<estimateId>/status" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "status": "proposal_submitted" }'
 ```
 
@@ -286,7 +286,7 @@ it already has writes nothing.
 
 ```bash
 curl -X PUT "https://app.buildingswell.com/api/v2/estimate/<estimateId>/estimator" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "estimatorId": "<memberId>" }'
 ```
 
@@ -299,7 +299,7 @@ is no longer an active member.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/estimate/<estimateId>/won" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers `200` with `{ value }`: the root `deliverable` record, the same shape as
@@ -313,6 +313,11 @@ with `403 "Estimates is not enabled for this organization."` while
 **Planning: Estimates** is off; the `/deliverable` rows aren't behind that switch. A
 call without its permission is refused with `403 "Forbidden"` and
 `missingPermissions`.
+
+Every read of a `deliverable` also needs **Projects** read and **Departments** read,
+or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
+**View requests**, **Manage estimates** and **View budgets** include both;
+**Routes** and **Template Phases** don't include **Projects** read.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |

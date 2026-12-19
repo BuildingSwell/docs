@@ -60,7 +60,7 @@ the same way you would scope a query:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/group-and-count" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{
         "groupByField": "progress.status",
         "filter": "type eq '\''stage'\'' and isArchived eq false"
@@ -82,13 +82,13 @@ A grouped read must carry a `select` naming the grouped fields and the aggregate
 you want, because everything a grouped query returns has to be one or the other:
 
 ```bash
-# OK — the only selected field is the one being grouped
+# OK: the only selected field is the one being grouped
 GET /timesheet?groupBy=workerId&select=workerId
 
-# 400 — no select at all, so every column would come back un-grouped
+# 400: no select at all, so every column would come back un-grouped
 GET /timesheet?groupBy=workerId
 
-# 400 — startDate is neither grouped nor aggregated
+# 400: startDate is neither grouped nor aggregated
 GET /timesheet?groupBy=workerId&select=workerId&select=startDate
 ```
 
@@ -107,7 +107,7 @@ Each aggregate takes an `aggregate` function, an `alias` to return it under, and
 
 A grouped query must select only grouped fields or aggregate expressions:
 
-- `groupBy` does not combine with a `join` that selects fields — those come back
+- `groupBy` does not combine with a `join` that selects fields: those come back
   as un-grouped expressions. Group on the resource's own fields instead.
 - Models that always project computed or joined fields cannot use `groupBy`.
   `deliverable` is one of them, so a grouped deliverable read returns `400`.

@@ -1,6 +1,6 @@
 # Writing these docs
 
-This Mintlify site documents the BuildingSwell v2 public API and the MCP endpoint at api.buildingswell.com. Two kinds of reader use every page: a developer connecting their system, and an AI agent reading the Markdown copy (`<page>.md`), `llms.txt` or the docs MCP. Write so both can act without guessing.
+This Mintlify site, served at api.buildingswell.com, documents the BuildingSwell public API and the MCP endpoint, both at `https://app.buildingswell.com/api/v2`. Two kinds of reader use every page: a developer connecting their system, and an AI agent reading the Markdown copy (`<page>.md`), `llms.txt` or the docs MCP. Write so both can act without guessing.
 
 How-to for people using the app lives in the Featurebase help center, not here.
 
@@ -56,7 +56,7 @@ The sections below are the whole format. For a worked page, read `concepts/stage
 18. A record whose `type` changes says so where it is listed: a request or an estimate becomes an `order` when approved or won, so a list by `type` drops it, and the page names the field that still finds it (`computed.intakeOrigin`).
 19. Each term in **Words we use** gives the field it lives on in the API (`data.estimate.status`, not only "status"), and which reads return it when not every read does (`risk` comes from the concepts reads; `GET /deliverable` answers `alertType`).
 20. Every write in **Common tasks** ends with its answer: the status and the body, as rule 13 says.
-21. Every field a page sends, in an example or in a sentence ("send `originTemplateId`"), is one the route's schema on main accepts: the `validateRequest` body or query, or for `PATCH /deliverable/{id}` the model's create schema made partial, which drops an unknown field and answers 200 having done nothing. A field name is never taken from the spec's prose: "given a route" is `originTemplateId`, not `routeId`. Every example authenticates with `X-API-Key`; `/api/v2` takes no `Authorization: Bearer`.
+21. Every field a page sends, in an example or in a sentence ("send `originTemplateId`"), is one the route's schema on main accepts: the `validateRequest` body or query, or for `PATCH /deliverable/{id}` the model's create schema made partial, which drops an unknown field and answers 200 having done nothing. A field name is never taken from the spec's prose: "given a route" is `originTemplateId`, not `routeId`. Every example authenticates with `X-API-Key`; `/api/v2` takes no `Authorization: Bearer`. The one Bearer surface is SCIM at `/api/scim/v2`, with a SCIM token, on the SCIM guide only.
 22. A refusal for an id the caller can't reach is the one that call gives, never one sentence for all: a read answers `404`, a call that checks update on the row first (`PATCH /deliverable/{id}`, move, rename, route-apply) answers `403 "Access denied: 'update' not permitted on this deliverable"`, and the concepts calls answer `400 "Deliverable \"<id>\" not found."`.
 
 ## Checks before a PR

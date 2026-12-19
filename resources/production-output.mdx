@@ -100,8 +100,8 @@ Correct a recorded actual with `POST /production/adjust-actual`: `{ "stampDelive
 `POST /production/node/{id}/record-remaining` takes `{ "fraction"?, "locationByItem"?, "itemIds"? }` and records what is still owed under the node in one transaction. `locationByItem` maps an item id to the location it was drawn from. A material with nowhere to draw from is skipped and returned in `needsLocation` instead of refusing; post it again with `itemIds` and `locationByItem`. It needs item update and answers `200` with `{ "value": { "used", "made", "processed", "needsLocation", "deliverableId", "label" } }`. It is refused with the consume and produce refusals above. A finished order needs nothing: it records nothing.
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/production/node/<nodeId>/record-remaining" \
-  -H "X-API-Key: $BSWL_API_KEY" \
+curl -X POST "https://app.buildingswell.com/api/v2/production/node/<nodeId>/record-remaining" \
+  -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "locationByItem": { "<itemId>": "<locationId>" } }'
 ```

@@ -94,12 +94,19 @@ refused with
 | **Submit changes** | the requester | **Changes requested**, **Pending approval** | **Pending approval** |
 | **Cancel request** | the requester | **Pending approval**, **Changes requested** | **Canceled** |
 
-Approved, canceled and declined requests are read-only. A canceled or declined
-request's root refuses every `deliverable` write to it, and every new node under it
-(through `POST /deliverable`, `POST /concepts/deliverables` or any other create),
-with
+A canceled or declined request refuses the calls that update its root (`type`
+`field_request`), create work under it or move work into or out of it: `PATCH` and
+`PUT /deliverable/{id}` on the root, `PATCH` and `PUT /deliverable/bulk` and
+`POST /deliverable/archive/batch` or `POST /deliverable/restore/batch` with the root
+among the rows, `POST /deliverable` and `POST /concepts/deliverables` under it,
+`POST /deliverable/move`, and a `PATCH` or `PUT` that changes `parentId` into or out
+of it. Each answers
 `400 "This request was canceled and can't be changed."` or
-`400 "This request was declined and can't be changed."`.
+`400 "This request was declined and can't be changed."`, and the reviewer save
+answers the same message with `409`. Other calls, such as updating a phase under the
+request or deleting its root, aren't refused for that reason. An approved request is
+an ordinary `order`: only the reviewer save refuses it, with
+`409 "This request was approved, so it can't be changed here."`.
 
 Only the share link makes a request. Neither `POST /deliverable` nor
 `POST /concepts/deliverables` makes one: a create of `type` `field_request` is
@@ -206,7 +213,7 @@ are shortened to the fields that matter.
 ```bash
 curl -G "https://app.buildingswell.com/api/v2/deliverable" \
   --data-urlencode "filter=type eq 'field_request' and isArchived eq false and data.fieldRequest.status eq 'pending_approval'" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -239,7 +246,7 @@ An approved request is `type` `order`, so filter on the origin and keep the root
 ```bash
 curl -G "https://app.buildingswell.com/api/v2/deliverable" \
   --data-urlencode "filter=computed.intakeOrigin eq 'field_request' and (type eq 'field_request' or type eq 'order') and isArchived eq false" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 It answers the same `{ values, hasMore }` list as above. Approved requests come
@@ -250,7 +257,7 @@ canceled or declined) only for one with **View requests**.
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/field-request/<requestId>/review" \
-  -H "X-API-Key: <key>"
+  -H "X-API-Key: <your-api-key>"
 ```
 
 ```json
@@ -283,7 +290,7 @@ Read its `revision` and send it back with the decision. `canDecide` and
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/approve" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "revision": <revision> }'
 ```
 
@@ -297,7 +304,7 @@ review, and the approval waits for the rest.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/request-changes" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "revision": <revision>, "message": "Add the drawing for the east wall." }'
 ```
 
@@ -309,7 +316,7 @@ body as `GET /field-request/<requestId>/review`.
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/field-request/<requestId>/decline" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "revision": <revision>, "reason": "Out of scope for this project." }'
 ```
 
@@ -329,7 +336,7 @@ left out when `declined` is `true`.
 
 ```bash
 curl -X PATCH "https://app.buildingswell.com/api/v2/field-request/<requestId>/request" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "revision": <revision>, "fields": { "name": "East wall repair" }, "timeZone": "America/Chicago" }'
 ```
 
@@ -345,7 +352,13 @@ Every `/field-request` call needs a signed-in caller (an API key counts) and is
 refused with `403 "Field requests is not enabled for this organization."` while
 **Planning: Requests** is off; the `/deliverable` rows aren't behind that switch. A
 call without its permission is refused with `403 "Forbidden"` and
-`missingPermissions`.
+`missingPermissions`. An API key is never on a request's roster, because the roster
+leaves out a key's user, so a key decides a request only through **Review requests**.
+
+Every read of a `deliverable` also needs **Projects** read and **Departments** read,
+or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
+**View requests**, **Manage estimates** and **View budgets** include both;
+**Routes** and **Template Phases** don't include **Projects** read.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
@@ -356,6 +369,10 @@ call without its permission is refused with `403 "Forbidden"` and
 | Decline one request | `POST /field-request/{id}/decline` `{ revision, reason }` | as approve | `400 "Say why you're declining it. The requester reads this."`; `400` for a reason past 2,000 characters; `400 "That has a character that can't be saved. Take it out and try again."`; `403` and `404` as approve; `409 "This request was approved, so it can't be declined."`; `409 "The requester canceled this request, so it can't be declined."`; `409 "This request was already declined."`; `409 "This request changed since you opened it. Review it again before declining."` |
 | Decline many | `POST /field-request/decline` `{ requests: [{ id, revision }], reason }`, 1 to 100 | `view_requests` read (**View requests**); for each request, `deliverable` read of its root and the roster or `review_requests` update (**Review requests**) | `400 "Say why you're declining it. The requester reads this."`, `400` for a reason past 2,000 characters and `400 "That has a character that can't be saved. Take it out and try again."`, before any is touched; a request refused on its own comes back `declined: false` with the refusal's message |
 | Save changes as a reviewer | `PATCH /field-request/{id}/request` `{ revision, fields, timeZone }` | as approve | `400 "Send a name, a needed-by day, details or a route to change."`; `400 "Choose a route from this company. It can't be archived."`; `400 "Your request needs a name."`; `400 "That has a character that can't be saved. Take it out and try again."`; `400 "Pick a valid date."`; `400 "That is too many details to change at once."`; `400 "\"<key>\" is not a custom property in this organization."`; `400 "\"<name>\" doesn't apply to a field_request. It applies to: <types>."` for a property whose types don't include `order`; `400 "\"<property>\" is a number property, but received <value>."`, `400 "\"<property>\" is a text property, but received <value>."` and `400 "\"<property>\" is a yes/no property, but received <value>."` for a value of the wrong kind; `400 "\"<property>\" expects an option, but received <value>."` for a select entry that isn't text; `400 "\"<property>\" expects a list of options, but received <value>."` for a multi-select value that isn't a list; `400 "\"<entry>\" is not an available option for \"<property>\"."` for an option that isn't on a list that takes no new options; `403` and `404` as approve; `409 "The requester has this request to change. You can edit it again once they send it back."`; `409 "This request was approved, so it can't be changed here."`; `409 "This request was canceled and can't be changed."`; `409 "This request was declined and can't be changed."`; `409 "This request changed since you opened it. Reload it to see the latest, then try again."` |
+| Revoke the requester's access | `POST /field-request/{id}/revoke-requester-access` | **View requests** (`view_requests` read), then **Review requests** (`review_requests` update) or **Intake settings** (`intake_settings` update); a read of the request | `403 "Forbidden"`, `404 "Request not found."` |
+| Send the requester a new link | `POST /field-request/{id}/send-requester-link` | as Revoke requester access | `409 "<name> has an account, so they open this request from My requests."`, `409 "The requester gave no email address, so there is nowhere to send a link."`, `409 "This request ended more than 30 days ago, so its links have expired and a new one wouldn't open it."`, `500 "The new link couldn't be emailed. Their old links are off: try again in a moment."`, `403`, `404` |
+| See which files the requester sees | `GET /field-request/{id}/requester-files` | No Requests module: the call reads the root with the caller's own `deliverable` read (**View requests** while it is a request, **Orders** once it is an order), which needs **Projects** read and **Departments** read | `404 "Request not found."` for a root the caller can't read, an ordinary order and anything that never was a request |
+| Share team files with the requester, or stop | `POST /field-request/{id}/requester-files` with `{ "documentIds": ["<documentId>"], "shared": true }` (1 to 100 ids; `false` stops sharing) | as See which files the requester sees; **Documents** (`document` update) on each file | `404 "Request not found."`, `404 "That file isn't on this request."`, `400 "The requester added that file, so they always see it."`, `400 "Only an uploaded file can be shared with the requester."`, `403` without update on a file |
 | Read the reviewer defaults | `GET /field-request/settings` | `view_requests` read (**View requests**) or `intake_settings` update (**Intake settings**) | `403 "Forbidden"` naming both |
 | Replace the reviewer defaults | `PUT /field-request/settings` `{ reviewerRoleIds, reviewerUserIds }` | `intake_settings` update (**Intake settings**) | `400 "One of the roles you chose isn't in this company. Reload the page and choose again."`; `400 "One of the people you chose isn't a member of this company. Reload the page and choose again."`; `400` for more than 100 in a list or an unknown key |
 | List share links | `GET /field-request/links?templateId=&projectId=` | `intake_settings` update (**Intake settings**) | `403 "Forbidden"` |

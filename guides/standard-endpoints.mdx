@@ -1,6 +1,6 @@
 ---
 title: "Standard endpoints"
-description: "The CRUD and query endpoints every v2 resource shares."
+description: "The CRUD and query endpoints every resource shares."
 ---
 
 Learn these once and every resource follows the same rules. The examples use
@@ -100,12 +100,12 @@ array as `values`:
 ```bash
 # One
 curl -X POST "https://app.buildingswell.com/api/v2/project" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "name": "Warehouse A" }'
 
 # Many
 curl -X POST "https://app.buildingswell.com/api/v2/project" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '[{ "name": "Warehouse A" }, { "name": "Warehouse B" }]'
 ```
 
@@ -122,7 +122,7 @@ same options in the body:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/project/query" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "id": ["<uuid>", "<uuid>"], "select": ["id", "name"], "pageSize": 200 }'
 ```
 
@@ -131,9 +131,10 @@ See [querying](/guides/querying) for the filter, sort, and join syntax these sha
 ## Resource-specific write rules
 
 The standard shape does not mean every resource supports every method.
-[Stock](/resources/inventory-stock), [allocations](/resources/inventory-allocation),
-[teams](/resources/team), [shifts](/resources/shift), and
-[departments](/resources/shop) expose reads. [Transactions](/resources/inventory-transaction)
+[Stock](/resources/inventory-stock) and [allocations](/resources/inventory-allocation)
+expose reads only. [Teams](/resources/team), [shifts](/resources/shift) and
+[departments](/resources/shop) take `POST`, and a single-record `PATCH` and `DELETE`
+(which archives), and refuse `PATCH /bulk`, `PUT /bulk` and `PUT /{id}` with `405`. [Transactions](/resources/inventory-transaction)
 accept a restricted single-object POST. [Documents](/resources/document) disable
 generic POST and PUT and restrict PATCH to `isArchived`. DELETE archives items, BOM lines,
 production outputs, units of measure, vendors, locations, trucks, contacts,
