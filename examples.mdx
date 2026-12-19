@@ -3,7 +3,7 @@ title: "Examples"
 description: "Working requests for the things people build first."
 ---
 
-Every example uses `app.buildingswell.com`. Swap in your own host if you are pointed
+Every example uses `https://app.buildingswell.com/api/v2`. Swap in your own host if you are pointed
 somewhere else.
 
 ## Reading data
@@ -42,7 +42,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/deliverable/group-and-count" 
 Rather than a lookup per row, join the project onto the deliverable:
 
 ```bash
-curl "https://app.buildingswell.com/api/v2/deliverable?join:project:id,name=projectId%20eq%20relation.id&type=phase" \
+curl "https://app.buildingswell.com/api/v2/deliverable?join:projectV2%20as%20p:id,name=computed.projectId%20eq%20p.id&type=phase" \
   -H "X-API-Key: <your-api-key>"
 ```
 
