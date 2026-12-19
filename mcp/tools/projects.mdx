@@ -51,6 +51,20 @@ Creating a project also creates its Jobsite, a location owned by the project, an
 
 `costCode` is a non-empty text of 1 to 200 characters, trimmed, and isn't checked against the cost code catalog. `null` clears it.
 
+### An empty update lists its issues
+
+`bswl_update_project` checks that you sent a field besides `projectId` before it calls the API. Its refusal is a tool result with `isError: true` and an `error` that is a JSON list of issues, quoted on this page by the issue's `message`:
+
+```json
+[
+  {
+    "code": "custom",
+    "message": "Supply at least one project field to update.",
+    "path": []
+  }
+]
+```
+
 ## The tools
 
 ### bswl_create_project
@@ -85,7 +99,7 @@ Existing project dates are unavailable; nothing was changed.
 | `scheduledStartDate`, `scheduledEndDate` | date and time or `null`, optional | `null` clears it. |
 | `costCode` | string 1 to 200 characters or `null`, optional | `null` clears it. |
 
-At least one field besides `projectId` is required, or the input is refused with `Supply at least one project field to update.` It answers like `bswl_create_project`.
+At least one field besides `projectId` is required, or the input is refused with the issue `message` `Supply at least one project field to update.` It answers like `bswl_create_project`.
 
 ### The dates
 
@@ -174,13 +188,12 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 {/* api-check: skip 400 "Unrecognized key(s) in object: '<key>'" -- the tool's input refuses any argument it doesn't list before it calls the API */}
 {/* api-check: skip permission `project_v2` delete -- only a PATCH that sets isArchived needs it, and neither tool sends isArchived */}
 {/* api-check: skip 404 "No project_v2 with that id." -- the tool answers a read it can't make as Cannot verify existing project dates, before it writes */}
-{/* api-check: code 400 "Supply at least one project field to update." -- packages/mcp-server/src/tools/setupProjects.ts */}
 {/* api-check: code 400 "Project planned start must be on or before planned end." -- packages/mcp-server/src/tools/setupProjects.ts */}
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
 | `bswl_create_project` | `POST /project` | `project_v2` create (**Projects** create) | `403 "Action 'create' not allowed on project_v2"`; `409 "A resource with these values already exists."`; `Project planned start must be on or before planned end.` |
-| `bswl_update_project` | `PATCH /project/{id}`, and `GET /project/{id}` when a date is sent | `project_v2` update (**Projects** update); `project_v2` read (**Projects** read) when a date is sent | `403 "Action 'update' not allowed on project_v2"`; `409 "A resource with these values already exists."`; `Supply at least one project field to update.`; `Project planned start must be on or before planned end.`; `Cannot verify existing project dates. Read access is required before changing planned dates; nothing was changed.` |
+| `bswl_update_project` | `PATCH /project/{id}`, and `GET /project/{id}` when a date is sent | `project_v2` update (**Projects** update); `project_v2` read (**Projects** read) when a date is sent | `403 "Action 'update' not allowed on project_v2"`; `409 "A resource with these values already exists."`; the issue `message` `Supply at least one project field to update.`; `Project planned start must be on or before planned end.`; `Cannot verify existing project dates. Read access is required before changing planned dates; nothing was changed.` |
 
 A failed call is a tool result with `isError: true`, not an HTTP error. When a write's answer was lost, the result says `outcomeUnknown: true`: read the project before you try again. See [errors and limits](/mcp/errors-and-limits).
 

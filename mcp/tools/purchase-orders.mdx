@@ -194,10 +194,12 @@ That delivery has no expected date. Give expectedDate, or set the delivery's dat
 This purchase order has no receiving default. Ask the user where the delivery is received (bswl_query_locations), then name it in receivingLocation. Nothing was changed.
 How this purchase order's lines are shared between owners could not be read, so nothing was scheduled. Try again.
 No location matches "<term>". Ask the user which location it is. Nothing was changed.
-"<term>" matches <n> locations: <name> (code <code>, <type>, id <id>); <name> (code <code>, <type>, id <id>). Ask the user which one, then pass its code or id. Nothing was changed.
+"<term>" matches <n> locations: <name> (code <code>, <type>, id <id>); <name> (code <code>, <type>, id <id>)[; and <m> more]. Ask the user which one, then pass its code or id. Nothing was changed.
 No location has the id <id>. Nothing was changed.
 The location could not be read: <error>. Nothing was changed.
 ```
+
+A list of matches names at most 10; past that it ends with `; and <m> more`.
 
 It answers `{ ok: true, purchaseOrder, delivery, scheduledLines, hint }`, where `delivery` has `id`, `identifier`, `name`, `status`, `expectedDate` and `bswlPath`.
 

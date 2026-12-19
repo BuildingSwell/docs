@@ -35,10 +35,10 @@ A holiday belongs to one department and has a name, a first day and a last day, 
 
 ### Closed has no hours
 
-`workHours` is `null` for a closed holiday. Otherwise it has a `startTime` and an `endTime`. An end time before the start time is an overnight day. A start time equal to the end time is refused: send `null` to close the department. The tools check this first, so the refusal is an input validation result:
+`workHours` is `null` for a closed holiday. Otherwise it has a `startTime` and an `endTime`. An end time before the start time is an overnight day. A start time equal to the end time is refused: send `null` to close the department. The tools check this first, so the refusal is an input validation result (see [errors and limits](/mcp/errors-and-limits)) whose reason is:
 
 ```text
-For a closure use workHours: null, not equal start/end times.
+For a closure use workHours: null, not equal start/end times. at workHours
 ```
 
 ### Changed hours replace the department's day
@@ -47,10 +47,18 @@ For every day in the range, changed hours replace the department's hours for tha
 
 ### A holiday adds a working day only when it says so
 
-When the department's own schedule has no hours on a day, a holiday leaves it empty unless `appliesWhenUnscheduled` is `true`. The flag is off by default, so a range that spans a weekend leaves the weekend alone. A closed holiday can never carry the flag. When you send both `workHours: null` and `appliesWhenUnscheduled: true`, the tool refuses before the call:
+When the department's own schedule has no hours on a day, a holiday leaves it empty unless `appliesWhenUnscheduled` is `true`. The flag is off by default, so a range that spans a weekend leaves the weekend alone. A closed holiday can never carry the flag. When you send both `workHours: null` and `appliesWhenUnscheduled: true`, the tool refuses before the call. Like the tools' other checks across fields, the result has `isError: true` and an `error` that is a JSON list of issues, quoted on this page by the issue's `message`:
 
-```text
-A closure cannot add working days.
+```json
+[
+  {
+    "code": "custom",
+    "path": [
+      "appliesWhenUnscheduled"
+    ],
+    "message": "A closure cannot add working days."
+  }
+]
 ```
 
 An update that sends only `workHours: null` for a holiday that already has the flag reaches the API, which refuses it with `400 "Validation failed"` and the detail `A closure has no hours to apply, so it cannot add a working day.`
@@ -133,7 +141,7 @@ Changes one holiday after you read it and approve the change. It writes. Fields 
 | `workHours` | object or `null`, optional | New hours, or `null` to close. |
 | `appliesWhenUnscheduled` | boolean, optional | The flag. |
 
-Send at least one of `name`, the dates, `workHours` and `appliesWhenUnscheduled`: otherwise `Include at least one change.` A `409` comes back as `{ ok: false, status: 409, error }` with a hint that nothing was changed. Changing the name doesn't resolve an overlap.
+Send at least one of `name`, the dates, `workHours` and `appliesWhenUnscheduled`: otherwise the tool refuses with the issue `message` `Include at least one change.` A `409` comes back as `{ ok: false, status: 409, error }` with a hint that nothing was changed. Changing the name doesn't resolve an overlap.
 
 ## Common tasks
 
@@ -213,7 +221,7 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 | `bswl_create_department_calendar_entries` | `POST /shop-holiday/holidays` | `shop` create, update or delete (**Departments**) | `403 "Forbidden"`; `400 "A referenced record wasn't found."` for a department that doesn't exist |
 | `bswl_update_department_calendar_entry` | `PATCH /shop-holiday/holidays/{id}` | `shop` create, update or delete (**Departments**) | `409 "This department already has a holiday overlapping those dates."`; `400 "Validation failed"` with the detail `A closure has no hours to apply, so it cannot add a working day.` for `workHours` null on a holiday that has `appliesWhenUnscheduled`; `404 "Holiday not found."` for a key that reaches every department; `403 "Forbidden"` |
 
-The tools check their arguments before any call, so these refusals can't come from the API and are skipped here. Their own checks answer instead, as input validation results: dates in the wrong order or more than 366 days (`The inclusive range must contain 1–366 days.`), a zero-length day, a closure with `appliesWhenUnscheduled` when the call sends both fields, a missing `workHours`, a `pageSize` over 10, and an update with no change.
+The tools check their arguments before any call, so these refusals can't come from the API and are skipped here. Their own checks answer instead. A zero-length day, a missing `workHours` and a `pageSize` over 10 are input validation results. Dates in the wrong order or more than 366 days (the issue `message` `The inclusive range must contain 1–366 days.`), a closure with `appliesWhenUnscheduled` when the call sends both fields, and an update with no change come back as a JSON list of issues.
 
 {/* api-check: skip 400 "Last date must be on or after first date." -- the tools refuse a range under 1 day before the call */}
 {/* api-check: skip 400 "A holiday cannot span more than 366 inclusive days." -- the tools refuse a range over 366 days before the call */}

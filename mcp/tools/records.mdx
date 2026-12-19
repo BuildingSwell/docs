@@ -54,7 +54,7 @@ Reads one `deliverable` by id. It reads. By default it answers a compact item, a
 
 ### bswl_get_deliverable_activity
 
-Reads the comments, notes and documents attached to one `deliverable`, in one call. It reads. Comments are read by `channelId` (the deliverable's id), notes by `deliverableId`, and documents are those linked to the deliverable. A kind whose read failed is listed in `failed` with its `status` and `error`, and has no list. When only some kinds failed the answer carries `partial: true`. An empty list doesn't always mean none: comments and notes on a deliverable the key can't read are left out, not refused, so an unreachable `deliverableId` answers `ok: true` with empty lists unless `includeDeliverable` is `true`, which adds the deliverable's `404` to `failed`.
+Reads the comments, notes and documents attached to one `deliverable`, in one call. It reads. Comments are read by `channelId` (the deliverable's id), notes by `deliverableId`, and documents are those linked to the deliverable. A kind whose read failed is listed in `failed` with its `status` and `error`, and has no list. When only some kinds failed the answer carries `partial: true`. An empty list doesn't always mean none: comments and notes on a deliverable the key's row filters hide are left out, not refused, so such a `deliverableId` answers `ok: true` with empty lists unless `includeDeliverable` is `true`, which adds the deliverable's `404` to `failed`. A key without **Projects** or **Departments** read gets the notes read refused with `403 "No project access"` or `403 "No shop access"` in `failed`.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -135,7 +135,7 @@ Finds deliveries. It reads. With `vendor`, `poNumber`, `status` or `direction` i
 
 ### bswl_get_delivery
 
-Reads one delivery by id. It reads. It answers `value`, the delivery with `expectedDay` and `bswlPath` added. `expectedDay` can be left out when the read of its location fails, as it does without `location` read (**Locations** or **Materials** module).
+Reads one delivery by id. It reads. It answers `value`, the delivery with `expectedDay` and `bswlPath` added. `expectedDay` can be left out when its location or the location's department can't be read, as without `location` read (**Locations** or **Materials** module).
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |

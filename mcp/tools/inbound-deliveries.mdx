@@ -93,14 +93,16 @@ Refused, before anything is written, with the refusals in Rules and with these, 
 
 ```text
 No vendor matches "<term>". Ask the user which vendor it is. Nothing was changed.
-"<term>" matches <n> vendors: <name> (code <code>, id <id>); <name> (code <code>, id <id>). Ask the user which one, then pass its code or id. Nothing was changed.
+"<term>" matches <n> vendors: <name> (code <code>, id <id>); <name> (code <code>, id <id>)[; and <m> more]. Ask the user which one, then pass its code or id. Nothing was changed.
 No location matches "<term>". Ask the user which location it is. Nothing was changed.
-"<term>" matches <n> locations: <name> (code <code>, <type>, id <id>); <name> (code <code>, <type>, id <id>). Ask the user which one, then pass its code or id. Nothing was changed.
+"<term>" matches <n> locations: <name> (code <code>, <type>, id <id>); <name> (code <code>, <type>, id <id>)[; and <m> more]. Ask the user which one, then pass its code or id. Nothing was changed.
 No vendor has the id <id>. Nothing was changed.
 No location has the id <id>. Nothing was changed.
 The vendor could not be read: <error>. Nothing was changed.
 The location could not be read: <error>. Nothing was changed.
 ```
+
+A list of matches names at most 10; past that it ends with `; and <m> more`.
 
 A vendor or location that is archived is never matched. A name that matches exactly one record by name or code wins over looser matches; several equally good matches are never chosen between.
 
