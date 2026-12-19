@@ -5,8 +5,9 @@ description: "Give an AI tool these docs as text, connect it to the docs MCP ser
 
 AI tools can read these docs as plain text, and the BuildingSwell MCP endpoint lets an
 agent act in your shop's data. There are two different servers, and you can use one
-or both: the docs server at `https://api.buildingswell.com/mcp` only reads this
-documentation and needs no key, and the BuildingSwell server at
+or both: the docs server at `https://api.buildingswell.com/mcp` searches and reads
+this documentation, takes feedback on it, needs no key and has no access to your
+BuildingSwell records, and the BuildingSwell server at
 `https://app.buildingswell.com/api/v2/mcp` reads and writes your records with an API key.
 
 ## Give your AI tool the docs as text
@@ -29,14 +30,15 @@ Both answer `200`. Paste a page's `.md` URL into your tool's chat, or point the 
 
 ## Connect to the docs MCP server
 
-The docs MCP server is at `https://api.buildingswell.com/mcp`. It needs no API key and
-it is read-only: it searches and reads this documentation, and touches none of your
-data. It has two tools:
+The docs MCP server is at `https://api.buildingswell.com/mcp`. It needs no API key
+and has no access to your BuildingSwell records: it searches and reads this
+documentation and takes feedback on it. It has three tools:
 
 | Tool | Input | What it does |
 | ---- | ----- | ------------ |
 | `search_building_swell_api` | `query` | Searches the docs and answers the matching pages with their paths. |
 | `query_docs_filesystem_building_swell_api` | `command` | Runs a read-only command such as `head -80 /resources/stage.mdx` against a copy of the docs. |
+| `submit_feedback` | `path`, `feedback` | Sends a report about a docs page to the docs team. `path` is the page's URL path without `.mdx`, and `feedback` says what is wrong or missing. |
 
 The steps below follow each vendor's current setup, which can change: check the
 vendor's own documentation if a command or file below doesn't match your version.
@@ -148,7 +150,8 @@ OAuth sign-in.
 Start with a key that can only read. A write tool changes records the moment the
 agent calls it: the endpoint shows no approval and asks no question. Add write
 permissions one area at a time, and see [Connect an MCP client](/mcp/connect) for
-making the key and the setup for each client.
+making the key and connecting Claude Code, Claude Desktop or GitHub Copilot in VS
+Code. Other clients, such as Cursor, use the same URL and the `X-API-Key` header.
 
 - [MCP endpoint](/mcp/overview): what the endpoint is and its rules.
 - [Connect an MCP client](/mcp/connect): make a read-only key and connect a client.
@@ -189,8 +192,7 @@ Look up fields, rules and refusals in the docs before you write:
 ````
 
 Save it as `.claude/skills/buildingswell-api/SKILL.md` in your project for Claude Code.
-For Cursor, check Cursor's current documentation for where it reads skills and rules,
-and put the same text there.
+For Cursor, save it as `.cursor/skills/buildingswell-api/SKILL.md`.
 
 ## Related
 
