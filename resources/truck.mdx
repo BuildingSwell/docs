@@ -41,3 +41,5 @@ saved truck.
 ## Archive and restore
 
 DELETE archives this resource. Restore it with `PATCH /truck/{id}` and `{ "isArchived": false }`. See [archiving and deleting](/guides/archiving-and-deleting).
+
+`DELETE /truck/bulk` answers `403 "Trucks must be archived individually."`: archive trucks one at a time.

@@ -186,12 +186,3 @@ curl -X POST "https://app.buildingswell.com/api/v2/deliverable/archive/batch" \
 See [archiving and deleting](/guides/archiving-and-deleting) before reaching for
 `DELETE`.
 
-### Preview a destructive progress action
-
-```bash
-curl -X POST "https://app.buildingswell.com/api/v2/concepts/root/<orderId>/progress/<nodeId>/plan" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
-  -d '{ "type": "rework" }'
-```
-
-Nothing is written, so you can show someone the effect first.

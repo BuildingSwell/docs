@@ -1,0 +1,348 @@
+---
+title: "Phase"
+description: "What a phase is, where it nests, the Production and Delivery flags, how quantity and moves treat it, and the calls that write it."
+---
+
+A phase is a part of the process an order moves through, such as Design, Prefab or
+Delivery. In the API it is a `deliverable` record with `type` `phase`, shown as
+**Phase** with an identifier like `PHA-01734`. It sits under an order, a request,
+an estimate, a route, a phase or a component, and holds phases, components and
+stages.
+
+A phase on a route is usually made from a [phase template](/concepts/phase-template),
+and applying the route copies it onto an order. See
+[how work is modeled](/concepts/overview) for the full nesting of every type.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` `phase` | **Phase**, `PHA-01734` | A part of the process an order moves through. |
+| `data.isProduction` | **Production** phase | Production work happens in this phase. |
+| `data.isDeliveryPhase` | **Delivery** phase | The order ships at this phase. |
+| `quantity` | **Quantity** | A whole number, at least 1. A multiple of the parent's. |
+| `originTemplateId` | the phase's template or route | The phase template the phase was made from, the route applied to it, or the source of a duplicate. |
+| `data.originNodeId` | not shown | The route node an order's phase was copied from, when it was copied. |
+| `computed.phase` | **Phase** | The nearest phase's name, the node itself included. |
+| `computed.phasesPath` | not shown | Every phase name from the root down. |
+| `computed.routeIds` | not shown | The routes on the phase's lineage or anywhere below it, plus the phase template it was built from. |
+| `alertType`, on the `deliverable` reads | **Risk** | Read only. `GET /deliverable` and `GET /deliverable/{id}` answer it at the top level of each record. The writes don't. |
+
+## How it fits
+
+```text
+order
+  phase
+    phase
+    component
+    stage
+      step
+```
+
+A phase holds phases, components and stages, to any depth. It may also sit in a
+component, and a stage may sit with no phase around it. A step goes under a stage,
+not straight under a phase: `POST /concepts/deliverables` places a step only under
+a stage, and `POST /deliverable` and `PATCH /deliverable/{id}` don't check.
+
+## Rules
+
+### A phase has two separate flags
+
+A phase may be a production phase, a delivery phase, both or neither:
+`isProduction` says production work happens there, and `isDeliveryPhase` says the
+order ships there.
+
+- A route apply sets `isDeliveryPhase` on a phase from the phase template its route phase was made from, every time, so a later template edit reaches the next apply. A route phase made from no template gives its own value.
+- `isProduction` comes from the route's phase, which took it from the template when the route phase was made.
+- The route phase's value overwrites the order phase's whenever the route phase carries the key, so a flag you set on an order's phase lasts only until the next apply. Change it on the phase template or the route instead.
+- On an order, a phase that ships says so by being on a delivery.
+
+### A phase can sit under six kinds of parent
+
+A phase goes under an order, a request, an estimate, a route, a phase or a
+component. It never goes under a stage or a phase template.
+
+- `POST /concepts/deliverables` refuses a phase placed where it can't go, with `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`.
+- A move checks the same placement.
+- `POST /deliverable` and `PATCH /deliverable/{id}` check neither: a phase written there can end up anywhere, and that is bad data from its writer.
+
+<Note>
+  Most ERP systems stop at the job and its work orders, with a flat list of
+  operations. Here phases and components nest below an order to any depth, and
+  every level carries its own quantity, department and due date.
+</Note>
+
+### A phase's quantity is a whole multiple of its parent's
+
+`quantity` is a whole number, at least 1. A phase's is a whole multiple of its
+parent's: under an order of 5, a phase reads 5, 10 or 15, never 7. A phase created
+without a quantity takes its parent's.
+
+- `POST /deliverable` and `POST /concepts/deliverables` refuse a quantity that breaks the multiple with `400 "Quantity must be a multiple of the parent's quantity"`.
+- `PATCH /deliverable/{id}` refuses a new `quantity` that breaks it with `400 "New quantity must be a multiple of the parent's quantity"`. `PATCH /concepts/deliverables/{id}` takes no quantity.
+- A move refuses a destination whose quantity the phase's isn't a multiple of.
+- `PATCH /deliverable/{id}` with a new `parentId` doesn't check the multiple. Use a move, which does.
+- A route apply and a duplicate work their quantities out themselves.
+
+### Changing a phase's quantity scales everything under it
+
+Changing a node's quantity multiplies every descendant's by the new quantity divided
+by the old one, level by level, rounded and never below 1. A phase going from 1 to
+5 takes its stages from 2 to 10.
+
+- Completed counts don't move. A done 1/1 stage set to 10 reads 1/10 and is open again, and its parents follow.
+- Statuses only an action sets (started, rework, on hold, closed) stay.
+- A route's phases scale the same way, with no progress to keep.
+
+### A phase may carry its own route
+
+A route applies to an order, a phase or a component, and a request or an estimate
+can carry one. A route apply runs in a mode: `replace`, `append` or `merge`. See
+[Route](/concepts/route#applying-a-route-again-runs-in-a-mode) for what each mode
+does.
+
+- To apply a route through `PATCH /deliverable/{id}`, send `originTemplateId: "<routeId>"`. To re-apply the route already there, add `reapplyRoute: true`; `reapplyRoute` alone does nothing.
+- The mode prompt, `409 ROUTE_APPLY_MODE_PROMPT`, comes only on an order's tree (the root is an `order`), and only when the phase already has a route and no `routeApplyMode` is sent, or when a stale `routeApplyStateToken` is sent. A phase made from a phase template already has `originTemplateId`, so on an order it gets the prompt even on its first route.
+- A route change that meets materials already here answers `409 ROUTE_MATERIALS_PROMPT`. Send the same call again with `materialsOnRouteChange: "replace"` and the `materialsVersion` the prompt gave.
+- A phase that has its own route on the order is kept as it is when a route is applied to the order again, and an apply adds no documents or locations below it.
+- A route's phase may link another route (`linkedRouteId`). Applying the outer route applies the linked one under that phase, and the linked route's own links in turn.
+- A route apply never changes a phase's `type`.
+- A route can't be applied to a stage, step, QC step or overhead: `POST /deliverable` and `PATCH /deliverable/{id}` refuse it with `400 "Cannot apply a Route to a deliverable of type \"<type>\""`. A phase is never refused this way.
+
+### A phase moves with its subtree and keeps its identity
+
+A phase can move under another parent, in its order or in another one. The
+destination must accept the type, have a quantity the phase's is a multiple of, be
+live, not be the phase's current parent, and not be the phase itself or inside it.
+
+- The phase keeps its `id` and `identifier`, so progress, logged time, documents and QC history go with it.
+- The branch's path, inherited department, project and phase follow its new place, archived nodes under it included.
+- Links inside the moved branch go with it. On a move to another order, links between the branch and the rest of its old order are archived once you confirm: send `confirmDependencyRemoval: true`. Within one order they stay.
+- A move never takes work between an order and an unreleased request or estimate, or between a request and an estimate, and never into or out of a canceled or declined request. `PATCH /deliverable/{id}` with a new `parentId` refuses the same crossings.
+- A move is previewed first, and one whose orders changed since the preview is refused with `409 "The hierarchy changed since this move was previewed. Refresh and try again."`.
+
+## Common tasks
+
+Every example uses `app.buildingswell.com` and an API key in `X-API-Key`. Responses
+are shortened to the fields that matter.
+
+### Find phases
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable?type=phase&pageSize=1" \
+  -H "X-API-Key: <key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<phaseId>",
+      "identifier": "PHA-01734",
+      "isArchived": false,
+      "type": "phase",
+      "name": "Delivery",
+      "quantity": 4,
+      "originTemplateId": "<phaseTemplateId>",
+      "rootParentId": "<orderId>",
+      "parentId": "<orderId>",
+      "cycleTimeSec": 3600,
+      "data": {
+        "shopId": "<departmentId>",
+        "workerIds": [],
+        "isProduction": false,
+        "isDeliveryPhase": true,
+        "originNodeId": "<routeNodeId>"
+      },
+      "progress": { "status": "done", "completed": 4, "percentage": 100 },
+      "computed": {
+        "phase": "Delivery",
+        "phasesPath": ["Delivery"],
+        "rootType": "order",
+        "fullType": ["order", "phase"],
+        "fullIdentifier": ["ORD-00555", "PHA-01734"],
+        "projectId": "<projectId>",
+        "routeIds": ["<phaseTemplateId>", "<routeId>"]
+      },
+      "alertType": "no-risk"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+A phase on a route has `computed.rootType` `route`. List one order's or route's
+phases with the filter `rootParentId`, as in [Querying](/guides/querying).
+
+### Read the whole tree a phase belongs to
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable/<phaseId>/hierarchy" \
+  -H "X-API-Key: <key>"
+```
+
+It answers `200` with `values` and `totalCount`: the root of the phase's tree (here
+the order) and every node with that root that you can read, not only the phase's
+own subtree. Sibling phases and their stages come back too, so filter on
+`parentId` to keep one phase's children. Each node is shaped as in the list above.
+Add `includeArchived=true` for archived nodes too. The example is shortened: it
+keeps the phase, one of its stages and its step, a sibling phase and the order, and
+`totalCount` is what the call answered.
+
+```json
+{
+  "values": [
+    { "id": "<phaseId>", "identifier": "PHA-01733", "type": "phase", "name": "Mechanical assembly", "quantity": 4, "parentId": "<orderId>" },
+    { "id": "<stageId>", "identifier": "STA-01874", "type": "stage", "name": "Test", "quantity": 4, "parentId": "<phaseId>" },
+    { "id": "<stepId>", "identifier": "STP-01584", "type": "step", "name": "Prepare test", "quantity": 4, "parentId": "<stageId>" },
+    { "id": "<siblingPhaseId>", "identifier": "PHA-01734", "type": "phase", "name": "Delivery", "quantity": 4, "parentId": "<orderId>" },
+    { "id": "<orderId>", "identifier": "ORD-00555", "type": "order", "name": "Summit Research - Valve station 15", "quantity": 4, "parentId": null }
+  ],
+  "totalCount": 13
+}
+```
+
+### Create a phase under an order
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "type": "phase", "name": "Prefab", "parentId": "<orderId>",
+        "data": { "isProduction": true } }'
+```
+
+It answers `201` with the phase's compact record: among them `id`, `type`, `name`,
+`risk` and, when set, `identifier`, `quantity`, `parentId` and `rootParentId`. Read
+the rest with `GET /deliverable/{id}`. The phase takes the order's quantity.
+
+### Change a phase's name or flags
+
+```bash
+curl -X PATCH "https://app.buildingswell.com/api/v2/concepts/deliverables/<phaseId>" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "name": "Prefab and test", "data": { "isDeliveryPhase": false } }'
+```
+
+It answers `200` with the phase's compact record: among them `id`, `type`, `name`,
+`identifier`, `quantity` and `risk`. `data` merges by key, so the flags you don't
+send stay as they were. On an order's phase made from a route, the next route apply
+sets the flags again from the route.
+
+### Change a phase's quantity
+
+```bash
+curl -X PATCH "https://app.buildingswell.com/api/v2/deliverable/<phaseId>" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "quantity": 10 }'
+```
+
+It answers `200` with `{ "value": ... }`: the phase as written, before the work under
+it is recomputed, among them `id`, `identifier`, `type`, `name`, `quantity` and
+`data`. It has no `alertType`; read the phase again for the shape of
+[Find phases](#find-phases). Every phase, component, stage and step under it is
+scaled.
+
+### Move a phase
+
+Preview first. The preview writes nothing:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "id": "<phaseId>", "newParentId": "<newParentId>", "dryRun": true }'
+```
+
+It answers `200` with the plan: what moves, which links it removes, whether it is
+valid, and a `stateToken`. Then send the same call with `dryRun` set to `false`,
+the token, and `confirmDependencyRemoval: true` when the plan removes links:
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "id": "<phaseId>", "newParentId": "<newParentId>", "dryRun": false,
+        "stateToken": "<stateToken>" }'
+```
+
+It answers `200` with the result of the move.
+
+### Apply a route to a phase
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables/<phaseId>/apply-route" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "routeId": "<routeId>" }'
+```
+
+It answers `200` with the phase's compact record: among them `id`, `type`, `name`,
+`identifier`, `quantity` and `risk`. Without a `mode` the company default runs and
+asks nothing, and the call also sets the phase's `data.linkedRouteId` to the route,
+so the phase then hosts that route. To preview and choose a mode, use the calls in
+[Route](/concepts/route#apply-a-route-again-in-a-mode).
+
+## In the API
+
+Branch on `error.code`, not on the message. See
+[response format](/guides/response-format). Besides the refusals in its row, a call
+answers `403` with `missingPermissions` when the caller lacks the permission in its
+row, and `400` with `details` for a body or query of the wrong shape. A call that
+reads a phase as the caller also answers `403 "No project access"` or
+`403 "No shop access"`, with no `missingPermissions`, when the caller has no
+**Projects** read or no **Departments** read. `GET /deliverable/{id}/hierarchy`
+answers `404` for an id that is missing or that the caller can't read.
+`PATCH /deliverable/{id}`, `POST /deliverable/move` and the edits under
+`/concepts/deliverables` answer
+`403 "Access denied: 'update' not permitted on this deliverable"` for a row
+outside the caller's update permission. The `/concepts/deliverables` calls answer
+`400 "Deliverable \"<id>\" not found."` for a row that is missing or that the
+caller can't read.
+
+`deliverable` permissions on a phase come from the module of its tree: **Orders**
+on an order's tree, **Routes** on a route's tree (which also turns on read of
+**Stages** and **Departments**). Under a request or an estimate, read comes from
+**View requests**, or from **Manage estimates** or **View budgets** (either one),
+and writes come from **Review requests** or **Manage estimates**. Every
+`deliverable` read also needs **Projects** read and **Departments** read. Orders,
+View requests, Manage estimates and View budgets include both; Routes doesn't
+include Projects read, so a role that reads a route's phases needs **Projects**
+read too. The calls are mounted with a signed-in person or an API key.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| Find phases | `GET /deliverable` with `type` `phase` | `deliverable` read (**Orders** or **Routes** read, or the request and estimate modules above), and **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
+| Read the whole tree a phase belongs to | `GET /deliverable/{id}/hierarchy` | `deliverable` read (**Orders** or **Routes** read, or the request and estimate modules above), and **Projects** read and **Departments** read | `404 "Deliverable not found"`; `403 "No project access"`; `403 "No shop access"` |
+| Create a phase with the placement checked | `POST /concepts/deliverables` with `type` `phase` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the parent, which the call reads as the caller | `400 "Parent deliverable \"<id>\" not found."` for a parent that is missing or that the caller can't read; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails, joined into one message; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `400 "This request was canceled and can't be changed."`; `400 "This request was declined and can't be changed."`; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block; `400 "This route link would create a circular dependency"`; `409 "A resource with these values already exists."` for a taken `identifier`; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types |
+| Create a phase without the checks | `POST /deliverable` with `type` `phase` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate) | `404 "Parent deliverable not found"`; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `400 "This request was canceled and can't be changed."`; `400 "This request was declined and can't be changed."`; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block; `400 "This route link would create a circular dependency"`; `409 "A resource with these values already exists."` for a taken `identifier`; `400 "Color must be one of the palette colors."` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids."` when `data.workerIds` isn't `null` or a list of UUIDs |
+| Change a phase's name or `data` with the grammar checked | `PATCH /concepts/deliverables/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the phase, which the call reads as the caller | `400 "Deliverable \"<id>\" not found."`; one `400` whose message joins a `"<field>: <reason>"` for each `data` key that fails; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block; `400 "Changing stageId on deliverable update is not supported"` and `400 "This stage already has steps, so a Stage Master can't be linked to it."` when `data.stageId` is sent, which the update checks on any type; `400 "This route link would create a circular dependency"` when `data.linkedRouteId` is sent |
+| Change a phase's fields, `data`, quantity or route, or archive it | `PATCH /deliverable/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate) | `400 "Cannot change the type of a deliverable"`; `400 "New quantity must be a multiple of the parent's quantity"`; `400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` and `400 "A canceled or declined request can't be changed, so work can't be moved into or out of it."` for a body that sends a `parentId`; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block; `400 "Changing stageId on deliverable update is not supported"` and `400 "This stage already has steps, so a Stage Master can't be linked to it."` when `data.stageId` is sent, which this call checks on any type; `400 "This route link would create a circular dependency"`; `409 ROUTE_APPLY_MODE_PROMPT "Choose how the route is applied to what is already here."` on an order's tree when `originTemplateId` is sent for a phase that already has one and no `routeApplyMode` is sent, or a stale `routeApplyStateToken` is sent; `409 ROUTE_MATERIALS_PROMPT "Confirm that the new route's materials replace the ones already here."` when a route change meets materials already here, answered by sending again with `materialsOnRouteChange: "replace"` and `materialsVersion`; `409 "A resource with these values already exists."` for a taken `identifier`; `409 FORM_TRIGGER_PROMPT "A form is required for this change."` when `data.dueDate` moves or clears a date already set and a form trigger watches it (send the form); `400 "Color must be one of the palette colors."` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids."` when `data.workerIds` isn't `null` or a list of UUIDs |
+| Preview or make a move | `POST /deliverable/move`; `dryRun` `true` previews it and `dryRun` `false` makes it | `deliverable` update on the phase and on the new parent | `400 "Provide either newParentId or extractToRootOrder, not both"`; `404 "Deliverable to move not found"`; `404 "Destination parent not found"`; `400 "Only order can be filed under a parent as a component; this is a <type>."` when `demoteToComponent` is sent on a phase; `400 "stateToken is required when dryRun is false"`; `400` with the preview's `errors` messages joined; `409 "The hierarchy changed since this move was previewed. Refresh and try again."`; `400 "This move removes <n> dependencies. Confirm removal to proceed."` |
+| Apply a route to a phase | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the phase; `deliverable` read on the phase and on the route (**Routes** read) | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
+
+{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
+{/* api-check: code 400 "A canceled or declined request can't be changed, so work can't be moved into or out of it." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
+{/* api-check: skip 400 "An order cannot be reparented as-is. Pass demoteToComponent to file it under a parent as a component." -- only an order is refused this way; this call moves a phase */}
+{/* api-check: skip permission `deliverable` create -- only an extract (`extractToRootOrder`) checks it, and an extract of a phase is refused with the preview's errors */}
+{/* api-check: skip 400 "Cannot apply a Route to a deliverable of type \"<type>\"" -- only a stage, step, QC step or overhead is refused this way; a phase never is */}
+{/* api-check: skip 400 "Requests are created from their form." -- only a create with `type` `field_request` is refused this way, and this call sends `type` `phase` */}
+{/* api-check: skip 400 "Create estimates from the Estimates hub." -- only a create with `type` `estimate` is refused this way, and this call sends `type` `phase` */}
+{/* api-check: skip permission `stage` read -- only a stage node's create, or an update of a stage node's `data.stageId`, reads a Stage Master, and these calls create and edit a phase */}
+{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects." -- only an order root is checked for purchase orders when its `data.projectId` changes */}
+
+## Related
+
+- [How work is modeled](/concepts/overview): where phases sit among the other types.
+- [Phase template](/concepts/phase-template): the template a route's phase is made from.
+- [Route](/concepts/route): how a route's phases are applied to an order, and the modes.
+- [Component](/concepts/component): the other container a phase can hold or sit in.
+- [Deliverable](/resources/deliverable): every field on a phase.
+- [Querying](/guides/querying): the filter syntax for `GET /deliverable`.
+- [Start an order from a route](/guides/start-an-order-from-a-route): make an order from a route with one call.
+
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- only a component on a route that orders use is refused this way, and this page's calls edit a phase */}
+{/* api-check: skip 400 "Unknown concept type \"<type>\"." -- this call sends `type` `phase`, which is always known */}
+{/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- the body of PATCH /concepts/deliverables/{id} takes no quantity */}
+{/* api-check: skip 400 "Stage Master \"<id>\" not found." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "A stage must link a Stage Master. Provide data.stageId, or set a department (data.shopId here or on an ancestor) so a Stage Master can be resolved/created." -- the concepts create resolves a Stage Master only for type stage */}
+{/* api-check: skip permission `stage` create -- only a stage create makes a Stage Master, and these calls create a phase */}

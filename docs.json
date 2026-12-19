@@ -61,7 +61,8 @@
             "pages": [
               "index",
               "getting-started/authentication",
-              "getting-started/rate-limits"
+              "getting-started/rate-limits",
+              "guides/build-with-ai"
             ]
           },
           {
@@ -81,16 +82,22 @@
             "pages": [
               "resources/project",
               "resources/stage",
+              "resources/stage-step",
               "resources/deliverable",
               "resources/deliverable-dependencies",
               "resources/deliverable-work-sessions",
               "resources/document",
               "resources/qc-inspection-set",
               "resources/qc-template",
+              "resources/form-schedule",
+              "resources/form-followup-rule",
               "resources/timesheet",
+              "resources/attendance",
+              "resources/worker-per-diem",
               "resources/codes",
               "resources/catalog-entry",
               "resources/worker",
+              "resources/crew-link",
               "resources/role",
               "resources/organization-member",
               "resources/custom-property"
@@ -106,10 +113,19 @@
               "resources/inventory-transaction",
               "resources/inventory-allocation",
               "resources/bom-line",
+              "resources/purchase-order",
               "resources/production-output",
               "resources/unit-measure",
               "resources/vendor",
               "resources/location"
+            ]
+          },
+          {
+            "group": "Requests and estimates",
+            "icon": "inbox",
+            "pages": [
+              "resources/field-request",
+              "resources/estimate"
             ]
           },
           {
@@ -136,7 +152,55 @@
             "group": "Domain concepts",
             "icon": "code-branch",
             "pages": [
-              "concepts/overview"
+              "concepts/overview",
+              "concepts/order",
+              "concepts/request",
+              "concepts/estimate",
+              "concepts/route",
+              "concepts/phase-template",
+              "concepts/phase",
+              "concepts/component",
+              "concepts/stage",
+              "concepts/step",
+              "concepts/qc-step",
+              "concepts/overhead",
+              "concepts/delivery-cargo",
+              "guides/start-an-order-from-a-route",
+              "guides/scim-user-provisioning"
+            ]
+          },
+          {
+            "group": "MCP",
+            "icon": "plug",
+            "pages": [
+              "mcp/overview",
+              "mcp/connect",
+              "mcp/errors-and-limits",
+              "mcp/tools",
+              "mcp/tools/help",
+              "mcp/tools/context",
+              "mcp/tools/records",
+              "mcp/tools/work",
+              "mcp/tools/workers",
+              "mcp/tools/departments-and-shifts",
+              "mcp/tools/crew-and-teams",
+              "mcp/tools/projects",
+              "mcp/tools/qc-forms",
+              "mcp/tools/department-calendar",
+              "mcp/tools/routes",
+              "mcp/tools/documents-and-notes",
+              "mcp/tools/labor",
+              "mcp/tools/progress",
+              "mcp/tools/imports",
+              "mcp/tools/import-workspaces",
+              "mcp/tools/qc-results",
+              "mcp/tools/comments",
+              "mcp/tools/orders-from-routes",
+              "mcp/tools/inbound-deliveries",
+              "mcp/tools/vendors",
+              "mcp/tools/purchase-orders",
+              "mcp/tools/materials",
+              "mcp/tools/order-materials"
             ]
           },
           {
@@ -173,8 +237,7 @@
               "POST /project/query",
               "POST /project/group-and-count",
               "PATCH /project/bulk",
-              "PUT /project/bulk",
-              "DELETE /project/bulk"
+              "PUT /project/bulk"
             ]
           },
           {
@@ -193,7 +256,24 @@
               "POST /stage/group-and-count",
               "PATCH /stage/bulk",
               "PUT /stage/bulk",
-              "DELETE /stage/bulk"
+              "POST /stage/match",
+              "POST /stage/resolve"
+            ]
+          },
+          {
+            "group": "Stage steps",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "GET /stage-step",
+              "POST /stage-step",
+              "GET /stage-step/{id}",
+              "PATCH /stage-step/{id}",
+              "DELETE /stage-step/{id}",
+              "POST /stage-step/{id}/move",
+              "GET /stage-step/count",
+              "POST /stage-step/count",
+              "POST /stage-step/query",
+              "POST /stage-step/group-and-count"
             ]
           },
           {
@@ -212,7 +292,6 @@
               "POST /deliverable/group-and-count",
               "PATCH /deliverable/bulk",
               "PUT /deliverable/bulk",
-              "DELETE /deliverable/bulk",
               "POST /deliverable/archive/batch",
               "GET /deliverable/crew-time",
               "POST /deliverable/crew-time",
@@ -222,7 +301,16 @@
               "POST /deliverable/root/{rootId}/progress/{id}",
               "POST /deliverable/root/{rootId}/schedule/{id}",
               "POST /deliverable/schedule/batch",
-              "GET /deliverable/{id}/hierarchy"
+              "GET /deliverable/{id}/hierarchy",
+              "GET /deliverable/routes/catalog",
+              "GET /deliverable/phase-templates/appearance",
+              "POST /deliverable/move",
+              "POST /deliverable/{id}/project",
+              "POST /deliverable/{id}/route-apply",
+              "GET /deliverable/routes/{routeId}/usages",
+              "POST /deliverable/routes/{routeId}/apply-preview",
+              "POST /deliverable/routes/{routeId}/apply",
+              "POST /deliverable/routes/{routeId}/nodes/{nodeId}/rename"
             ]
           },
           {
@@ -230,6 +318,9 @@
             "openapi": "openapi.yaml",
             "pages": [
               "GET /deliverable/work-sessions",
+              "POST /deliverable/work-sessions/office-time",
+              "POST /deliverable/work-sessions/delete",
+              "POST /deliverable/work-sessions/save-day",
               "POST /deliverable/work-sessions",
               "GET /deliverable/work-sessions/{id}",
               "PATCH /deliverable/work-sessions/{id}",
@@ -241,7 +332,6 @@
               "POST /deliverable/work-sessions/group-and-count",
               "PATCH /deliverable/work-sessions/bulk",
               "PUT /deliverable/work-sessions/bulk",
-              "DELETE /deliverable/work-sessions/bulk",
               "POST /deliverable/work-sessions/error-ids",
               "POST /deliverable/work-sessions/save",
               "POST /deliverable/work-sessions/stop"
@@ -263,7 +353,6 @@
               "POST /deliverable/dependencies/group-and-count",
               "PATCH /deliverable/dependencies/bulk",
               "PUT /deliverable/dependencies/bulk",
-              "DELETE /deliverable/dependencies/bulk",
               "GET /deliverable/dependencies/{id}/hierarchy"
             ]
           },
@@ -280,7 +369,6 @@
               "POST /document/query",
               "POST /document/group-and-count",
               "PATCH /document/bulk",
-              "DELETE /document/bulk",
               "GET /document/hub",
               "POST /document/hub/bulk-upload",
               "GET /document/{id}/hub-detail",
@@ -289,6 +377,9 @@
               "POST /document/{id}/versions/{versionId}/set-current",
               "POST /document/{id}/links",
               "DELETE /document/links/{linkId}",
+              "GET /document/entity/{entityType}/{entityId}",
+              "POST /document/entity/{entityType}/{entityId}",
+              "DELETE /document/entity/purchase_order/{entityId}/links/{linkId}",
               "POST /document/{id}/copy-mode",
               "POST /document/counts-by-deliverable"
             ]
@@ -325,16 +416,52 @@
               "POST /qc-inspection-set/count",
               "POST /qc-inspection-set/query",
               "POST /qc-inspection-set/group-and-count",
+              "GET /qc-inspection-set/{entryId}/approval",
+              "POST /qc-inspection-set/{entryId}/approval/request",
+              "POST /qc-inspection-set/{entryId}/approval/decide",
+              "PATCH /qc-inspection-set/{entryId}/approval/decision/{decisionId}",
+              "POST /qc-inspection-set/{entryId}/approval/reopen",
+              "GET /qc-inspection-set/{entryId}/links",
+              "POST /qc-inspection-set/{entryId}/links",
+              "DELETE /qc-inspection-set/{entryId}/links/{linkId}",
               "PATCH /qc-inspection-set/bulk",
               "PUT /qc-inspection-set/bulk",
-              "DELETE /qc-inspection-set/bulk",
               "GET /qc-template",
               "GET /qc-template/{id}",
-              "DELETE /qc-template/{id}",
+              "GET /qc-template/by-template",
               "GET /qc-template/count",
               "POST /qc-template/count",
               "POST /qc-template/query",
-              "POST /qc-template/group-and-count"
+              "POST /qc-template/group-and-count",
+              "GET /qc-inspection",
+              "POST /qc-inspection",
+              "GET /qc-inspection/{id}",
+              "PATCH /qc-inspection/{id}",
+              "DELETE /qc-inspection/{id}",
+              "GET /qc-inspection/count",
+              "POST /qc-inspection/count",
+              "POST /qc-inspection/query",
+              "POST /qc-inspection/group-and-count",
+              "GET /form-schedules",
+              "POST /form-schedules",
+              "GET /form-schedules/{id}",
+              "PUT /form-schedules/{id}",
+              "DELETE /form-schedules/{id}",
+              "POST /form-schedules/{id}/pause",
+              "POST /form-schedules/{id}/resume",
+              "GET /form-schedules/count",
+              "POST /form-schedules/count",
+              "POST /form-schedules/query",
+              "POST /form-schedules/group-and-count",
+              "GET /form-followup-rules",
+              "POST /form-followup-rules",
+              "GET /form-followup-rules/{id}",
+              "PUT /form-followup-rules/{id}",
+              "DELETE /form-followup-rules/{id}",
+              "GET /form-followup-rules/count",
+              "POST /form-followup-rules/count",
+              "POST /form-followup-rules/query",
+              "POST /form-followup-rules/group-and-count"
             ]
           },
           {
@@ -353,7 +480,29 @@
               "POST /worker/group-and-count",
               "PATCH /worker/bulk",
               "PUT /worker/bulk",
-              "DELETE /worker/bulk"
+              "GET /worker/{id}/history",
+              "POST /worker/presence",
+              "GET /worker-relations",
+              "GET /worker-relations/{id}",
+              "GET /worker-relations/count",
+              "POST /worker-relations/count",
+              "POST /worker-relations/query",
+              "POST /worker-relations/group-and-count"
+            ]
+          },
+          {
+            "group": "Crew link",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "GET /crew-link/me",
+              "PUT /crew-link/me",
+              "POST /crew-link/me",
+              "POST /crew-link/batch",
+              "PUT /crew-link/workers/{workerId}/user",
+              "GET /crew-link/candidates",
+              "GET /crew-link/users",
+              "GET /crew-link/users/{appUserId}/match",
+              "GET /crew-link/proposals"
             ]
           },
           {
@@ -365,7 +514,21 @@
               "GET /timesheet/count",
               "POST /timesheet/count",
               "POST /timesheet/query",
-              "POST /timesheet/group-and-count"
+              "POST /timesheet/group-and-count",
+              "POST /timesheet/day",
+              "POST /timesheet/approve-day",
+              "POST /timesheet/assign-task",
+              "POST /timesheet/remove-task",
+              "POST /timesheet/check-in-day-total",
+              "POST /attendance/check-in",
+              "POST /attendance/check-out",
+              "GET /worker-per-diem",
+              "GET /worker-per-diem/{id}",
+              "GET /worker-per-diem/count",
+              "POST /worker-per-diem/count",
+              "POST /worker-per-diem/query",
+              "POST /worker-per-diem/group-and-count",
+              "POST /worker-per-diem/save-day"
             ]
           },
           {
@@ -384,7 +547,6 @@
               "POST /cost-code/group-and-count",
               "PATCH /cost-code/bulk",
               "PUT /cost-code/bulk",
-              "DELETE /cost-code/bulk",
               "GET /union-code",
               "POST /union-code",
               "GET /union-code/{id}",
@@ -397,7 +559,6 @@
               "POST /union-code/group-and-count",
               "PATCH /union-code/bulk",
               "PUT /union-code/bulk",
-              "DELETE /union-code/bulk",
               "GET /per-diem-code",
               "POST /per-diem-code",
               "GET /per-diem-code/{id}",
@@ -409,8 +570,16 @@
               "POST /per-diem-code/query",
               "POST /per-diem-code/group-and-count",
               "PATCH /per-diem-code/bulk",
-              "PUT /per-diem-code/bulk",
-              "DELETE /per-diem-code/bulk"
+              "PUT /per-diem-code/bulk"
+            ]
+          },
+          {
+            "group": "Catalog entries",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "GET /catalog-entry",
+              "POST /catalog-entry",
+              "PATCH /catalog-entry/{id}"
             ]
           },
           {
@@ -429,7 +598,6 @@
               "POST /role/group-and-count",
               "PATCH /role/bulk",
               "PUT /role/bulk",
-              "DELETE /role/bulk",
               "POST /role/{id}/duplicate"
             ]
           },
@@ -449,7 +617,6 @@
               "POST /organization-member/group-and-count",
               "PATCH /organization-member/bulk",
               "PUT /organization-member/bulk",
-              "DELETE /organization-member/bulk",
               "PATCH /organization-member/{id}/deactivate",
               "POST /organization-member/{id}/invite/resend",
               "PATCH /organization-member/{id}/reactivate"
@@ -463,10 +630,9 @@
               "POST /concepts/deliverables",
               "PATCH /concepts/deliverables/{id}",
               "POST /concepts/deliverables/{id}/apply-route",
+              "GET /concepts/deliverables/{id}/apply-route/plan",
               "POST /concepts/orders/from-route",
               "GET /concepts/orders/{id}/context",
-              "POST /concepts/root/{rootId}/progress/{id}/apply",
-              "POST /concepts/root/{rootId}/progress/{id}/plan",
               "GET /concepts/routes/{id}",
               "GET /concepts/stage-masters"
             ]
@@ -528,6 +694,8 @@
             "pages": [
               "GET /inventory-transaction",
               "POST /inventory-transaction",
+              "POST /inventory-transaction/stock-count",
+              "POST /inventory-transaction/stock-count/bulk",
               "GET /inventory-transaction/{id}",
               "POST /inventory-transaction/query",
               "GET /inventory-transaction/count",
@@ -564,10 +732,21 @@
               "PATCH /bom-line/bulk",
               "PUT /bom-line/bulk",
               "POST /bom-line/order/{id}/prepopulate",
-              "POST /bom-line/order/{id}/allocate",
-              "POST /bom-line/project/{id}/allocate",
               "GET /bom-line/demand-rollup",
-              "GET /bom-line/project/{projectId}/materials-rollup"
+              "GET /bom-line/project/{projectId}/materials-rollup",
+              "POST /bom-line/{id}/item",
+              "POST /bom-line/output/{id}/item",
+              "POST /bom-line/order/{id}/lines",
+              "POST /bom-line/route/{id}/lines",
+              "POST /bom-line/project/{id}/lines",
+              "POST /bom-line/order/{id}/change-flow",
+              "POST /bom-line/order/{id}/remove",
+              "POST /bom-line/project/{id}/remove",
+              "POST /bom-line/project/{id}/set-estimate",
+              "POST /bom-line/order/{id}/reserve",
+              "POST /bom-line/project/{id}/reserve",
+              "POST /bom-line/order/{id}/release",
+              "POST /bom-line/project/{id}/release"
             ]
           },
           {
@@ -589,6 +768,7 @@
               "POST /production/produce",
               "POST /production/consume",
               "POST /production/adjust-actual",
+              "POST /production/node/{id}/record-remaining",
               "GET /production/order/{id}/status",
               "GET /production/order/{id}/entries"
             ]
@@ -627,6 +807,102 @@
               "POST /vendor/group-and-count",
               "PATCH /vendor/bulk",
               "PUT /vendor/bulk"
+            ]
+          },
+          {
+            "group": "Purchase orders",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "GET /purchase-order",
+              "POST /purchase-order",
+              "GET /purchase-order/{id}",
+              "PATCH /purchase-order/{id}",
+              "PUT /purchase-order/{id}",
+              "DELETE /purchase-order/{id}",
+              "POST /purchase-order/query",
+              "GET /purchase-order/count",
+              "POST /purchase-order/count",
+              "POST /purchase-order/group-and-count",
+              "PATCH /purchase-order/bulk",
+              "PUT /purchase-order/bulk",
+              "GET /purchase-order/{id}/quantities",
+              "POST /purchase-order/schedule",
+              "POST /purchase-order/{id}/release",
+              "POST /purchase-order/lines/{id}/ownership/move",
+              "POST /purchase-order/acknowledgments"
+            ]
+          },
+          {
+            "group": "Purchase order lines",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "GET /purchase-order-line",
+              "POST /purchase-order-line",
+              "GET /purchase-order-line/{id}",
+              "PATCH /purchase-order-line/{id}",
+              "PUT /purchase-order-line/{id}",
+              "DELETE /purchase-order-line/{id}",
+              "POST /purchase-order-line/query",
+              "GET /purchase-order-line/count",
+              "POST /purchase-order-line/count",
+              "POST /purchase-order-line/group-and-count",
+              "PATCH /purchase-order-line/bulk",
+              "PUT /purchase-order-line/bulk",
+              "GET /purchase-order-line-link",
+              "POST /purchase-order-line-link",
+              "GET /purchase-order-line-link/{id}",
+              "PATCH /purchase-order-line-link/{id}",
+              "PUT /purchase-order-line-link/{id}",
+              "DELETE /purchase-order-line-link/{id}",
+              "POST /purchase-order-line-link/query",
+              "GET /purchase-order-line-link/count",
+              "POST /purchase-order-line-link/count",
+              "POST /purchase-order-line-link/group-and-count"
+            ]
+          },
+          {
+            "group": "Field requests",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "GET /field-request/settings",
+              "PUT /field-request/settings",
+              "GET /field-request/links",
+              "POST /field-request/links",
+              "PATCH /field-request/links/{id}",
+              "POST /field-request/links/{id}/rotate",
+              "POST /field-request/links/{id}/revoke",
+              "GET /field-request/{id}/review",
+              "POST /field-request/{id}/approve",
+              "POST /field-request/{id}/request-changes",
+              "POST /field-request/{id}/decline",
+              "POST /field-request/decline",
+              "PATCH /field-request/{id}/request",
+              "POST /field-request/{id}/revoke-requester-access",
+              "POST /field-request/{id}/send-requester-link",
+              "GET /field-request/{id}/requester-files",
+              "POST /field-request/{id}/requester-files"
+            ]
+          },
+          {
+            "group": "Estimates",
+            "openapi": "openapi.yaml",
+            "pages": [
+              "POST /estimate",
+              "GET /estimate/{id}/summary",
+              "POST /estimate/{id}/status",
+              "PUT /estimate/{id}/estimator",
+              "POST /estimate/{id}/won",
+              "GET /estimate/{id}/budget",
+              "GET /estimate/{id}/budget/work",
+              "POST /estimate/{id}/budget/lines",
+              "PATCH /estimate/{id}/budget/lines/{lineId}",
+              "POST /estimate/{id}/budget/lines/delete",
+              "POST /estimate/{id}/budget/links",
+              "PATCH /estimate/{id}/budget/links/{linkId}",
+              "DELETE /estimate/{id}/budget/links/{linkId}",
+              "GET /estimate/budget/totals",
+              "GET /estimate/budget/deliverable/{deliverableId}",
+              "GET /estimate/budget/deliverables"
             ]
           },
           {
@@ -672,7 +948,16 @@
               "POST /delivery/{id}/restore",
               "POST /delivery/{id}/complete",
               "GET /delivery/{id}/itinerary",
-              "GET /delivery/{id}/cargo-plan"
+              "GET /delivery/{id}/cargo-plan",
+              "PUT /delivery/{id}/cargo-plan",
+              "POST /delivery/{id}/cargo-plan/progress",
+              "POST /delivery/cargo-plans/query",
+              "POST /delivery/cargo-allocations/query",
+              "POST /delivery/{id}/cargo",
+              "POST /delivery/{id}/cargo/remove",
+              "POST /delivery/{id}/cargo/partial-shipment",
+              "GET /delivery/paired-group/{groupId}",
+              "POST /delivery/paired-groups"
             ]
           },
           {
@@ -752,11 +1037,19 @@
             "openapi": "openapi.yaml",
             "pages": [
               "GET /team",
+              "POST /team",
               "GET /team/{id}",
+              "PATCH /team/{id}",
+              "DELETE /team/{id}",
               "POST /team/query",
               "GET /team/count",
               "POST /team/count",
-              "POST /team/group-and-count"
+              "POST /team/group-and-count",
+              "GET /team-lead",
+              "POST /team-lead/query",
+              "GET /team-lead/count",
+              "POST /team-lead/count",
+              "POST /team-lead/group-and-count"
             ]
           },
           {
@@ -764,11 +1057,20 @@
             "openapi": "openapi.yaml",
             "pages": [
               "GET /shift",
+              "POST /shift",
               "GET /shift/{id}",
+              "PATCH /shift/{id}",
+              "DELETE /shift/{id}",
+              "POST /shift/{id}/assign",
               "POST /shift/query",
               "GET /shift/count",
               "POST /shift/count",
-              "POST /shift/group-and-count"
+              "POST /shift/group-and-count",
+              "GET /worker-shift",
+              "POST /worker-shift/query",
+              "GET /worker-shift/count",
+              "POST /worker-shift/count",
+              "POST /worker-shift/group-and-count"
             ]
           },
           {
@@ -776,7 +1078,11 @@
             "openapi": "openapi.yaml",
             "pages": [
               "GET /shop",
+              "POST /shop",
               "GET /shop/{id}",
+              "PATCH /shop/{id}",
+              "DELETE /shop/{id}",
+              "POST /shop/{id}/hours",
               "POST /shop/query",
               "GET /shop/count",
               "POST /shop/count",

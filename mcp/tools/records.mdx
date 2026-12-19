@@ -1,0 +1,332 @@
+---
+title: "Records tools"
+description: "The MCP tools that read deliverables, their activity, stages, projects and deliveries: their arguments, the API calls behind them, the permissions they need and what they refuse."
+---
+
+The Records group has nine read tools. Four read `deliverable` records of any `type` (`bswl_get_deliverable`, `bswl_get_deliverable_activity`, `bswl_query_deliverables`, `bswl_get_order_tree`); one reads the stages they link (`bswl_search_stages`); two read projects (`bswl_query_projects`, `bswl_get_project`); two read deliveries (`bswl_query_deliveries`, `bswl_get_delivery`). None of them changes a record.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` | order, route, phase, component, stage, step, QC step | One node of work or of a route. `type` is one of `order`, `route`, `phase`, `template-phase`, `component`, `stage`, `step`, `qcstep` or `overhead` on `bswl_query_deliverables`. |
+| `risk` on a compact item | **On Hold**, **Late**, **At Risk**, **No Risk** | `on-hold`, `late`, `at-risk` or `no-risk`, worded as the app words it in `riskNote`. Closed and done work is never late and never at risk. The compact tools compute it; `GET /deliverable` answers `alertType` for the same idea. |
+| `status` on a compact item | **To Do**, **Started**, **Rework**, **Waiting**, **Done**, **On Hold**, **Closed** | `progress.status` of the record: `todo`, `wip`, `rework`, `waiting`, `done`, `on-hold` or `closed`. |
+| `bswlPath` | not shown | The in-app path of the record, such as the one a person opens. |
+| `assignedWorkers`, `assignedPeople` | **Assigned** people | `assignedWorkers` is the people assigned anywhere below a node (`computed.combinedWorkerIds`), `assignedPeople` the people assigned to the node itself (`data.workerIds`). Each is `{ id, name }`. |
+| `dueDate`, `scheduledEndDate` | **Due date**, **End Date** | `dueDate` is the due date set on the node or a parent (`computed.effectiveDueDate`) and is left out when none is set. `scheduledEndDate` is when the schedule has it finishing and is never a due date. |
+| `stage` (the resource) | Stage Master, **Stages** | The department's shared station that route stages link. `bswl_search_stages` reads the `stage` resource. |
+| `project` | **Project** | A project, type `project_v2`. |
+| `delivery`, `expectedDay` | **Delivery**, expected day | A shipment. `expectedDay` is the day it is expected where it is received. `expectedDate` is a UTC timestamp. |
+
+## Rules
+
+### A read of a deliverable needs Projects and Departments read
+
+Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders**, **View requests** and **Manage estimates** modules include both. The **Routes** module doesn't include **Projects** read.
+
+### A tool reads only what its key can read
+
+Each tool calls `/api/v2` with the caller's own key, so a record outside the key's departments or projects is not returned. A list leaves it out and a single read answers `404`.
+
+### A missing id answers each call's own refusal
+
+`bswl_get_deliverable` answers `404 "No deliverable with that id."`, `bswl_get_order_tree` answers `404 "Deliverable not found"`, `bswl_get_project` answers `404 "No project_v2 with that id."` and `bswl_get_delivery` answers `404 "No delivery with that id."`. The tool result carries `ok: false`, the `status`, the `error` and a hint to re-read the list rather than guess an id.
+
+### A status of an order is one of seven values
+
+`progress.status` is `todo`, `wip`, `rework`, `waiting`, `done`, `on-hold` or `closed`. Only the nodes of an order have progress.
+
+### A request or an estimate becomes an order
+
+A request or an estimate becomes an `order` when it is approved or won, so a query by `type` `order` drops the request or estimate that came before it. `computed.intakeOrigin` still finds it.
+
+## The tools
+
+### bswl_get_deliverable
+
+Reads one `deliverable` by id. It reads. By default it answers a compact item, among them `id`, `name`, `identifier`, `type`, `status`, `risk`, `riskNote`, `bswlPath`, `progressPercent`, `dueDate`, `scheduledEndDate`, `currentPhases`, `assignedPeople` and `assignedWorkers`, with no `computed` or `data` blobs. With `compact: false` it answers the raw record.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `id` | string, required | The `deliverable` id. |
+| `compact` | boolean, optional | `true` by default; `false` returns the raw record. |
+
+### bswl_get_deliverable_activity
+
+Reads the comments, notes and documents attached to one `deliverable`, in one call. It reads. Comments are read by `channelId` (the deliverable's id), notes by `deliverableId`, and documents are those linked to the deliverable. A kind whose read failed is listed in `failed` with its `status` and `error`, and has no list. When only some kinds failed the answer carries `partial: true`. An empty list doesn't always mean none: comments and notes on a deliverable the key's row filters hide are left out, not refused, so such a `deliverableId` answers `ok: true` with empty lists unless `includeDeliverable` is `true`, which adds the deliverable's `404` to `failed`. A key without **Projects** or **Departments** read gets the notes read refused with `403 "No project access"` or `403 "No shop access"` in `failed`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `deliverableId` | string, required | The `deliverable` id. |
+| `include` | array of `comments`, `notes`, `documents`, optional | The kinds to read; all three when left out. |
+| `includeDeliverable` | boolean, optional | `true` also reads the deliverable itself. |
+| `page` | integer 1 or more, optional | Page, 1 when left out. |
+| `pageSize` | integer 1 to 100, optional | Rows per kind; 25 when left out. |
+| `orderBy` | string, optional | `updatedAt:desc` when left out. |
+| `compact` | boolean, optional | Applies to the deliverable when `includeDeliverable` is `true`. |
+
+### bswl_search_stages
+
+Finds stages by name and optionally by department, sorted by name. Use it before you build route stage nodes. It reads. It answers the `stage` read as it came: `values` and `hasMore`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string, optional | Name or search text. |
+| `shopId` | string, optional | Only stages of this department. |
+| `includeArchived` | boolean, optional | Archived stages are left out unless `true`. |
+| `pageSize` | integer 1 to 100, optional | 25 when left out. |
+
+### bswl_query_deliverables
+
+Runs a paginated read of `deliverable` records. It reads. It answers compact items by default, with `count`, `hasMore` and `items`. Each item has, among them, `id`, `name`, `identifier`, `type`, `status`, `risk`, `bswlPath`, `projectId` and counts (`currentStageCount`, `workerCount`). With `detail: true` each item also carries `dueDate`, `scheduledEndDate`, `daysOverdue`, `currentPhases`, `currentStageMasterIds` and `assignedWorkers` by name. Archived records are left out unless you send `includeArchived: true` or an `isArchived` filter in `query`. When the compact items do not fit in about 24,000 characters the rest is counted in `omitted` with a note to narrow the query.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string, optional | Search text. |
+| `type` | one of the `type` values, optional | Only this type. |
+| `rootParentId` | string, optional | Only the tree under this root. |
+| `parentId` | string, optional | Only direct children of this node. |
+| `projectId` | string, optional | Only work of this project (`computed.projectId`). |
+| `includeArchived` | boolean, optional | Include archived records. |
+| `page`, `pageSize`, `orderBy` | optional | Page 1, `pageSize` 25 (1 to 100) and `updatedAt:desc` when left out. |
+| `query` | object, optional | A raw query object, such as `{ "filter": "..." }`; the top-level arguments win over it. |
+| `compact`, `detail` | boolean, optional | `compact` is `true` by default; `detail` adds the fields above. |
+
+### bswl_get_order_tree
+
+Reads the tree under a root `deliverable` as a flat list of compact nodes that keep `parentId`. It reads. Call it before a progress write, to find the exact node id. The compact answer carries `count` and `items`, each with its assigned workers by name; it reads the whole tree (up to 9,999 nodes), ordered by creation, and has no `hasMore`, so a larger tree is cut off without saying so. With `compact: false` it answers the raw `values` and `totalCount`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `rootParentId` | string, required | The id of the root `deliverable`, such as an order. |
+| `compact` | boolean, optional | `true` by default. |
+
+### bswl_query_projects
+
+Runs a paginated read of projects. It reads. It answers the `project` read as it came, with `bswlPath` added to each row. Archived projects are left out unless you send `includeArchived: true` or an `isArchived` filter in `query`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string, optional | Search text. |
+| `includeArchived` | boolean, optional | Include archived projects. |
+| `page`, `pageSize`, `orderBy` | optional | Page 1, `pageSize` 25 (1 to 100) and `updatedAt:desc` when left out. |
+| `query` | object, optional | A raw query object. |
+
+### bswl_get_project
+
+Reads one project by id. It reads. It answers `value`, the project, with `bswlPath`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `id` | string, required | The project's id. |
+
+### bswl_query_deliveries
+
+Finds deliveries. It reads. With `vendor`, `poNumber`, `status` or `direction` it lists the matches, among them `vendorName`, `bswlPath` and `purchaseOrderNumbers`; `vendor` also adds `vendors`, the vendors the name matched. A vendor name that matches no vendor answers `values: []` and a `note`. A `poNumber` is compared however the document prints it, on the delivery or on any of its lines' purchase orders. When no delivery has that number and the organization has Purchasing, the answer says `purchasing: true` and `canImportPurchaseOrders`. With any of the four it reads only live deliveries, and with `poNumber` up to 5 pages of 100, adding `hasMore` and a `note` when more remain. With none of those four, it runs `query` as a raw query and adds `expectedDay` to each row.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `vendor` | string, 1 to 200 characters, optional | A vendor's name, code or id. |
+| `poNumber` | string, 1 to 100 characters, optional | The PO number as printed. |
+| `status` | array of up to 6 of `expected`, `in_transit`, `received`, `cancelled`, `scheduled`, `delivered`, optional | Only deliveries in these statuses. |
+| `direction` | `inbound`, `outbound` or `transfer`, optional | Only this direction. |
+| `query` | object, optional | A raw query object, used only when none of the four above is sent. |
+
+### bswl_get_delivery
+
+Reads one delivery by id. It reads. It answers `value`, the delivery with `expectedDay` and `bswlPath` added. `expectedDay` can be left out when its location or the location's department can't be read, as without `location` read (**Locations** or **Materials** module).
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `id` | string (a UUID), required | The delivery's id. |
+
+## Common tasks
+
+### Find an order
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_query_deliverables",
+      "arguments": { "type": "order", "search": "manifold", "pageSize": 5 }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `status`, `compact`, `count`, `hasMore` and `items`. This answer is unchecked.
+
+### Read one deliverable
+
+`bswl_get_deliverable` reads with this call, then reshapes it. With `<deliverableId>` from the query:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable/<deliverableId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "value": {
+    "id": "<deliverableId>",
+    "identifier": "ORD-00480",
+    "type": "order",
+    "name": "Harbor Point - Pipework manifold 06",
+    "quantity": 4,
+    "rootParentId": "<deliverableId>",
+    "parentId": null,
+    "schedule": { "startDate": "2026-10-29T12:00:00.000Z", "endDate": "2026-10-29T16:00:00.000Z" },
+    "progress": { "status": "closed", "percentage": 100, "completed": 4, "wip": 0 },
+    "orderStatus": "closed",
+    "alertType": "no-risk",
+    "isArchived": false
+  }
+}
+```
+
+The tool then names the assigned people with one worker read.
+
+### Read the tree under an order
+
+`bswl_get_order_tree` reads with this call:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable/<rootParentId>/hierarchy?page=1&pageSize=3&orderBy=createdAt:asc" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<phaseId>",
+      "identifier": "PHA-01508",
+      "type": "phase",
+      "name": "Delivery",
+      "quantity": 4,
+      "rootParentId": "<rootParentId>",
+      "parentId": "<rootParentId>",
+      "cycleTimeSec": 3600,
+      "peopleNum": 1
+    }
+  ],
+  "totalCount": 3
+}
+```
+
+The tool sends `pageSize` 9999 and keeps only the compact fields of each node.
+
+### Find a stage
+
+`bswl_search_stages` sends `POST /stage/query`. The `GET /stage` call below answers the same records in the same shape, and its answer is the one shown here:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/stage?search=Supplier&pageSize=1&orderBy=name:asc&isArchived=false" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<stageId>",
+      "shopId": "<shopId>",
+      "name": "Supplier sourcing",
+      "description": "Supplier sourcing work centre",
+      "maxOrderCapacity": 8,
+      "isArchived": false,
+      "numberOfSteps": 2
+    }
+  ],
+  "hasMore": true
+}
+```
+
+### Read a project
+
+```bash
+curl "https://app.buildingswell.com/api/v2/project/<projectId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "value": {
+    "id": "<projectId>",
+    "identifier": "PROJ-00052",
+    "name": "Oakridge Community Centre",
+    "scheduledStartDate": "2026-10-15T00:00:00.000Z",
+    "scheduledEndDate": "2026-12-31T00:00:00.000Z",
+    "actualEndDate": null,
+    "costCode": "P26-304",
+    "isArchived": false
+  }
+}
+```
+
+### Read a delivery
+
+```bash
+curl "https://app.buildingswell.com/api/v2/delivery/<deliveryId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "value": {
+    "id": "<deliveryId>",
+    "identifier": "DEL-00180",
+    "name": "Brookfield Student Residences - load 08",
+    "direction": "outbound",
+    "status": "in_transit",
+    "fromKind": "location",
+    "toKind": "location",
+    "poNumber": null,
+    "expectedDate": null,
+    "isLate": false,
+    "lineCount": 0
+  }
+}
+```
+
+The tool adds `expectedDay` when the delivery has an `expectedDate`, and `bswlPath`.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Projects** read and **Departments** read (see Rules); the delivery reads need **Logistics** or **Materials** read. A tool that names assigned people keeps each person's `id` with `name: null` when the worker read fails. A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_get_deliverable` | `GET /deliverable/{id}`, and one `POST /worker/query` to name the assigned people | `deliverable` read (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Projects** read; **Departments** read; **People** read to name people | `404 "No deliverable with that id."`; `403 "No project access"`; `403 "No shop access"` |
+| `bswl_get_deliverable_activity` | `POST /comment/query`, `POST /note/query`, `POST /document/query`, and `GET /deliverable/{id}` with `includeDeliverable` | `comment` read (**Discussion** read) for comments, and `deliverable` read on the parent for comments and notes (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Documents** read for documents; **Projects** read; **Departments** read | the failing kind's own refusal in `failed`, among them `403 "No project access"` and `403 "No shop access"` for notes or the deliverable; comments on a parent the key can't read are left out, never refused |
+| `bswl_search_stages` | `POST /stage/query` | `stage` read (**Stages** read, which includes **Departments** read) | the call's own refusal in `error` |
+| `bswl_query_deliverables` | `POST /deliverable/query`, and one `POST /worker/query` with `detail` | `deliverable` read (**Orders**, **Routes**, **View requests** or **Manage estimates**); **Projects** read; **Departments** read | `403 "No project access"`; `403 "No shop access"` |
+| `bswl_get_order_tree` | `GET /deliverable/{id}/hierarchy`, and one `POST /worker/query` to name the assigned people | `deliverable` read (**Orders** read); **Projects** read; **Departments** read | `404 "Deliverable not found"`; `403 "No project access"`; `403 "No shop access"` |
+| `bswl_query_projects` | `POST /project/query` | `project_v2` read (**Projects** read) | the call's own refusal in `error` |
+| `bswl_get_project` | `GET /project/{id}` | `project_v2` read (**Projects** read) | `404 "No project_v2 with that id."` |
+| `bswl_query_deliveries` | `POST /delivery/query`, then `POST /location/query` for the receiving locations' time zones, with or without a filter; `POST /vendor/query` first when you send `vendor`; `GET /import-draft/contracts` when you send `poNumber` and no delivery matches | **Logistics** read (which needs `deliverable` read from another module) or **Materials** read; `vendor` read (**Vendors** read) with `vendor` | the call's own refusal in `error` |
+| `bswl_get_delivery` | `GET /delivery/{id}`, and a location read for `expectedDay` | **Logistics** or **Materials** read; `location` read for `expectedDay` | `404 "No delivery with that id."` |
+
+{/* api-check: skip 403 "Access denied to worker"; 400 "A value in the request has the wrong format."; 400 "The request referenced an unknown field in its filter or sort."; permission `worker` read -- the worker read only names assigned people, and a person it can't name keeps `id` with `name: null` */}
+{/* api-check: skip 404 "No stage with that id."; 404 "No project_v2 with that id." -- `POST /stage/query` and `POST /project/query` answer a list and name no id, so they never answer this 404; the project read by id quotes it */}
+{/* api-check: skip 404 "No deliverable with that id." -- the activity tool reports a failed read in `failed`, as its row says; the deliverable read tool quotes it */}
+{/* api-check: skip 403 "Access denied to vendor" -- the vendor read's refusal comes back as the tool's `error`, the row's "the call's own refusal" */}
+{/* api-check: skip 403 "Access denied to location"; permission `location` read -- the location read only finds each delivery's time zone, and a location it can't read leaves that delivery without `expectedDay`, not refused */}
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Work tools](/mcp/tools/work)
+- [Orders from routes tools](/mcp/tools/orders-from-routes)
+
+{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 404 "No delivery with that id." -- packages/server/src/platform/api/factory/index.ts */}

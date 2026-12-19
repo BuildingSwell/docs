@@ -17,7 +17,7 @@ endpoints:
 | Per diem codes | `/per-diem-code` |
 
 <Note>
-  Newer company-configured lists — pay types among them — live under
+  Newer company-configured lists, pay types among them, live under
   [catalog entries](/resources/catalog-entry) instead. These three keep their
   own endpoints.
 </Note>
@@ -28,13 +28,13 @@ grants nothing on the other two.
 
 **Search columns:** `code`, `description`
 
-Standard CRUD applies, minus bulk delete. See
+Standard CRUD applies. See
 [standard endpoints](/guides/standard-endpoints).
 
 ## Codes are referenced by value
 
 This is the one thing to understand before you write to these lists. A record does
-not point at a code by id — it stores the code **string**:
+not point at a code by id. It stores the code **string**:
 
 | Field | List |
 | ----- | ---- |
@@ -43,6 +43,7 @@ not point at a code by id — it stores the code **string**:
 | [`deliverable.costCode`](/resources/deliverable) | Cost codes |
 | [work session `metadata.costCode`](/resources/deliverable-work-sessions) | Cost codes |
 | [`worker.unionCode`](/resources/worker) | Union codes |
+| [worker per diem `code`](/resources/worker-per-diem) | Per diem codes |
 | [work session `metadata.unionCode`](/resources/deliverable-work-sessions) | Union codes |
 
 There is no foreign key behind any of them. Two consequences follow, and both
@@ -53,14 +54,12 @@ matter for an integration:
   field and every record still carries the old string. Nothing errors, and nothing
   is migrated for you.
 
-  **Writes to those fields are not validated against these lists.** You can set
+  **Writes to those fields are not validated against these lists, except a per diem row's `code`.** You can set
   `worker.unionCode` to a value that is not a union code, and the API accepts it.
   The lists are what the app offers in its pickers, not a constraint.
 </Warning>
 
-Per diem codes are the exception to the table above: they are referenced from a
-person's per diem entries, which the v2 public API does not expose. You can manage
-the list here, but nothing in this API reads from it.
+Per diem codes are the one list a write checks. A person's per diem rows (`worker-per-diem`, **Per diem** in the app) store the code string, and `POST /worker-per-diem/save-day` refuses a `code` that is not in this list with `400 "Per diem code not found."`. A row keeps a code that was removed since. See [worker per diem](/resources/worker-per-diem).
 
 ## Fields
 
@@ -94,7 +93,7 @@ Everything else in the table above is set by BuildingSwell.
 A duplicate `code` within the same list is rejected with `409`:
 
 ```bash
-curl -X POST 'https://app.buildingswell.com/api/v2/union-code' \
+curl -X POST 'https://api.buildingswell.com/api/v2/union-code' \
   -H 'X-API-Key: YOUR_KEY' \
   -H 'Content-Type: application/json' \
   -d '{ "code": "LOC-123", "description": "Local 123" }'
@@ -106,7 +105,7 @@ curl -X POST 'https://app.buildingswell.com/api/v2/union-code' \
 that already carry it. Retire one code, or a filtered batch in a single call:
 
 ```bash
-curl -X PATCH 'https://app.buildingswell.com/api/v2/cost-code/bulk?code=OLD-1&code=OLD-2' \
+curl -X PATCH 'https://api.buildingswell.com/api/v2/cost-code/bulk?code=OLD-1&code=OLD-2' \
   -H 'X-API-Key: YOUR_KEY' \
   -H 'Content-Type: application/json' \
   -d '{ "isActive": false }'
@@ -119,7 +118,7 @@ Inactive codes are still returned by `GET /cost-code`. Filter on `isActive` when
 you only want the live ones:
 
 ```bash
-curl 'https://app.buildingswell.com/api/v2/cost-code?isActive=true' \
+curl 'https://api.buildingswell.com/api/v2/cost-code?isActive=true' \
   -H 'X-API-Key: YOUR_KEY'
 ```
 
@@ -137,14 +136,12 @@ curl 'https://app.buildingswell.com/api/v2/cost-code?isActive=true' \
   a code that was typed by mistake.
 </Warning>
 
-Bulk delete is not available. `DELETE /cost-code/bulk` always returns `403`, on all
-three lists, so a broad filter can never empty a list in one call. See
-[archiving and deleting](/guides/archiving-and-deleting) for the full picture
+See [archiving and deleting](/guides/archiving-and-deleting) for the full picture
 across resources.
 
 ## Permissions
 
-Each list is its own permission subject — `cost_code`, `union_code`, and
-`per_diem_code` — and access fails closed. A key whose role was never granted a
+Each list is its own permission subject: `cost_code`, `union_code`, and
+`per_diem_code`, and access fails closed. A key whose role was never granted a
 list gets `403` on reads of that list, not an empty page. See
 [roles](/resources/role) for how statements are put together.

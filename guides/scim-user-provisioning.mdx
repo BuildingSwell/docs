@@ -1,0 +1,182 @@
+---
+title: "SCIM user provisioning"
+description: "Add, update and deactivate BuildingSwell members from your identity provider with SCIM."
+---
+
+Your identity provider can add, update and deactivate BuildingSwell members through the SCIM service at `/api/scim/v2`. The service has one resource, User, and each SCIM User is a member of your organization that your directory owns. It authenticates with a Bearer token, not with `X-API-Key` like the rest of the public API.
+
+## Before you start
+
+A SCIM request is served only while your organization has the SCIM provisioning setting and the SSO setting on, and the token belongs to a connected SCIM setup. Setting SCIM up also needs the SSO Config setting on, because the setup lives on the **Single sign-on** page. Contact BuildingSwell support to turn these on. Without them every SCIM request answers `401 "The SCIM token is revoked or not configured."`.
+
+People SCIM adds have no BuildingSwell password. They sign in with single sign-on, so turn single sign-on on first.
+
+## Set up SCIM
+
+An admin sets SCIM up on the **Single sign-on** page; the steps are in the [help center](https://help.buildingswell.com/). Setup gives you the **SCIM base URL** and a **Secret token** for your identity provider. What the API needs from it:
+
+- The token is shown once and can't be retrieved again. Store it when you copy it.
+- At most two tokens are live at once, so you can rotate: add the new token, update your identity provider, then revoke the old one. Revoking a token stops it at once.
+- New people get the **Default role for new people**, which must be a custom role.
+
+## Connection settings
+
+| Setting | Value |
+| --- | --- |
+| Base URL | The **SCIM base URL** on the **Single sign-on** page, ending in `/api/scim/v2` |
+| Authentication | Bearer token |
+| Request content type | `application/scim+json` or `application/json`, up to 1 MB |
+| Response content type | `application/scim+json` |
+
+Every request carries the token in the `Authorization` header:
+
+```http
+Authorization: Bearer <scimToken>
+```
+
+A SCIM token is an API key limited to the SCIM routes. Send it only as a Bearer token on `/api/scim/v2`; it does not work on `/api/v2`.
+
+## Calls
+
+| What you want | Call | Token permission |
+| --- | --- | --- |
+| Describe the service | `GET /ServiceProviderConfig`, `GET /ResourceTypes`, `GET /ResourceTypes/User`, `GET /Schemas`, `GET /Schemas/<id>` | `scim_user` read |
+| List or find users | `GET /Users` | `scim_user` read |
+| Read a user | `GET /Users/<id>` | `scim_user` read |
+| Provision a user | `POST /Users` | `scim_user` create |
+| Replace a user | `PUT /Users/<id>` | `scim_user` update |
+| Update selected attributes | `PATCH /Users/<id>` | `scim_user` update |
+| Deprovision a user | `DELETE /Users/<id>` | `scim_user` delete |
+
+The tokens made by setup hold all four permissions. Without the permission a call answers `403 "The token cannot read SCIM users."`, and likewise `create`, `update` and `delete`. Any other path or method answers `404 "Cannot <METHOD> <path>."`. Groups, bulk operations, sorting and password changes are not supported.
+
+## The User
+
+A SCIM User carries `schemas`, `id`, `userName`, `displayName`, `emails`, `active` and `meta` (`resourceType`, `created`, `lastModified`, `location`). It also carries `externalId` and `name` when your directory sent them.
+
+| Attribute | Required | Notes |
+| --- | --- | --- |
+| `id` | Answered only | The id of the link between your directory and the member, not the login's id |
+| `userName` | Yes | `400 "userName is required."` when empty, `400 "The SCIM request body is invalid."` when absent. Unique in your SCIM setup, ignoring case |
+| `externalId` | No | The identifier from your identity provider. Unique in your SCIM setup |
+| `displayName` | No | The member's name. A write falls back to `name.formatted`, then the given and family name, then `userName`. A read answers the `displayName` you sent, else the name you sent, else the account's display name |
+| `name` | No | `formatted`, `givenName` and `familyName` |
+| `emails` | No | One work email, primary. The one typed `work` is used, else the primary or first one, else `userName`. An email with no type counts as `work` |
+| `active` | No | `true` for an active member. Missing on `PUT` means `true` |
+
+The work email must look like an address: `400 "A valid work email is required in emails or userName."`. A duplicate `userName` or `externalId` answers `409 "A SCIM user with this userName or externalId already exists."` with `scimType` `uniqueness`. Attribute names are matched ignoring case, and `active` may be sent as the text `"true"` or `"false"`. Other attributes are accepted and ignored. Staff and API-key accounts never show in SCIM.
+
+## Common tasks
+
+### Provision a user
+
+```http
+POST /Users
+Authorization: Bearer <scimToken>
+Content-Type: application/scim+json
+
+{
+  "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+  "userName": "ada@example.com",
+  "externalId": "<externalId>",
+  "displayName": "Ada Lovelace",
+  "emails": [{ "value": "ada@example.com", "type": "work", "primary": true }],
+  "active": true
+}
+```
+
+Answers `201` with the User and a `Location` header holding its URL.
+
+- A new address makes a login that is already verified and has no password. No invitation email is sent for it.
+- An existing login joining your organization gets an email saying they were added to your organization on BuildingSwell.
+- An existing login that belongs to no other organization is marked verified, its pending invitations are removed, and a name you send renames it. The name written is `displayName`, else `name.formatted`, else `name.givenName` and `name.familyName` joined, else `userName`, so a request with no name renames the login to its `userName`. A login that also belongs to another organization keeps its status, its name and its invitations.
+- A new address must be able to sign in: its domain is one of your organization's registered domains, or routes to a single sign-on connection. Otherwise `400 "BuildingSwell can't sign in addresses on <domain> yet. Ask BuildingSwell to add the domain to your organization's single sign-on, then retry."`. An address that already has a login is not checked.
+- A new member gets the default role. An existing member, active or deactivated, is reused and a deactivated one is reactivated. Their role does not change.
+- A staff or API-key account answers `400 "A staff or API-key account cannot be provisioned as a member."`.
+- `active: false` adds the member and deactivates them at once.
+
+### Find a user
+
+`GET /Users` answers `{ schemas, totalResults, startIndex, itemsPerPage, Resources }`, oldest first.
+
+```http
+GET /Users?filter=userName eq "ada@example.com"
+Authorization: Bearer <scimToken>
+```
+
+`filter` takes `eq` on `userName`, `externalId` or the work email (`emails.value` or `emails[type eq "work"].value`). Join clauses with `and`. The value may be quoted or bare. Anything else answers `400 "Only eq filters on userName, externalId, and work email joined by and are supported."` with `scimType` `invalidFilter`. A quoted value with a bad escape sequence answers `400 "The SCIM filter is invalid."` with `scimType` `invalidFilter`. A filter given twice answers `400 "The filter parameter must be given once, as a string."`.
+
+`startIndex` starts at 1 and `count` is 100 by default and at most 200. A start past the end is an empty page. A value that is not a number answers `400 "Pagination values must be numbers."`.
+
+### Update a user
+
+`PUT /Users/<id>` replaces the profile and answers `200` with the User.
+
+`PATCH /Users/<id>` applies `add`, `remove` and `replace` operations and answers `200` with the User:
+
+```http
+PATCH /Users/<id>
+Authorization: Bearer <scimToken>
+Content-Type: application/scim+json
+
+{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+  "Operations": [
+    { "op": "replace", "path": "displayName", "value": "Ada King" },
+    { "op": "replace", "path": "active", "value": false }
+  ]
+}
+```
+
+The paths understood are `userName`, `externalId`, `displayName`, `active`, `name`, `name.formatted`, `name.givenName`, `name.familyName`, `emails` and `emails[type eq "work"].value`. Omit `path` when `value` is an object whose keys are those paths. An unknown path in `add` or `replace` is ignored. In `remove` it answers `400 "Unsupported SCIM path: <path>."`.
+
+`userName`, `active` and the work email cannot be removed: `400 "userName cannot be removed."`, `400 "active cannot be removed."` and `400 "The work email cannot be removed."` with `scimType` `mutability`. Other refusals are `400 "Unsupported patch operation: <op>."`, `400 "A pathless patch must provide an object value."`, `400 "The value for <path> is invalid."` and `400 "active must be a boolean."`. A body without the PatchOp schema (`urn:ietf:params:scim:api:messages:2.0:PatchOp` in `schemas`) answers `400 "The SCIM request body is invalid."` with `scimType` `invalidSyntax`.
+
+- A changed `userName` that is an email address, and differs from the work email, must be able to sign in too, even when the work email stays the same: the same check as for a new address, with the same `400 "BuildingSwell can't sign in addresses on <domain> yet. Ask BuildingSwell to add the domain to your organization's single sign-on, then retry."`. A `userName` that is not an email address skips the check.
+- A changed work email moves the login to the new address when the account belongs to your organization alone and the SSO setting is on. The new address must be able to sign in as for provisioning. Otherwise `409 "Email cannot be changed because this account belongs to multiple organizations."` or `400 "Email cannot be changed for a password-based account."`.
+- The login's name changes only when the account belongs to one organization. A `PUT` that carries no `displayName` and no name resets that login's display name to `userName`. A `PATCH` starts from the `displayName` and name your directory sent before and keeps them, so a `PATCH` that only sets `active` leaves the name alone; it resets the name to `userName` only when no `displayName` or name is stored for the member, or when it removes them.
+- `active: false` deactivates the member and `active: true` reactivates them. Neither changes the role.
+
+{/* api-check: skip 400 "The PatchOp schema is required." -- the server answers 400 "The SCIM request body is invalid." for a PATCH without the PatchOp schema (scim/router.ts parseBody) */}
+
+Roles are not managed through SCIM. Change a member's role in BuildingSwell.
+
+### Deprovision a user
+
+```http
+DELETE /Users/<id>
+Authorization: Bearer <scimToken>
+```
+
+Answers `204` with no body. It deactivates the member if active, which signs them out everywhere and keeps their data, and removes the directory's link to them. The login, the membership and its role stay. Deleting the same id again answers `404 "User not found."`. Provisioning the same person again reactivates them. Setting `active` to `false` does the same deactivation and keeps the link.
+
+## Errors
+
+Every refusal is a SCIM error with `status` as text:
+
+```json
+{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+  "detail": "User not found.",
+  "status": "404"
+}
+```
+
+| Status | When |
+| --- | --- |
+| `401` | `"A Bearer token is required."`, `"Unauthorized"` for an unknown key, `"The Bearer token is not a SCIM token."`, or `"The SCIM token is revoked or not configured."`. Each carries `WWW-Authenticate: Bearer` |
+| `403` | The token lacks the permission for the call |
+| `404` | `"User not found."` for an unknown id or one that is not a UUID, `"Schema not found."` |
+| `413` | `"The SCIM request body is too large."` |
+| `400` | A `GET /Users` filter that is not `eq` clauses joined by `and`, or is given twice (see [Find a user](#find-a-user)) |
+| `400` | A body that does not parse, or one with an array over 10,000 items, an object over 10,000 fields, or over 100,000 array items or fields in total: `"The SCIM request body is invalid."` with `scimType` `invalidSyntax` |
+| `429` | `"Too Many Requests"` when the token passes its per-minute limit. The `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers show the budget; wait for the reset and retry |
+| `500` | `"Internal Server Error"` |
+
+## Disconnect SCIM
+
+On the **Single sign-on** page choose **Disconnect SCIM**. It revokes every token and marks the setup disconnected. Members the directory added stay as members, so connecting again does not remove anyone or change their role.
+
+## Related
+
+- [Authentication](/getting-started/authentication) for the `X-API-Key` header the rest of the API uses.

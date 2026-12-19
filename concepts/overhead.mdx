@@ -1,0 +1,292 @@
+---
+title: "Overhead"
+description: "What an overhead is, how time is logged to it, and the rules every overhead write follows."
+---
+
+An overhead is a bucket for indirect time, such as training or maintenance. It is a
+`deliverable` with `type` `overhead`, shown as **Overhead** with an identifier like
+`OVH-00003`. People log time to it on a work session, a
+[`deliverable_work_session`](/resources/deliverable-work-sessions) record. An overhead
+has no progress and no schedule.
+
+Use overhead nodes to read, add and archive the buckets, and use work sessions to log
+time to them. For the stage, the other thing time goes on, see [Stage](/concepts/stage).
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` `overhead` | **Overhead**, `OVH-00003`; **New Overhead** creates one | A bucket for indirect time. Standalone: it sits in no order's tree. |
+| `deliverable.data.category` | the overhead's category | What kind of indirect time the bucket is, such as training. Required by `POST /concepts/deliverables`. |
+| `deliverable.data.shopId` | the overhead's department | The department the overhead belongs to. Optional. |
+| `deliverable.identifier` | **ID** | The overhead's number, `OVH-` and a sequence. |
+| `deliverable_work_session` | Session; **Time entry** in the list read | One span of time a person spends on one task. Open while it has no end. Its `deliverableId` is the task it is on. |
+| `timesheet.overheadId` | not shown | On `GET /timesheet` entries, the overhead a session is on, or `null` when it is on a stage. `GET /deliverable/work-sessions` rows carry `deliverableId` and no `overheadId`. |
+| `timesheet.overheadCategory` | not shown | On `GET /timesheet` entries, an overhead session's category, or `null`. |
+| `timesheet.countsAsLabor` | not shown | On `GET /timesheet` entries, whether the session counts as labor. |
+| Task | **Task**; Job in some screens | The stage or overhead a session is logged on. |
+
+## How it fits
+
+An overhead stands alone. It has no parent and no children, and no root id.
+
+```text
+overhead "Safety training"   (deliverable, type overhead, data.category)
+  work session               (deliverable_work_session, deliverableId = the overhead)
+  work session
+```
+
+## Rules
+
+### An overhead sits in no tree
+
+Every node sits in one root's tree, with `parentId` naming its parent and
+`rootParentId` its root. An `overhead` is its own standalone root: it has no root id,
+nothing sits under it, and it sits under nothing.
+
+- `POST /concepts/deliverables` refuses an overhead placed under a node with `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`, and any node placed under an overhead the same way.
+- A move checks the same placement.
+- `POST /deliverable` and `PATCH /deliverable/{id}` don't check which type may sit under which: an overhead written there can end up under any node, and that is bad data from its writer. They check only the edge of a request or estimate. A `PATCH /deliverable/{id}` that sends `parentId` or `rootParentId` is refused with `400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` when the move crosses that edge, and with `400 "A canceled or declined request can't be changed, so work can't be moved into or out of it."` when it moves into or out of a closed request. A `POST /deliverable` whose `rootParentId` isn't its parent's root, where either is a request or an estimate, is refused with `400 "Work under a request or estimate has to keep that request or estimate as its root."`, and one whose `rootParentId` names a canceled or declined request with `400 "This request was canceled and can't be changed."` or `400 "This request was declined and can't be changed."`.
+
+### The concepts API requires a category
+
+`POST /concepts/deliverables` with `type` `overhead` refuses a body whose `data` has an
+empty `category`: `400 "category: Overhead requires a category."`. A body with no
+`category` at all is refused with `400 "category: Required"`. Send it inside `data`,
+never at the top of the body. `data.shopId`, the department, is optional.
+
+- `POST /deliverable` and `PATCH /deliverable/{id}` don't check for a category: an overhead written there can have none.
+
+### An overhead never takes a route
+
+A route applies to an order, a phase or a component. On an overhead,
+`originTemplateId` names another overhead, which marks a duplicate, never a route.
+
+- `POST /deliverable` and `PATCH /deliverable/{id}` refuse an `originTemplateId` that isn't a node of the same type with `400 "Cannot apply a Route to a deliverable of type \"overhead\""`. `POST /concepts/deliverables` refuses it the same way when its body sends one.
+- `POST /concepts/deliverables/{id}/apply-route` refuses an overhead with `400 "A route can only be applied to an order, phase, or component (got overhead)."`.
+- `POST /deliverable/{id}/route-apply` gives two texts. With `dryRun` `true` it refuses with `400 "A route can only be applied to an order, phase, or component."`. With a `stateToken` and no `dryRun` it refuses with `400 "A route can only be applied to an order, phase, or component (got overhead)."`. With neither, it refuses with `400 "Preview the apply first."` before it reads the row.
+
+### A write to `data` merges by key
+
+A write that sends `data`, through `PATCH /deliverable/{id}` or
+`PATCH /concepts/deliverables/{id}`, replaces only the keys it sends. The other keys
+stay, so changing `category` leaves `shopId` as it was. A key can be set to `null` but
+never removed.
+
+### Archiving an overhead sets it aside
+
+`PATCH /deliverable/{id}` with `isArchived` `true`, or
+`POST /deliverable/archive/batch` with `ids`, archives the overhead. Its
+`identifier` takes a suffix such as `OVH-00003 - (archived 1763600000000)`, so a new
+node can take the plain one. Restoring strips the suffix, or takes the next free form
+when the plain one is taken. Restore with `isArchived` `false`, or with
+`POST /deliverable/restore/batch`.
+
+- Time can't be logged on an archived overhead through office time, `POST /timesheet/assign-task`, the day save or the timesheet import: see the next rule.
+- An overhead has no children, so an archive never cascades.
+
+### Time goes on a stage or an overhead only
+
+A session is logged on a task that takes time: a stage or an overhead, never an order
+or a project, and never work whose root doesn't allow time. Four writes check the task:
+`POST /deliverable/work-sessions/office-time`, `POST /timesheet/assign-task`, the day
+save and the timesheet import. They refuse with `400`:
+
+- A task that is neither a stage nor an overhead: `"<name>" is a <type>. Time can only be logged on stages and overheads.`
+- An archived task, such as an archived overhead: `"<name>" is archived. Pick an active task.`
+- A stage under a route template: `"<name>" belongs to a route template. Time can only be logged on an order's stages.`
+- A stage under a request or an estimate that isn't yet approved or won: `"<name>" is part of a request or estimate. Time can be logged once it is approved or won.` Where the task has no name, the text begins "This task".
+
+Removing a session, or correcting one already there, skips the first two checks. Creating
+a session with `POST /deliverable/work-sessions`, or moving one to another task with a
+`PATCH` that sends `deliverableId`, checks only the last one, and only while **Planning: Requests**
+or **Planning: Estimates** is turned on for your organization: it refuses work under a request or an estimate that
+isn't yet approved or won. It doesn't check that the task is a stage or an overhead, that
+it is active, or that it isn't under a route template.
+
+### Stop dismisses an overhead for the day
+
+`POST /deliverable/work-sessions/stop` ends open sessions on a whole minute. Naming
+`workerIds` drops what is being stopped from their plans. Stopping an overhead named on
+the board marks it dismissed for the day instead of removing a queue entry. With neither
+`workerIds` nor `deliverableIds`, the call is refused with
+`400 "Workers to be removed, worker, session or deliverable must be provided"`.
+
+### Deleting an overhead is permanent
+
+`DELETE /deliverable/{id}` deletes the node for good. An overhead with work sessions has
+no parent to re-link them to, so it is refused with
+`400 "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to."`.
+Archive it instead.
+
+## Common tasks
+
+Every example uses `https://api.buildingswell.com/api/v2` and an API key in
+`X-API-Key`. Responses are shortened to the fields that matter.
+
+### Find the overheads
+
+```bash
+curl "https://api.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'overhead'&pageSize=1" \
+  -H "X-API-Key: <key>"
+```
+
+When the organization has no overheads, or the key's scope hides them, it answers `200`:
+
+```json
+{ "values": [], "hasMore": false }
+```
+
+Each value is a `deliverable` with `type` `overhead`; every field is listed in
+[Deliverable](/resources/deliverable). The filter syntax is in
+[Querying](/guides/querying).
+
+### Add an overhead
+
+Send the category in `data.category`, and the department in `data.shopId` when the
+overhead belongs to one.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "type": "overhead", "name": "Safety training",
+        "data": { "category": "Training", "shopId": "<shopId>" } }'
+```
+
+It answers `201` with the overhead's compact record: among them `id`, `type`, `name`,
+`risk` and, when set, `identifier`. Read the rest with `GET /deliverable/{id}`.
+
+### Log time to an overhead
+
+Type the hours for a person, a task and a day. The server derives the start and end
+times and writes closed sessions.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/deliverable/work-sessions/office-time" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "entries": [ { "workerId": "<workerId>", "deliverableId": "<overheadId>",
+                       "date": "2026-11-02", "durationInSec": 14400 } ] }'
+```
+
+It answers `200` with `createdSessions`, `updatedSessions`, `deletedSessions`,
+`syncedAttendanceDays` and `resetApprovalDays`. A day with no shift anywhere starts at
+08:00 local. Zero for `durationInSec` clears the cell.
+
+### Add an overhead to a person's task list
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/timesheet/assign-task" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "workerId": "<workerId>", "deliverableId": "<overheadId>" }'
+```
+
+It answers `200` with `assigned`, `canAssignInPlanning` and the `task`.
+
+### List the time logged to overheads
+
+```bash
+curl "https://api.buildingswell.com/api/v2/timesheet?overheadId:isnn=true&pageSize=1" \
+  -H "X-API-Key: <key>"
+```
+
+When no session is on an overhead, it answers `200`:
+
+```json
+{ "values": [], "hasMore": false }
+```
+
+Each value carries `overheadId`, `overheadCategory` and `countsAsLabor`. Add
+`overheadId:eq=<overheadId>` to list one overhead's time.
+
+### Archive an overhead
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/deliverable/<overheadId>" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "isArchived": true }'
+```
+
+It answers `200 { "value": ... }` with the overhead as it now stands: among them `id`,
+`type`, `name`, `identifier` and `isArchived`.
+
+## In the API
+
+Branch on `error.code`, not on the message. See
+[response format](/guides/response-format). Besides the refusals in its row, a call
+answers `403` with `missingPermissions` when the caller lacks the permission in its
+row, and `400` with `details` for a body or query of the wrong shape.
+
+`deliverable` permissions on an overhead come from the **Overhead** module, and its
+read is scoped to overheads. **Build** and **Timesheets** grant that read too. Every
+`deliverable` read also needs **Projects** read and **Departments** read, or it answers
+`403 "No project access"` or `403 "No shop access"`: the **Overhead** module needs
+**Departments** read but not **Projects** read, so a role with only **Overhead** is
+refused every overhead read, and **Timesheets** and **Build** include both. The
+**Overhead** module's create and update also need **Departments** read and the
+dynamic-value reads and writes it lists. `PATCH /deliverable/{id}` answers
+`403 "Access denied: 'update' not permitted on this deliverable"` for a row outside the
+caller's update permission, and so does `POST /deliverable/{id}/route-apply` with
+`dryRun` `true`. Without `dryRun` that call needs a `stateToken`: a body with
+neither `dryRun` `true` nor a `stateToken` is refused with `400 "Preview the apply first."`
+before the row is read. With a `stateToken`, a body with no `mode` gets
+`400 "Choose a mode to apply the route."`, a row the caller can't read gets
+`404 "Deliverable not found"`, and a readable overhead gets the `400` below whatever the
+caller's update permission. The `/concepts/deliverables` calls answer
+`400 "Deliverable \"<id>\" not found."` for a row that is missing or that the caller
+can't read. Session reads need `deliverable_work_session` read, which **Timesheets** and
+**Build** grant. `GET /timesheet` and `POST /timesheet/query` read `timesheet_record`,
+which only **Timesheets** grants: a role with only **Build** is refused them. Every timesheet write needs `timesheets` update, which **Timesheets** update grants.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| Find the overheads | `GET /deliverable` with `type` `overhead` | `deliverable` read on overheads (**Overhead**, **Build** or **Timesheets**), and **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
+| Read one overhead | `GET /deliverable/{id}` | `deliverable` read on overheads, **Projects** read and **Departments** read | `404 "No deliverable with that id."`; `403 "No project access"`; `403 "No shop access"` |
+| Add an overhead with the grammar checked | `POST /concepts/deliverables` with `type` `overhead` | `deliverable` create (**Overhead** create) | `400 "Unknown concept type \"<type>\"."`; `400 "Parent deliverable \"<id>\" not found."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails, among them `category: Overhead requires a category.`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""` when the body sends an `originTemplateId` that isn't an overhead; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block |
+| Add an overhead without the checks | `POST /deliverable` with `type` `overhead` | `deliverable` create (**Overhead** create) | `404 "Parent deliverable not found"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `400 "This request was canceled and can't be changed."`; `400 "This request was declined and can't be changed."`; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block; `409 "A resource with these values already exists."`; `400 "Color must be one of the palette colors."` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids."` when `data.workerIds` isn't `null` or a list of UUIDs |
+| Change an overhead's fields, or archive or restore it | `PATCH /deliverable/{id}` | `deliverable` update (**Overhead** update) | `400 "Cannot change the type of a deliverable"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` and `400 "A canceled or declined request can't be changed, so work can't be moved into or out of it."` when it sends `parentId` or `rootParentId`; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block that differs from the stored one; `400 "Changing stageId on deliverable update is not supported"` when `data.stageId` changes from a stored value; `403 "Access denied: 'update' not permitted on this deliverable"`; `400 "Color must be one of the palette colors."` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids."` when `data.workerIds` isn't `null` or a list of UUIDs |
+| Change an overhead's name or `data` with the grammar checked | `PATCH /concepts/deliverables/{id}` | `deliverable` update (**Overhead** update), and `deliverable` read on the overhead, which the call reads as the caller | `400 "Deliverable \"<id>\" not found."`; one `400` whose message joins a `"<field>: <reason>"` for each `data` key that fails; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries a `fieldRequest` or `estimate` block that differs from the stored one |
+| Archive or restore several overheads | `POST /deliverable/archive/batch`; `POST /deliverable/restore/batch` | `deliverable` update (**Overhead** update) | none of its own |
+| Delete an overhead | `DELETE /deliverable/{id}` | `deliverable` delete (**Overhead** delete) | `400 "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to."` |
+| Apply a route to an overhead | `POST /concepts/deliverables/{id}/apply-route`; `POST /deliverable/{id}/route-apply` | `deliverable` update on the overhead | `400 "A route can only be applied to an order, phase, or component (got <type>)."` from `apply-route`, and from `route-apply` with a `stateToken` and no `dryRun`; `400 "A route can only be applied to an order, phase, or component."` from `route-apply` with `dryRun` `true`; `400 "Preview the apply first."` from `route-apply` with neither `dryRun` `true` nor a `stateToken`; `404 "Deliverable not found"` from `route-apply` with a `stateToken` and no `dryRun` for a row the caller can't read; `400 "Choose a mode to apply the route."` from `route-apply` with a `stateToken` and no `dryRun` or `mode`; `403 "Access denied: 'update' not permitted on this deliverable"` from `route-apply` with `dryRun` `true` |
+| List the time logged | `GET /timesheet`, `POST /timesheet/query` | `timesheet_record` read (**Timesheets**) | none of its own |
+| Add an overhead to a person's list | `POST /timesheet/assign-task` | `timesheets` update (**Timesheets** update) | `400 "This task was not found, or you don't have access to it."`; `400 "This person was not found, or you don't have access to them."`; the four time-on-a-task messages above |
+| Set hours by task and day | `POST /deliverable/work-sessions/office-time` | `timesheets` update (**Timesheets** update) and `deliverable_work_session` update | `400 "Nothing to apply"`; `400 "A task in this change was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A person in this change was not found, or you don't have access to them. Refresh the page and try again."`; `403 "Access denied: this session's hours may not be changed"`; the four time-on-a-task messages above |
+| Stop sessions | `POST /deliverable/work-sessions/stop` | `deliverable_work_session` update | `400 "Workers to be removed, worker, session or deliverable must be provided"` |
+
+{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
+{/* api-check: code 400 "A canceled or declined request can't be changed, so work can't be moved into or out of it." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this deliverable" -- packages/server/src/core/model/index.ts (assertCanUpdateEntity, which route-apply with dryRun and PATCH call) */}
+{/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: skip 400 "Stage Master \"<id>\" not found." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "A stage must link a Stage Master. Provide data.stageId, or set a department (data.shopId here or on an ancestor) so a Stage Master can be resolved/created." -- the concepts create resolves a Stage Master only for type stage */}
+{/* api-check: skip permission `stage` create -- only a stage create makes a Stage Master, and these calls create an overhead */}
+{/* api-check: skip 400 "Quantity must be a multiple of the parent's quantity" -- an overhead has no parent, so no quantity to match */}
+{/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- an overhead has no parent, so no quantity to match */}
+{/* api-check: skip 400 "This route link would create a circular dependency" -- only a `data.linkedRouteId` is checked this way, and an overhead takes no route */}
+{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- an overhead has no steps, so none can be on it */}
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- only a component on a route that orders use is refused this way */}
+{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here." -- only a route change meets materials, and an overhead takes no route */}
+{/* api-check: skip 409 "A form is required for this change." -- only a change to `data.dueDate` meets a form trigger, and the calls here send none */}
+{/* api-check: skip 400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to." -- QC inspection sets belong to QC steps, never to an overhead */}
+{/* api-check: skip 400 "Route \"<id>\" not found." -- an overhead is refused as a target before the route is read */}
+{/* api-check: skip 409 "This changed after the preview. Preview it again before applying." -- an overhead is refused as a target before any preview is compared */}
+{/* api-check: skip 400 "This item has no route to apply." -- an overhead is refused as a target before the item's route is read */}
+{/* api-check: skip 400 "A mode is required for the detail." -- an overhead is refused as a target before the mode is read */}
+{/* api-check: skip 400 "Requests are created from their form." -- only a create with `type` `field_request` is refused this way, and this call sends `type` `overhead` */}
+{/* api-check: skip 400 "Create estimates from the Estimates hub." -- only a create with `type` `estimate` is refused this way, and this call sends `type` `overhead` */}
+{/* api-check: skip permission `stage` read -- only a stage node's create, or an update of a stage node's `data.stageId`, reads a Stage Master, and these calls create and edit an overhead */}
+{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects." -- only an order root is checked for purchase orders when its `data.projectId` changes */}
+{/* api-check: skip permission `project_v2` update -- archive/batch archives deliverables only, and never edits a project record */}
+{/* api-check: skip permission `item` update -- archive/batch archives deliverables only, and never edits an item */}
+
+## Related
+
+- [How work is modeled](/concepts/overview): the trees an overhead sits outside.
+- [Stage](/concepts/stage): the other task time is logged on.
+- [Work sessions](/resources/deliverable-work-sessions): the records time is logged as.
+- [Timesheet](/resources/timesheet): the time entries list.
+- [Deliverable](/resources/deliverable): every field on an overhead node.
+- [Archiving and deleting](/guides/archiving-and-deleting): archive, restore and delete.
+- [Querying](/guides/querying): the filter syntax for `GET /deliverable`.

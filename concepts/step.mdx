@@ -1,0 +1,357 @@
+---
+title: "Step"
+description: "What a step is, how a Stage Master's steps become the steps of a stage on an order, and the rules every step write follows."
+---
+
+A step is one unit of work at a stage, such as Fit up or Weld out, with a time and a
+crew. It lives in two records. A `stage-step` is a step of a Stage Master, shown as
+**Step** in the Rules Engine. A `deliverable` with `type` `step`, shown as **Step**
+with an identifier like `STP-01194`, is the copy under a stage node in a route or an
+order.
+
+Use the `stage-step` resource to manage the steps a department's station starts
+with. Use step nodes to read, and to add to, the work inside one route or order. For
+the stage itself, see [Stage](/concepts/stage).
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `stage-step` resource | **Step** in the Rules Engine | One unit of work in a Stage Master, with a time and a crew. |
+| `deliverable` with `type` `step` | **Step**, `STP-01194` | The copy of a step under a stage node in a route or an order. |
+| `stage-step.stageId` | **Stage** | The Stage Master the step is in. Fixed when the step is created. |
+| `deliverable.parentId` | the stage the step is in | The stage node the step sits under. |
+| `stage-step.cycleTimeSec`, `deliverable.cycleTimeSec` | **Time** | The step's time in whole seconds. The app shows minutes. A copy also sets `durationSec` to the same value. |
+| `stage-step.workerCount`, `deliverable.peopleNum` | **People** | How many people the step needs. A copy takes `workerCount` into `peopleNum`. |
+| `stage-step.nextStepId` | The order of the steps | The step after this one in the Stage Master's chain, `null` for the last. Read only: a move writes it. |
+| `stage-step.parameterId`, `stage-step.parameterValue` | **Scalar**, **Scalar Default Rate** | A parameter the step carries, and its default rate. The two come together. |
+| `deliverable.quantity` | **Quantity** | A step copied under a stage takes the stage's quantity. |
+| `deliverable.data.originNodeId` | not shown | The route node an order's step was copied from, when it was copied. |
+| `deliverable.computed.fullType` | not shown | The types from the root down to the step, such as `order`, `phase`, `stage`, `step`. |
+
+## How it fits
+
+A Stage Master holds its steps in a chain:
+
+```text
+Stage Master "Welding"      (stage resource)
+  step "Fit up"
+  step "Weld out"
+```
+
+A stage node holds copies of them as its own steps, linked finish to start:
+
+```text
+order
+  phase
+    stage "Welding"         (deliverable, type stage)
+      step "Fit up"         (deliverable, type step)
+      step "Weld out"
+```
+
+A step is a leaf: it holds nothing. A stage node holds only steps and QC steps, and
+a step node sits under nothing else.
+
+## Rules
+
+### A step sits only under a stage
+
+A `step` always has a `stage` as its parent, and a stage holds nothing else: never
+a phase, a component or another stage.
+
+- `POST /concepts/deliverables` refuses a step placed where it can't go, with `400 "Step cannot be placed under <Parent>. <Parent> may contain: <types>."`, and one with no parent with `400 "Step cannot be a root; it must be placed under one of: stage."`.
+- A move checks the same placement.
+- `POST /deliverable` and `PATCH /deliverable/{id}` check neither: a step written there can end up anywhere, and that is bad data from its writer.
+- `PATCH /concepts/deliverables/{id}` takes no `parentId`, so it can't place one.
+
+<Note>
+  Most ERP systems keep operations in a flat list on the job. Here a step is a node
+  in the order's tree, under its stage, and carries its own progress and quantity.
+</Note>
+
+### A step never takes a route
+
+A route applies to an order, a phase or a component. On a step, `originTemplateId`
+names a step, which marks a duplicate, never a route.
+
+- `POST /deliverable` and `PATCH /deliverable/{id}` refuse an `originTemplateId` that isn't a node of the same type with `400 "Cannot apply a Route to a deliverable of type \"step\""`. `POST /concepts/deliverables` refuses it the same way when its body sends one.
+- `POST /concepts/deliverables/{id}/apply-route` refuses a step with `400 "A route can only be applied to an order, phase, or component (got step)."`, and `POST /deliverable/{id}/route-apply` with `400 "A route can only be applied to an order, phase, or component."`.
+- A route apply still copies a route's steps onto the order, under the stages it adds. That is the route's apply, not a route on the step.
+
+### A Stage Master's steps are copied onto a stage once
+
+Setting a Stage Master on a stage node that has none copies the master's live steps
+under it, as `step` nodes chained finish to start in the master's order. The stage
+node takes the master's name, the steps' total time and the largest crew, at least 1.
+
+- `PATCH /deliverable/{id}` and `PATCH /concepts/deliverables/{id}` with `data.stageId` do the copy. Both refuse a stage node that already has steps with `400 "This stage already has steps, so a Stage Master can't be linked to it."`, and nothing changes. QC steps and archived steps don't count.
+- Both refuse a stage node that already names a master with `400 "Changing stageId on deliverable update is not supported"`.
+- A stage created with its master already set gets no steps copied, through `POST /concepts/deliverables` or `POST /deliverable`. A stage made with `POST /concepts/deliverables` always has a master, so it never gets steps copied: add its steps with `POST /concepts/deliverables` and `type` `step`, or apply a route. To copy a master's steps, create the stage node with `POST /deliverable` and `type` `stage`, leaving out `data.stageId`, then set the master on it with `PATCH /deliverable/{id}` or `PATCH /concepts/deliverables/{id}`.
+
+### A step moves only with its stage
+
+A phase, a component or a stage can move under another parent. A step moves only
+with its stage, keeping its `id` and `identifier`.
+
+- `POST /deliverable/move` refuses a step as the thing to move. The preview lists `A step cannot be moved. Movable types: phase, component, stage.`, and a move with `dryRun` `false` answers `400` with it.
+- `PATCH /deliverable/{id}` with a new `parentId` doesn't check the type of the step or of its destination. Use a move.
+
+### Steps in a stage are chained by links
+
+A link joins two nodes of one tree: `fromId` to `toId`, with a type that is `fs`
+when not given. Steps copied from a Stage Master are chained `fs`. Inside a stage, a
+link from a step to a QC step gates the stage on the check. See
+[Deliverable dependencies](/resources/deliverable-dependencies).
+
+### A Stage Master's steps form one chain
+
+The live steps of a Stage Master run in one order, and BuildingSwell keeps it. A new
+step goes last. Archiving a step closes the gap, and restoring it puts it last.
+
+- A step moves only through `POST /stage-step/{id}/move` with `{ "nextStepId": "<otherStepId>" }`, which puts it right before that step, or last when `nextStepId` is `null`.
+- `PATCH /stage-step/{id}` that sends `nextStepId` is refused with `400 "Step order must be updated separately."`. `POST /stage-step` takes no `nextStepId`.
+- A move refuses `400 "Step can't point to itself."`, `400 "An archived step can't be moved."` and `400 "A step can only move before a live step of the same stage."`.
+- When two writes to one chain collide, the second is refused with `409 "The stage's steps changed while saving. Reload and try again."`.
+
+### A step's name is unique in its Stage Master
+
+No two steps of a Stage Master share a name, ignoring capital letters:
+`409 "A step with that name already exists."`. A name of only spaces is refused with
+`400 "Please enter a Step Name."`. A scalar comes with its value:
+`400 "Parameter value must be provided."`. `POST /stage-step` and
+`PATCH /stage-step/{id}` enforce all three.
+
+### A step stays in its Stage Master and is archived, never deleted
+
+The update body has no `stageId`, so a step never moves to another Stage Master.
+`DELETE /stage-step/{id}` archives the step, as `PATCH` with `isArchived` true does.
+Steps are written one at a time: `PUT /stage-step/{id}` and the `/stage-step/bulk`
+calls are refused with `405 "Steps are written one at a time."`.
+
+### A step write needs write access to its Stage Master
+
+A step write needs the `stage_step` permission for its action, and also write access
+to the Stage Master the step is in:
+`403 "Editing this stage's steps requires stage write access."`.
+
+## Common tasks
+
+Every example uses `https://api.buildingswell.com/api/v2` and an API key in
+`X-API-Key`. Responses are shortened to the fields that matter.
+
+### Read a Stage Master's steps
+
+Filter by `stageId`. The list comes back in no fixed order: follow `nextStepId` from
+the first step, the one no other step names, to read the chain.
+
+```bash
+curl "https://api.buildingswell.com/api/v2/stage-step?filter=stageId%20eq%20'<stageId>'&pageSize=1" \
+  -H "X-API-Key: <key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<stepId>",
+      "stageId": "<stageId>",
+      "name": "Joist Install",
+      "cycleTimeSec": 28800,
+      "workerCount": 3,
+      "nextStepId": "<nextStepId>",
+      "parameterId": null,
+      "parameterValue": null,
+      "isArchived": false,
+      "stage": { "id": "<stageId>" }
+    }
+  ],
+  "hasMore": true
+}
+```
+
+### Add a step to a Stage Master
+
+The step goes last in the chain.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/stage-step" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "stageId": "<stageId>", "name": "Fit up", "cycleTimeSec": 1800, "workerCount": 2 }'
+```
+
+It answers `201` with `{ "value": ... }`, the step, last in its chain. It has the
+fields `GET /stage-step/{id}` answers:
+
+```json
+{
+  "value": {
+    "id": "<stepId>",
+    "stageId": "<stageId>",
+    "name": "Fit up",
+    "cycleTimeSec": 1800,
+    "workerCount": 2,
+    "nextStepId": null,
+    "parameterId": null,
+    "parameterValue": null,
+    "isArchived": false
+  }
+}
+```
+
+### Move a step in the chain
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/stage-step/<stepId>/move" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "nextStepId": "<otherStepId>" }'
+```
+
+It answers `200` with `{ "values": [...] }`: the Stage Master's live steps in their
+new order, each shaped as in the list above.
+
+### Archive a step
+
+```bash
+curl -X DELETE "https://api.buildingswell.com/api/v2/stage-step/<stepId>" \
+  -H "X-API-Key: <key>"
+```
+
+It answers `204` with no body. The step leaves the chain and the default list. Steps
+already copied under stage nodes are not changed.
+
+### Find the steps in your trees
+
+```bash
+curl "https://api.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'step'&pageSize=1&select=id,identifier,type,name,quantity,cycleTimeSec,peopleNum,data,parentId,rootParentId" \
+  -H "X-API-Key: <key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<stepNodeId>",
+      "identifier": "STP-01194",
+      "type": "step",
+      "name": "Rim",
+      "quantity": 3,
+      "rootParentId": "<orderId>",
+      "parentId": "<stageNodeId>",
+      "cycleTimeSec": 28800,
+      "peopleNum": 3,
+      "data": {}
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The filter syntax is in [Querying](/guides/querying). To list one stage's steps, add
+`parentId eq '<stageNodeId>'`.
+
+### Add a step under a stage node
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/concepts/deliverables" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "type": "step", "name": "Fit up", "parentId": "<stageNodeId>",
+        "cycleTimeSec": 1800, "peopleNum": 2 }'
+```
+
+It answers `201` with the step's compact record: among them `id`, `type`, `name`,
+`risk` and, when set, `identifier`, `quantity`, `parentId` and `rootParentId`. Read
+the rest with `GET /deliverable/{id}`.
+
+### Copy a Stage Master's steps onto a stage node
+
+Set the Stage Master on a stage node that has no steps. Make the node with `POST /deliverable` and `type` `stage`, leaving out `data.stageId`: a stage from `POST /concepts/deliverables` always has a master already.
+
+
+```bash
+curl -X PATCH "https://api.buildingswell.com/api/v2/deliverable/<stageNodeId>" \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{ "data": { "stageId": "<stageId>" } }'
+```
+
+It answers `200` with `{ "value": ... }`: the stage node as written, among them `id`,
+`identifier`, `type`, `name` and `data`. It has no `alertType`: read the node again
+with `GET /deliverable/{id}`. The master's live steps are now under the node, as
+`step` nodes chained finish to start.
+
+## In the API
+
+Branch on `error.code`, not on the message. See
+[response format](/guides/response-format). Besides the refusals in its row, a call
+answers `403` with `missingPermissions` when the caller lacks the permission in its
+row, and `400` with `details` for a body or query of the wrong shape.
+
+**Stages** grants `stage` and `stage_step` read and write. A write on `/stage-step`
+needs at least one of `stage` create, update or delete before anything else, then the
+`stage_step` permission of its own action. A caller whose permission covers only some
+rows is refused on any other row with
+`403 "Access denied: '<action>' not permitted on this stage_step"`.
+
+`deliverable` permissions on a step come from the module of its tree: **Orders** on
+an order's tree, **Routes** on a route's tree. Under a request or an estimate, read
+comes from **View requests**, or from **Manage estimates** or **View budgets**, and
+writes come from **Review requests** or **Manage estimates**. Every `deliverable`
+read also needs **Projects** read and **Departments** read, or it answers
+`403 "No project access"` or `403 "No shop access"`. Orders, View requests, Manage
+estimates and View budgets include both; **Routes** doesn't include **Projects**
+read. `PATCH /deliverable/{id}` and `POST /deliverable/move` answer
+`403 "Access denied: 'update' not permitted on this deliverable"` for a row outside
+the caller's update permission, and the `/concepts/deliverables` calls answer
+`400 "Deliverable \"<id>\" not found."` for a row that is missing or that the caller
+can't read.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| List or read a Stage Master's steps | `GET /stage-step`, `POST /stage-step/query`, `GET /stage-step/{id}` | **Stages** (`stage_step` read), on a stage you can read | `403 "Access denied to stage_step"`; `404 "No stage_step with that id."` for an unknown id on `GET /stage-step/{id}` |
+| Add a step | `POST /stage-step` | **Stages** (`stage_step` create) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access."`; `409 "A step with that name already exists."`; `400 "Please enter a Step Name."`; `400 "Parameter value must be provided."` |
+| Edit or restore a step | `PATCH /stage-step/{id}` | **Stages** (`stage_step` update) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access."`; `400 "Step order must be updated separately."`; `409 "A step with that name already exists."`; `400 "Please enter a Step Name."`; `400 "Parameter value must be provided."` |
+| Archive a step | `DELETE /stage-step/{id}`, or a `PATCH` of the step with `{ "isArchived": true }` | **Stages** (`stage_step` update and delete) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access."` |
+| Move a step in the chain | `POST /stage-step/{id}/move` | Any **Stages** write on `stage`, **Stages** (`stage_step` update) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access."`; `400 "Step can't point to itself."`; `400 "An archived step can't be moved."`; `400 "A step can only move before a live step of the same stage."`; `404 "Stage step does not exist."`; `409 "The stage's steps changed while saving. Reload and try again."` |
+| Write many steps | `PATCH`, `PUT` or `DELETE` on `/stage-step/bulk`; `PUT /stage-step/{id}` | None: the `405` comes before any permission check | `405 "Steps are written one at a time."` |
+| Find the steps in your trees | `GET /deliverable` with `type` `step` | `deliverable` read (**Orders** or **Routes** read, or the request and estimate modules above), and **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
+| Add a step under a stage with the placement checked | `POST /concepts/deliverables` with `type` `step` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the parent, which the call reads as the caller | `400 "Parent deliverable \"<id>\" not found."`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""` when the body sends an `originTemplateId` that isn't a step; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types |
+| Add a step without the checks | `POST /deliverable` with `type` `step` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate) | `404 "Parent deliverable not found"`; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `400 "This request was canceled and can't be changed."`; `400 "This request was declined and can't be changed."`; `409 "A resource with these values already exists."`; `400 "Color must be one of the palette colors."` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids."` when `data.workerIds` isn't `null` or a list of UUIDs |
+| Change a step's fields, archive it, or copy a Stage Master's steps onto a stage node by sending `data.stageId` | `PATCH /deliverable/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate) | `400 "Cannot change the type of a deliverable"`; `400 "New quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Changing stageId on deliverable update is not supported"`; `400 "This stage already has steps, so a Stage Master can't be linked to it."`; `404 "Stage not found for deliverable update"` when `data.stageId` names no Stage Master; `400 "Color must be one of the palette colors."` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids."` when `data.workerIds` isn't `null` or a list of UUIDs |
+| Change a step's name or `data` with the grammar checked | `PATCH /concepts/deliverables/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate), `deliverable` read on the step, which the call reads as the caller, and `stage` read when `data` is sent on a stage node that names, or is given, a Stage Master | `400 "Deliverable \"<id>\" not found."`; one `400` whose message joins a `"<field>: <reason>"` for each `data` key that fails; `400 "Stage Master \"<id>\" not found."` and `400 "Stage Master belongs to a different department (<id>) than the stage (<id>)."` when `data` is sent on a stage node that names, or is given, a Stage Master; `400 "Changing stageId on deliverable update is not supported"` and `400 "This stage already has steps, so a Stage Master can't be linked to it."` when `data.stageId` is sent with a new value on a stage node (the steps refusal applies only to a stage with no Stage Master before) |
+| Preview or make a move | `POST /deliverable/move`; `dryRun` `true` previews it and `dryRun` `false` makes it | `deliverable` update on the step and on the new parent | `400 "Provide either newParentId or extractToRootOrder, not both"`; `404 "Deliverable to move not found"`; `404 "Destination parent not found"`; `400 "stateToken is required when dryRun is false"`; `400` with the preview's `errors` messages joined, among them `A step cannot be moved. Movable types: phase, component, stage.` |
+| Apply a route to a step | `POST /concepts/deliverables/{id}/apply-route`; `POST /deliverable/{id}/route-apply` | `deliverable` update on the step | `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "A route can only be applied to an order, phase, or component."` |
+
+{/* api-check: code 404 "Stage not found for deliverable update" -- packages/server/src/features/deliverable/methods/apply-template-stage.ts */}
+{/* api-check: skip 400 "An order cannot be reparented as-is. Pass demoteToComponent to file it under a parent as a component." -- only an order is filed under a parent as a component, and the node here is a step */}
+{/* api-check: skip 400 "Only order can be filed under a parent as a component; this is a <type>." -- only a move with `demoteToComponent` meets it, and a step is never demoted */}
+{/* api-check: skip permission `deliverable` create -- only an extract to a root order needs it, and a step is not extracted */}
+{/* api-check: skip 400 "Route \"<id>\" not found." -- a step is refused as a target before the route is read */}
+{/* api-check: skip 409 "This changed after the preview. Preview it again before applying." -- a step is refused as a target before any preview is compared */}
+{/* api-check: skip 400 "This item has no route to apply." -- a step is refused as a target before the item's route is read */}
+{/* api-check: skip 400 "A mode is required for the detail." -- a step is refused as a target before the mode is read */}
+{/* api-check: code 403 "Access denied to stage_step" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: skip 404 "No stage_step with that id." -- only a read of one id gives it; a list or query names no id */}
+{/* api-check: skip 400 "Unknown concept type \"<type>\"." -- these calls send `type` `step`, which is always known */}
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- only a component on a route that orders use is refused this way, and these calls edit a step */}
+{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record." -- only a `data` carrying a `fieldRequest` or `estimate` block is refused this way, and a step's calls send none */}
+{/* api-check: skip 400 "This route link would create a circular dependency" -- only a `data.linkedRouteId` is checked this way, and a step takes no route */}
+{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here." -- only a route change meets materials, and a step takes no route */}
+{/* api-check: skip 409 "A form is required for this change." -- only a change to `data.dueDate` meets a form trigger, and the calls here send none */}
+{/* api-check: skip 400 "Stage Master \"<id>\" not found." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "A stage must link a Stage Master. Provide data.stageId, or set a department (data.shopId here or on an ancestor) so a Stage Master can be resolved/created." -- the concepts create resolves a Stage Master only for type stage */}
+{/* api-check: skip permission `stage` create -- only a stage create makes a Stage Master, and these calls create a step */}
+{/* api-check: skip 400 "Requests are created from their form." -- only a create with `type` `field_request` is refused this way, and this call sends `type` `step` */}
+{/* api-check: skip 400 "Create estimates from the Estimates hub." -- only a create with `type` `estimate` is refused this way, and this call sends `type` `step` */}
+{/* api-check: skip permission `stage` read -- only a stage node's create reads a Stage Master, and the create here sends `type` `step` */}
+{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects." -- only an order root is checked for purchase orders when its `data.projectId` changes */}
+
+## Related
+
+- [How work is modeled](/concepts/overview): the tree a step sits in.
+- [Stage](/concepts/stage): the stage a step is in, and how a Stage Master links to it.
+- [Stage step](/resources/stage-step): every field and call of the `stage-step` resource.
+- [Deliverable](/resources/deliverable): every field on a step node.
+- [Deliverable dependencies](/resources/deliverable-dependencies): the links between steps.
+- [Querying](/guides/querying): the filter syntax for `GET /deliverable`.

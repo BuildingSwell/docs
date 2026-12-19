@@ -1,0 +1,242 @@
+---
+title: "Form schedules"
+description: "The calls that save, pause, resume and read the schedules that raise a form from a template each time it comes due."
+---
+
+A schedule (**Schedule** in the app, type `form-schedule`) is a form template, a cadence and some people. Each time the cadence comes due it raises one form, a QC inspection set, from the template's latest live version. The calls on this page live under `/form-schedules`. Forms the schedule raises are [QC inspection sets](/resources/qc-inspection-set) with `triggerKey` `schedule.recurring`, and the template is a [QC template](/resources/qc-template).
+
+Base path: `/form-schedules` (relative to your instance's `/api/v2`). Every call needs a signed-in caller and **Scheduled forms** turned on for your organization. When it is off, every `/form-schedules` call answers `403 "Scheduled forms is not enabled for this organization."`, reads included. The setting guards `/form-schedules` and `/form-followup-rules`, never `/qc-inspection-set`. Every call authenticates with the `X-API-Key` header.
+
+A refusal is `{ error: { code, message, requestId } }`. A call without the permission it needs answers `403` with `missingPermissions`. A body or query of the wrong shape answers `400` with the failed checks' messages.
+
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `templateId` | Template | The form template the schedule raises. |
+| `name` | Name | What the schedule is called, 1 to 200 characters after trimming. |
+| `preset` (on a save) | Repeat | The cadence: daily, weekly on one or more weekdays, monthly on a day of the month or on the first, second, third, fourth or last weekday, or yearly. Each carries an `interval` of 1 to 365, "every N". A save sends the cadence only as a preset; reads answer the stored rule in `rrule`. A monthly preset carries `on`: `{ "kind": "monthDay", "day": 15 }` for a day of the month (1 to 31), or `{ "kind": "nthWeekday", "nth": 2, "weekday": "TU" }` for a weekday (`nth` is 1, 2, 3, 4 or -1 for the last). |
+| `recurrenceMode` | Fixed, Floating | How the schedule finds its next date. `fixed` keeps to the calendar. `floating` keeps to completion: the next form is one period after the last was finished. |
+| `assignees` | Assigned to | User ids and role ids. A role is resolved each time a form is raised, so whoever holds it then gets the form. |
+| `shopId` | Department | The department whose clock the schedule keeps. |
+| `nextDueAt` | Next form | When the next form is due. `null` while paused, and for a floating schedule while its last form is unfinished. |
+| `pausedReason` | Paused | Why a schedule is paused: `manual`, `template_archived` or `template_draft`. With `pausedAt` and `pausedBy`. |
+| `missedCount`, `lastMissedAt` | Missed | How many windows went by while the last form was outstanding, and when. They are counted, not raised. |
+| `failedCount`, `lastFailedAt`, `lastFailure` | Failed | How many cycles came due and raised nothing, when, and why: `no_live_version`, `no_live_assignees` or `create_failed`. |
+
+## Fields
+
+Every property the API returns for a form schedule. The server writes everything the engine maintains, so a save can't change it.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | UUID | Unique id. Server-managed. |
+| `organizationId` | UUID | Your organization. Taken from the API key. Read-only. |
+| `templateId` | UUID | The form template the schedule raises. |
+| `name` | string | The schedule's name. |
+| `rrule` | string | The stored rule, derived from `preset`. Read-only. |
+| `dtstartLocal` | string | The first date and time of day on the schedule's clock. Read-only. |
+| `timezone` | string | The clock's time zone, kept when the schedule was saved. Read-only. |
+| `shopId` | UUID \| null | The department whose clock the schedule keeps. |
+| `recurrenceMode` | enum | `fixed` or `floating`. |
+| `assignees` | UUID[] | User ids and role ids. |
+| `nextDueAt` | date-time \| null | When the next form is due. Read-only. |
+| `lastEntryId` | UUID \| null | The last form the schedule raised. Read-only. |
+| `pausedAt` | date-time \| null | When it was paused. Read-only. |
+| `pausedBy` | UUID \| null | Who paused it. Read-only. |
+| `pausedReason` | enum \| null | `manual`, `template_archived` or `template_draft`. Read-only. |
+| `missedCount` | number | Windows counted as missed. Read-only. |
+| `lastMissedAt` | date-time \| null | Read-only. |
+| `failedCount` | number | Cycles that raised nothing. Read-only. |
+| `lastFailedAt` | date-time \| null | Read-only. |
+| `lastFailure` | enum \| null | `no_live_version`, `no_live_assignees` or `create_failed`. Read-only. |
+| `createdBy` | UUID \| null | Who saved it. Read-only. |
+| `createdAt` | date-time | When it was created. Server-managed. |
+| `updatedAt` | date-time | When it last changed. Server-managed. |
+
+**Search columns:** `name`. You can filter a list by `templateId`.
+
+## How it fits
+
+```text
+template ──> schedule ──> form  (QC inspection set, triggerKey schedule.recurring)
+              ├─ cadence: preset, startsOn, timeOfDay
+              └─ people: assignees
+```
+
+## Rules
+
+### A schedule raises a form from a template, a cadence and some people
+
+A save names `templateId`, `name`, `preset`, `startsOn` and `timeOfDay`, and optionally `shopId`, `recurrenceMode` (default `fixed`) and `assignees` (default none). `startsOn` is `YYYY-MM-DD` and `timeOfDay` is `HH:mm`, 24 hours, both on the department's clock. A month too short for the chosen day has no occurrence that month. The server works out the stored rule, the clock and the first date itself.
+
+```text
+400 "That recurrence can't be computed."
+```
+
+### A schedule needs a readable template that isn't archived
+
+Saving a schedule needs a template the saver may read and that is not archived. A template with no live version is allowed: the schedule is saved paused with `pausedReason` `template_draft` and no next date, and the template's first publish starts it. Moving an existing schedule to another template needs a live version.
+
+```text
+400 "You do not have access to the selected template."
+400 "That template is archived. Restore it, or pick another template."
+400 "That template has no live version yet. Publish it first."
+```
+
+### A schedule keeps a department's clock
+
+A schedule runs on the wall clock of the department it names, as that department's time zone was at the save. A department whose zone is edited later does not move the schedules that named it until they are saved again. With no department named, the clock is the zone of the organization's oldest active department, and UTC when it has none.
+
+```text
+404 "That department no longer exists."
+```
+
+### A schedule starts at its next occurrence and never back-fills
+
+A new schedule first runs at its next occurrence at or after the save, even when `startsOn` is in the past. It never raises forms for dates before the save, and a pause or an edit never back-fills what it covered.
+
+```text
+400 "That recurrence has no upcoming date. Check the start date and rule."
+```
+
+### A schedule never stacks forms
+
+A schedule raises nothing while the last form it raised is outstanding: not voided and not finished. When that form is finished, the occurrence that waited is raised at once. Windows that elapsed in between are not raised. One form covers them, and the others are counted in `missedCount`.
+
+### A cycle that can't raise a form is counted
+
+An occurrence that comes due and can't raise a form is used up: the schedule moves to its next date and counts the failure in `failedCount`, with the reason in `lastFailure`.
+
+### Pause and resume
+
+A paused schedule raises nothing and has no next date. Resuming works out the next date afresh. Archiving a template pauses its running schedules with `template_archived`, and restoring the template resumes none.
+
+```text
+409 "That schedule is already paused."
+409 "That schedule is not paused."
+409 "That template is archived. Restore it before resuming the schedule."
+409 "That schedule starts when its template goes live. Publish the template to start it."
+```
+
+### An edit keeps the dates unless the cadence moves
+
+A save with the same cadence, start, clock and mode leaves the next date alone. A change to any of those works the date out as a resume would. A paused schedule keeps no date, and a save never writes the counters or the last form. Moving a schedule that is paused because its template has no live version yet (`template_draft`) to a template that is live starts it: the save clears the pause and sets the next date as a resume would.
+
+### Only these calls write a schedule
+
+The standard write routes aren't registered here. Create, replace, pause, resume and delete go through the calls below, so each write meets their checks. Deleting a schedule leaves every form it already raised.
+
+## Common tasks
+
+### List the schedules
+
+```bash
+curl "https://api.buildingswell.com/api/v2/form-schedules?pageSize=1" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+```json
+{ "values": [], "hasMore": false }
+```
+
+An organization with no schedules gets an empty page. Each schedule in `values` has the properties listed under [Fields](#fields).
+
+### Save a schedule
+
+This raises one form from the template every other Monday and Friday at 08:00 on the department's clock.
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/form-schedules" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "templateId": "<templateId>",
+    "name": "Weekly weld check",
+    "preset": { "frequency": "weekly", "interval": 2, "byWeekday": ["MO", "FR"] },
+    "startsOn": "2026-12-21",
+    "timeOfDay": "08:00",
+    "shopId": "<shopId>",
+    "recurrenceMode": "fixed",
+    "assignees": ["<userOrRoleId>"]
+  }'
+```
+
+It answers `201` with `{ "value": ... }`, the schedule, with its `rrule`, `timezone`, `dtstartLocal` and a first `nextDueAt` filled in, or `nextDueAt` `null` with `pausedReason` `template_draft` while the template has no live version.
+
+### Replace a schedule
+
+`PUT` takes the same body as the save and replaces the whole configuration.
+
+```bash
+curl -X PUT "https://api.buildingswell.com/api/v2/form-schedules/<scheduleId>" \
+  -H "X-API-Key: $BSWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "templateId": "<templateId>",
+    "name": "Weekly weld check",
+    "preset": { "frequency": "daily", "interval": 1 },
+    "startsOn": "2026-12-21",
+    "timeOfDay": "07:30"
+  }'
+```
+
+It answers `200` with `{ "value": ... }`, the schedule.
+
+### Pause a schedule
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/form-schedules/<scheduleId>/pause" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `200` with `{ "value": ... }`, the schedule with `pausedReason` `manual`, and `nextDueAt` `null`.
+
+### Resume a schedule
+
+```bash
+curl -X POST "https://api.buildingswell.com/api/v2/form-schedules/<scheduleId>/resume" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `200` with `{ "value": ... }`, the schedule with a new `nextDueAt` unless a floating schedule's last form is unfinished.
+
+### Delete a schedule
+
+```bash
+curl -X DELETE "https://api.buildingswell.com/api/v2/form-schedules/<scheduleId>" \
+  -H "X-API-Key: $BSWL_API_KEY"
+```
+
+It answers `200` with `{ "value": ... }`, the deleted schedule. The forms it raised stay.
+
+## In the API
+
+Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is not enabled for this organization."`. **Form Schedules** includes read on templates, template versions, departments, users and roles.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| List, read, count, query or group schedules | `GET /form-schedules`, `GET /form-schedules/<id>`, `GET /form-schedules/count`, `POST /form-schedules/count`, `POST /form-schedules/query`, `POST /form-schedules/group-and-count` | **Form Schedules** (`form_schedule` read) | `403 "Scheduled forms is not enabled for this organization."`; `403 "Access denied to form_schedule"`; `404 "No form_schedule with that id."` for an id that doesn't exist or the caller can't read |
+| Save a schedule | `POST /form-schedules` | **Form Schedules** (`form_schedule` create) | `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "That recurrence can't be computed."`, `400 "That recurrence has no upcoming date. Check the start date and rule."`, `404 "That department no longer exists."`, `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'create' not allowed on form_schedule"` with no create, `403 "Cannot create: data does not satisfy create permissions for form_schedule"` for a row your role's create filter doesn't allow |
+| Replace a schedule | `PUT /form-schedules/<id>` | **Form Schedules** (`form_schedule` update, and `form_schedule` read, because the call reads the row first) | `404 "Schedule not found."` for an id that doesn't exist or that your role's read rows don't reach, `403 "Access denied to form_schedule"` for a role with no read, `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."` and `400 "That template has no live version yet. Publish it first."`, each only when `templateId` differs from the schedule's current one, `400 "That recurrence can't be computed."`, `400 "That recurrence has no upcoming date. Check the start date and rule."` when the cadence (`rrule`, start, time zone or `recurrenceMode`) changed on a schedule that isn't paused, and the schedule is fixed or floating with no last form to measure from, `404 "That department no longer exists."`, `403 "Action 'update' not allowed on form_schedule"` with no update, `403 "Access denied: 'update' not permitted on this form_schedule"` for a schedule your role's row filters don't reach |
+| Pause a schedule | `POST /form-schedules/<id>/pause` | **Form Schedules** (`form_schedule` update, and `form_schedule` read, because the call reads the row first) | `404 "Schedule not found."` for an id that doesn't exist or that your role's read rows don't reach, `403 "Access denied to form_schedule"` for a role with no read, `409 "That schedule is already paused."`, `403 "Action 'update' not allowed on form_schedule"` with no update, `403 "Access denied: 'update' not permitted on this form_schedule"` for a schedule your role's row filters don't reach |
+| Resume a schedule | `POST /form-schedules/<id>/resume` | **Form Schedules** (`form_schedule` update, and `form_schedule` read, because the call reads the row first) | `404 "Schedule not found."` for an id that doesn't exist or that your role's read rows don't reach, `403 "Access denied to form_schedule"` for a role with no read, `409 "That schedule is not paused."`, `403 "Action 'update' not allowed on form_schedule"` with no update, `403 "Access denied: 'update' not permitted on this form_schedule"` for a schedule your role's row filters don't reach, `409 "That template is archived. Restore it before resuming the schedule."`, `409 "That schedule starts when its template goes live. Publish the template to start it."` |
+| Delete a schedule | `DELETE /form-schedules/<id>` | **Form Schedules** (`form_schedule` delete) | `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'delete' not allowed on form_schedule"` with no delete, `403 "Access denied: 'delete' not permitted on this form_schedule"` for a schedule your role's row filters don't reach, `404 "Resource not found."` for an id that doesn't exist, only when your role's delete has no row filter (with one, an id outside the rows, missing or not, answers the delete 403 above) |
+
+{/* api-check: code 403 "Access denied to form_schedule" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'create' not allowed on form_schedule" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Cannot create: data does not satisfy create permissions for form_schedule" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 404 "No form_schedule with that id." -- packages/server/src/platform/api/factory/index.ts */}
+
+{/* api-check: code 403 "Action 'delete' not allowed on form_schedule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this form_schedule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
+
+## Related
+
+- [QC inspection set](/resources/qc-inspection-set) lists the forms a schedule raises.
+- [QC template](/resources/qc-template) lists the templates a schedule names.
+- [Form follow-up rules](/resources/form-followup-rule) raise a form after another is finished.
+- [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
+
+{/* api-check: code 403 "Action 'update' not allowed on form_schedule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this form_schedule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
