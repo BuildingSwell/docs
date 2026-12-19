@@ -153,8 +153,10 @@ Each tool calls `/api/v2` with the caller's own key. A failed call is a tool res
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_search_work` | `POST /deliverable/query`, then `POST /project/query` and `POST /worker/query` to name them | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | `{ ok: false, status, error, filter }` carrying the read's own refusal; `403 "No project access"`; `403 "No shop access"` |
-| `bswl_summarize_work` | `POST /deliverable/count` for `risk`, `status` and `dueBucket`; `POST /deliverable/query`, `POST /project/query` and `POST /worker/query` for the entity groupings | `deliverable` read (**Orders** read for orders); **Projects** read; **Departments** read; **People** read to name workers | none for a refused read: a read it can't make counts as 0 for `risk`, `status` and `dueBucket`, and sets `partial: true` for the entity groupings. Any other error answers `{ ok: false, error }` with `isError: true` |
+| `bswl_search_work` | `POST /deliverable/query`, then `POST /project/query` and `POST /worker/query` to name them | `deliverable` read (**Orders** read for orders); **Projects** read (`project_v2` read); **Departments** read; `worker` read (**People** read) to name workers | `{ ok: false, status, error, filter }` carrying the read's own refusal; `403 "No project access"`; `403 "No shop access"` |
+| `bswl_summarize_work` | `POST /deliverable/count` for `risk`, `status` and `dueBucket`; `POST /deliverable/query`, `POST /project/query` and `POST /worker/query` for the entity groupings | `deliverable` read (**Orders** read for orders); **Projects** read (`project_v2` read); **Departments** read; `worker` read (**People** read) to name workers | none for a refused read: a read it can't make counts as 0 for `risk`, `status` and `dueBucket`, and sets `partial: true` for the entity groupings. Any other error answers `{ ok: false, error }` with `isError: true` |
+
+{/* api-check: skip 404 "No project_v2 with that id."; 403 "Access denied to worker"; 400 "A value in the request has the wrong format."; 400 "The request referenced an unknown field in its filter or sort." -- the project and worker reads only name the results, and a name the key can't read is left out, not refused */}
 
 ## Related
 
