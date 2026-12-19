@@ -88,6 +88,8 @@ Refused, before anything is written, with:
 ```text
 No vendor matches "<term>". Ask the user which vendor it is. Nothing was changed.
 "<term>" matches <n> vendors: <name (code, id), ...>. Ask the user which one, then pass its code or id. Nothing was changed.
+No vendor has the id <id>. Nothing was changed.
+The vendor could not be read: <error>. Nothing was changed.
 Nothing would change: <name> already has those values. Nothing was changed.
 Say what to change: send the fields to change beside vendor. Nothing was changed.
 ```
@@ -108,8 +110,8 @@ Call `bswl_query_vendors` with `search`, then, when nothing fits:
   "params": {
     "name": "bswl_create_vendor",
     "arguments": {
-      "name": "Atlas Controls",
-      "code": "ATC",
+      "name": "Harbor Steel Supply",
+      "code": "HSS",
       "country": "US",
       "defaultLeadTimeDays": 14
     }
@@ -117,7 +119,7 @@ Call `bswl_query_vendors` with `search`, then, when nothing fits:
 }
 ```
 
-Post it to `https://app.buildingswell.com/api/v2/mcp` with `X-API-Key: <your-api-key>`, `Content-Type: application/json` and `Accept: application/json, text/event-stream`. It answers `200`, an event stream whose result carries `ok`, `status` `201` and the vendor. A write is never run on main, so its answer is copied from the `GET` that reads the same record:
+Post it to `https://app.buildingswell.com/api/v2/mcp` with `X-API-Key: <your-api-key>`, `Content-Type: application/json` and `Accept: application/json, text/event-stream`. It answers `200`, an event stream whose result carries `ok`, `status` `201` and the vendor. A write is never run on main, so the vendor's shape is copied from the `GET` that reads a vendor:
 
 ```bash
 curl "https://app.buildingswell.com/api/v2/vendor?pageSize=1&orderBy=name:asc" \
@@ -170,10 +172,12 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_create_vendor` | `POST /vendor` | `vendor` create (**Vendors** or **Materials** module) | `400 "Invalid input"`; `400 "String must contain at least 1 character(s)"`; `400 "Expected integer, received float"`; `409 "A resource with these values already exists."`; `403 "Action 'create' not allowed on vendor"` |
-| `bswl_update_vendor` | `POST /vendor/query` to find the vendor, then `PATCH /vendor/{id}` | `vendor` read and `vendor` update (**Vendors** or **Materials** module) | `403 "Access denied to vendor"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."`; `400 "Invalid input"`; `400 "String must contain at least 1 character(s)"`; `400 "Expected integer, received float"`; `404 "Item with id <id> not found for update."`; `409 "A resource with these values already exists."`; `403 "Action 'update' not allowed on vendor"` |
+| `bswl_create_vendor` | `POST /vendor` | `vendor` create (**Vendors** or **Materials** module) | `400 "Invalid input"`; `409 "A resource with these values already exists."`; `403 "Action 'create' not allowed on vendor"` |
+| `bswl_update_vendor` | `POST /vendor/query` to find the vendor, then `PATCH /vendor/{id}` | `vendor` read and `vendor` update (**Vendors** or **Materials** module) | `403 "Access denied to vendor"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."`; `400 "Invalid input"`; `404 "Item with id <id> not found for update."`; `409 "A resource with these values already exists."`; `403 "Action 'update' not allowed on vendor"` |
 
 {/* api-check: skip 404 "Entity with id <id> not found" -- only when the body sets isArchived, which the tool never sends */}
+{/* api-check: skip 400 "String must contain at least 1 character(s)" -- the tool's input trims every text and requires at least 1 character, so the call never sends an empty one */}
+{/* api-check: skip 400 "Expected integer, received float" -- the tool's input requires a whole defaultLeadTimeDays, so the call never sends a fraction */}
 {/* api-check: skip permission `vendor` delete -- only when the body sets isArchived true, which the tool never sends */}
 {/* api-check: skip 403 "Action 'delete' not allowed on vendor" -- only when the body sets isArchived true, which the tool never sends */}
 

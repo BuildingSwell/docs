@@ -112,7 +112,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
 The tool reads `GET /qc-template/by-template`. The same call, with the template's id fields left out of `template`, answers:
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/qc-template/by-template?pageSize=1" \
+curl "https://app.buildingswell.com/api/v2/qc-template/by-template?pageSize=1" \
   -H "X-API-Key: <your-api-key>"
 ```
 
@@ -155,7 +155,7 @@ Send `status` `failed` and a `since` date to `bswl_query_qc_results`:
 Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. The tool reads `POST /qc-inspection-set/query` with a filter such as `status eq "failed" and updatedAt gt "2026-12-01T00:00:00Z"`. The list call answers the shape its rows come from; here is one entry, with the joined records left out:
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/qc-inspection-set?pageSize=1&orderBy=updatedAt:desc" \
+curl "https://app.buildingswell.com/api/v2/qc-inspection-set?pageSize=1&orderBy=updatedAt:desc" \
   -H "X-API-Key: <your-api-key>"
 ```
 
@@ -188,7 +188,7 @@ The tool turns each entry into a compact row with `template`, `order`, `delivera
 `bswl_summarize_qc` with `groupBy` `status` makes one count call per status. One of them:
 
 ```bash
-curl -X POST "https://api.buildingswell.com/api/v2/qc-inspection-set/count" \
+curl -X POST "https://app.buildingswell.com/api/v2/qc-inspection-set/count" \
   -H "X-API-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{ "filter": "status eq \"pending\"" }'
@@ -203,7 +203,7 @@ It answers `200` with `{ "count": <number> }`. The tool's answer is `groupBy` `s
 ### List the categories
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/category?pageSize=2&filter=isArchived%20eq%20false" \
+curl "https://app.buildingswell.com/api/v2/category?pageSize=2&filter=isArchived%20eq%20false" \
   -H "X-API-Key: <your-api-key>"
 ```
 

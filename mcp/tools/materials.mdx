@@ -176,12 +176,13 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_find_items` | `POST /item/candidates`; for `id`, `POST /item/query`, `POST /item-vendor/query` and `POST /unit-measure/query`; for `draftId`, the draft's read | `item` read (**Materials** module); `item_vendor` and `unit_measure` read for `id`; `delivery` read for `deliveryId`; the caller's own import draft for `draftId` | `404 "Delivery not found."`; `403 "Action 'read' not allowed on item"`; the tool's own refusal above |
-| `bswl_match_items` | `POST /item/match` | `item` read (**Materials** module); `delivery` read for `deliveryId` | `400 "Describe each material: text, a part number or a description."`; `404 "Delivery not found."`; `403 "Action 'read' not allowed on item"` |
+| `bswl_find_items` | `POST /item/candidates`; for `id`, `POST /item/query`, `POST /item-vendor/query` and `POST /unit-measure/query`; for `draftId`, the draft's read | `item` read (**Materials** module); `item_vendor` and `unit_measure` read for `id`; `delivery` read for `deliveryId` (**Logistics** or **Materials** module); the caller's own import draft for `draftId` | `403 "Action 'read' not allowed on delivery"` and then `404 "Delivery not found."` for `deliveryId`; `403 "Action 'read' not allowed on item"`; the tool's own refusal above |
+| `bswl_match_items` | `POST /item/match` | `item` read (**Materials** module); `delivery` read for `deliveryId` (**Logistics** or **Materials** module) | `400 "Describe each material: text, a part number or a description."`; `403 "Action 'read' not allowed on delivery"` and then `404 "Delivery not found."` for `deliveryId`; `403 "Action 'read' not allowed on item"` |
 | `bswl_get_item_stock` | `POST /item/query`, `POST /inventory-stock/query`, `POST /unit-measure/query`, `POST /location/query`; for `include`, `POST /inventory-allocation/query`, `POST /delivery-line/query`, `POST /delivery/query` and `POST /inventory-transaction/query` | `item` read, `inventory_stock` read, `unit_measure` read, `location` read; `inventory_allocation`, `delivery_line`, `delivery` and `inventory_transaction` read for the sections (**Materials** module) | `403 "Action 'read' not allowed on item"`; the tool's own refusals above |
 
 {/* api-check: skip 404 "No item with that id." -- the tool reads items with POST /item/query, which answers an empty list, not a 404 */}
 {/* api-check: code 403 "Action 'read' not allowed on item" -- packages/server/src/core/model/index.ts (the generic statement refusal, text built there) */}
+{/* api-check: code 403 "Action 'read' not allowed on delivery" -- packages/server/src/features/delivery/delivery-line.model.ts (itemIdsOnDelivery, Delivery.assertCanRead) */}
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 

@@ -145,7 +145,7 @@ Applies one progress action to one node. It writes, and it is marked destructive
 | `rootParentId` | string, required | The order the node is in. |
 | `deliverableId` | string, required | The node to act on: an order, phase, component, stage, step or QC step. |
 | `action` | string, required | One of the eleven actions. |
-| `quantity` | positive whole number, optional | Units. A fraction such as 1.5 is refused with `Units must be a whole number of 0 or more.`. Only `uncomplete` and `send-ahead` take it. |
+| `quantity` | positive whole number, optional | Units. A fraction such as 1.5 is refused with `quantity: Units must be a whole number of 0 or more.` Only `uncomplete` and `send-ahead` take it. |
 | `percentage` | number 0 to 100, optional | Only `set-percentage` takes it. |
 | `startedAt` | string, optional | When the work actually started. Only `set-actual-dates` takes it. |
 | `completedAt` | string, optional | When the work actually finished. Only `set-actual-dates` takes it. |

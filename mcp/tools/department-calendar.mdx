@@ -158,17 +158,17 @@ curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
 The tool reads this call:
 
 ```bash
-curl "https://api.buildingswell.com/api/v2/shop-holiday/holidays?archive=active&firstDate=2026-12-20&lastDate=2027-01-05&pageSize=10" \
+curl "https://app.buildingswell.com/api/v2/shop-holiday/holidays?archive=active&firstDate=2026-12-20&lastDate=2027-01-05&pageSize=10" \
   -H "X-API-Key: <your-api-key>"
 ```
 
-On main's test environment it answered no holidays:
+It answered no holidays:
 
 ```json
 { "values": [], "hasMore": false }
 ```
 
-The tool turns that into `entries` `[]`, `count` `0`, `page` `1`, `hasMore` `false` and `complete` `true`. The tool's own answer is unchecked. A list that has holidays is also unchecked: main had none, so each record's fields are as the spec gives them (`id`, `shop`, `name`, `firstDate`, `lastDate`, `workHours`, `appliesWhenUnscheduled`, `isArchived`, `archivedAt`, `createdAt`, `updatedAt`).
+The tool turns that into `entries` `[]`, `count` `0`, `page` `1`, `hasMore` `false` and `complete` `true`. The tool's own answer is unchecked, and so is a list with holidays in it. Each holiday carries `id`, `shop` (its `id` and `name`), `name`, `firstDate`, `lastDate`, `workHours`, `appliesWhenUnscheduled`, `isArchived`, `archivedAt`, `createdAt` and `updatedAt`.
 
 ### Close a department for a week
 
