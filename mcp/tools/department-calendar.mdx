@@ -119,10 +119,10 @@ Creates a holiday, closure or replacement-hours range for each named department.
 | `workHours` | object or `null`, required | `null` closes the department. Otherwise `startTime`, `endTime` and optional `breaks` (up to 10). Hours replace the span on each date, in each department's time zone. |
 | `appliesWhenUnscheduled` | boolean, optional | `false` when left out. Not with `workHours` `null`. |
 
-Breaks must fit inside the hours and can't overlap:
+Breaks must fit inside the hours and can't overlap. The tools check this first, so the refusal is an input validation result (see [errors and limits](/mcp/errors-and-limits)) whose reason is:
 
 ```text
-Breaks must fit within the hours and cannot overlap.
+Breaks must fit within the hours and cannot overlap. at workHours.breaks
 ```
 
 The tool answers `ok`, `created` (each `id` and `shopId`), `skipped` (each `shopId`, `reason` and `conflict` with `id`, `name`, `firstDate` and `lastDate`), `partial` and a `nextStep`. When any department was skipped, `ok` is `false` and `partial` is `true`: report the created and skipped departments separately, and don't send the whole batch again. The HTTP call behind it answers `200` either way.
