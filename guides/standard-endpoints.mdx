@@ -131,8 +131,9 @@ See [querying](/guides/querying) for the filter, sort, and join syntax these sha
 ## Resource-specific write rules
 
 The standard shape does not mean every resource supports every method.
-[Stock](/resources/inventory-stock) and [allocations](/resources/inventory-allocation)
-expose reads only. [Teams](/resources/team), [shifts](/resources/shift) and
+[Stock](/resources/inventory-stock) is read-only apart from two housekeeping commands,
+`POST /inventory-stock/{id}/remove` and `POST /inventory-stock/remove-empty`.
+[Allocations](/resources/inventory-allocation) expose reads only. [Teams](/resources/team), [shifts](/resources/shift) and
 [departments](/resources/shop) take `POST`, and a single-record `PATCH` and `DELETE`
 (which archives), and refuse `PATCH /bulk`, `PUT /bulk` and `PUT /{id}` with `405`. [Transactions](/resources/inventory-transaction)
 accept a restricted single-object POST. [Documents](/resources/document) disable

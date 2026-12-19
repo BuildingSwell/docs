@@ -21843,7 +21843,7 @@ components:
         rootParentId:
           type: string
           format: uuid
-          description: Root of this node's tree. A root node points at itself.
+          description: Root of this node's tree. An `order`, a `field_request` and an `estimate` point at themselves. A `route`, an `overhead`, a `template-phase` and a `group` have `null`. Every other node carries its root's id.
           nullable: true
         originTemplateId:
           type: string
@@ -22293,7 +22293,7 @@ components:
         rootParentId:
           type: string
           format: uuid
-          description: Root of this node's tree. A root node points at itself.
+          description: Root of this node's tree. An `order`, a `field_request` and an `estimate` point at themselves. A `route`, an `overhead`, a `template-phase` and a `group` have `null`. Every other node carries its root's id.
           nullable: true
         originTemplateId:
           type: string
@@ -22391,7 +22391,7 @@ components:
         rootParentId:
           type: string
           format: uuid
-          description: Root of this node's tree. A root node points at itself.
+          description: Root of this node's tree. An `order`, a `field_request` and an `estimate` point at themselves. A `route`, an `overhead`, a `template-phase` and a `group` have `null`. Every other node carries its root's id.
           nullable: true
         originTemplateId:
           type: string
@@ -25200,7 +25200,7 @@ components:
         rootParentId:
           type: string
           format: uuid
-          description: Root of the tree. Left out for a root.
+          description: Root of the tree. An `order`, a `field_request` and an `estimate` carry their own id. Left out on a `route`, an `overhead`, a `template-phase` and a `group`, which have none. Every other node carries its root's id.
         quantity:
           type: integer
           description: How many of this node the work covers. Left out when none is set.
@@ -25297,7 +25297,7 @@ components:
         rootParentId:
           type: string
           format: uuid
-          description: Root of the tree. Left out for a root.
+          description: Root of the tree. An `order`, a `field_request` and an `estimate` carry their own id. Left out on a `route`, an `overhead`, a `template-phase` and a `group`, which have none. Every other node carries its root's id.
         quantity:
           type: integer
           description: How many of this node the work covers. Left out when none is set.
