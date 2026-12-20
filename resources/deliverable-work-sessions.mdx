@@ -35,13 +35,13 @@ The properties the API returns for a work session.
 | `rawStart` | date-time \| null | Original start preserved when that boundary is processed. Read-only. |
 | `rawEnd` | date-time \| null | Original end preserved when that boundary is processed. Read-only. |
 | `isEdited` | boolean | `true` when someone has edited the session by hand. Defaults to `false`. |
-| `lastUpdatedBy` | UUID \| null | Who last changed the session. |
-| `shiftWorkHours` | object \| null | The shift the record was worked against. Break times are local wall-clock, not UTC. |
+| `lastUpdatedBy` | UUID \| null | Who last changed the session. A write that names it stores the calling user's id, whatever value it sends. |
+| `shiftWorkHours` | object \| null | The shift the record was worked against. Break times are local wall-clock, not UTC. **Required on create**: send `null` to have it filled from the person's shift. |
 | `breakTimeInSec` | integer \| null | Unpaid break seconds that fall inside this record's start/end window. The database derives it whenever the record is written, from `startDate`, `endDate`, and `shiftWorkHours`. Read-only: it cannot be written, and it is `0` while the record is still open. |
 | `description` | string \| null | The note on why the time went where it did. `null` until somebody writes one. Send `null` to clear it. Through `save-day`, an empty text clears it too. |
 | `externalSource` | string \| null | System the session came from, for example `quickbase`. |
 | `externalSync` | string | Sync state for the external system. Defaults to `not synced`. |
-| `metadata` | object | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. |
+| `metadata` | object \| null | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some sessions carry `null` instead of an object. A write that sends `null` stores `{}`. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
 | `updatedAt` | date-time | When the record last changed. Server-managed. |
 
@@ -72,11 +72,12 @@ Each entry in `breaks`:
 
 ## What BuildingSwell fills in for you
 
-Two fields are resolved on create when you leave them out, which is usually what
+Two fields are resolved on create when you don't set them, which is usually what
 you want:
 
 - **`shiftWorkHours`** comes from the person's shop shift for `startDate`, with the
-  shop's timezone stamped onto it. That timezone is what `breakTimeInSec` anchors
+  shop's timezone stamped onto it, when you send `null`. The key itself is required:
+  a create without it is refused with `400`. That timezone is what `breakTimeInSec` anchors
   break times to, so letting the server fill this in keeps break math correct.
 - **`metadata.costCode`** is resolved from the deliverable, then its station, then
   its ancestors, then the project, then the route. If none of those carry a cost
@@ -177,8 +178,8 @@ duration instead of writing negative time.
 ## Find problem sessions
 
 `POST /deliverable/work-sessions/error-ids` returns the ids of sessions that
-overlap another session for the same person, or that run past the shift they belong
-to. It takes the same filters as the list endpoint, in the body, so you can check a
+overlap another session for the same person (`overlappingIds`), or that run past the
+shift they belong to (`overShiftIds`). It takes the same filters as the list endpoint, in the body, so you can check a
 whole pay period in one call before you trust the hours in it.
 
 ## Edit a day's hours
@@ -315,8 +316,8 @@ Everything else in the table above is set by BuildingSwell.
 | `startDate` | Required | Yes |
 | `endDate` | Optional | Yes |
 | `isEdited` | Optional | Yes |
-| `lastUpdatedBy` | Optional | Yes |
-| `shiftWorkHours` | Optional | Yes |
+| `lastUpdatedBy` | Optional, stored as the calling user | Yes, stored as the calling user |
+| `shiftWorkHours` | Required, may be `null` | Yes |
 | `externalSource` | Optional | Yes |
 | `externalSync` | Optional | Yes |
 | `metadata` | Optional | Yes |

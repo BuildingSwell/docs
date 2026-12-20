@@ -53,7 +53,7 @@ The properties the API returns for a timesheet record.
 | `rawEnd` | date-time \| null | Original end preserved when that boundary is processed. Read-only. |
 | `isEdited` | boolean | `true` when someone has edited the record by hand. Read-only. |
 | `lastUpdatedBy` | UUID \| null | Who last changed the record. Read-only. |
-| `metadata` | object | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Read-only. |
+| `metadata` | object \| null | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some work sessions carry `null` instead of an object. Read-only. |
 | `externalSource` | string \| null | System the record came from, for example `quickbase`. Read-only. |
 | `externalSync` | string | Sync state for the external system. Free-form text, not an enum: `synced`, `not synced`, `not_synced`, `none`, and the Quickbase job's `synced start date` / `synced start and end date` all occur in real data. Match loosely rather than on an exact value. Read-only. |
 | `stageId` | UUID \| null | Always `null`. Kept in the shape for backward compatibility. Read-only. |

@@ -46,18 +46,18 @@ The properties the API returns for a deliverable. A response can carry a few mor
 | `archivedAt` | date-time \| null | When the record was archived. Set automatically when `isArchived` flips to `true`, and cleared on restore. Server-managed. |
 | `archivedById` | UUID \| null | Who archived the record. Server-managed: a value you send is ignored. |
 | `type` | enum | Which concept this node represents. One of `order` \| `field_request` \| `estimate` \| `route` \| `overhead` \| `template-phase` \| `phase` \| `component` \| `stage` \| `step` \| `qcstep` \| `group`. **Required on create.** |
-| `quantity` | integer | How many of this node the work covers. Defaults to `1`. |
+| `quantity` | integer | How many of this node the work covers. Left out on create, it takes the parent's `quantity`, or `1` with no parent. |
 | `parentId` | UUID \| null | Node directly above this one. |
 | `rootParentId` | UUID \| null | Root of this node's tree. An `order`, a `field_request` and an `estimate` point at themselves. A `route`, an `overhead`, a `template-phase` and a `group` have `null`. Every other node carries its root's id. |
 | `originTemplateId` | UUID \| null | Route or template this node was built from. |
-| `cycleTimeSec` | integer | Cycle time per unit, in seconds. Defaults to `0`. |
+| `cycleTimeSec` | integer | Cycle time per unit, in seconds. Defaults to `0`, except that the first step created under a stage with a cycle time, with `cycleTimeSec` and `originTemplateId` left out, takes the stage's `cycleTimeSec`, `durationSec` and `peopleNum`. |
 | `durationSec` | integer | Total duration, in seconds. Defaults to `0`. |
 | `peopleNum` | integer | How many people the node is planned for. Defaults to `1`. |
 | `data` | object | Per-concept fields. Which keys apply depends on `type`: a stage node needs `stageId`, an order needs `projectId`, and so on. See the domain concepts guide for the full table. |
-| `costCode` | string \| null | Cost code. Trimmed on write, and an empty string is rejected: send a non-empty string or `null`. Stored as a plain string and not validated against the [cost code list](/resources/codes). |
-| `schedule` | object \| null | Scheduled window for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. A `group` carries the window its delivery trip gives it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Read-only. |
-| `progress` | object \| null | Progress for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Write it through the progress action endpoint rather than by patching this object. Read-only. |
-| `computed` | object | Values BuildingSwell recalculates from the tree just after each write to it. All read-only: anything you send here is ignored. |
+| `costCode` | string \| null | Cost code. Stored as sent, as a plain string: it isn't trimmed, an empty string is accepted, and it isn't validated against the [cost code list](/resources/codes). |
+| `schedule` | object \| null | Scheduled window for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. A `group` carries the window its delivery trip gives it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Set it through the schedule action endpoints; a `PATCH` that sends `schedule` also writes it and reschedules from it. |
+| `progress` | object \| null | Progress for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Write it through the progress action endpoint rather than by patching this object: a `PATCH` that sends `progress` writes it, without the action's checks. |
+| `computed` | object | Values BuildingSwell recalculates from the tree just after each write to it. Don't write it: create and `PATCH` accept `computed`, and a value you send stays until the tree is next recalculated. |
 | `alertType` | enum | Highest-priority alert state for the node. One of `on-hold` \| `late` \| `at-risk` \| `no-risk`. Derived on every read, and returned at the top level rather than inside `computed`. Read-only. |
 | `alertTypeOrdinal` | integer | `alertType` as a sortable number: 0 no-risk, 1 at-risk, 2 late, 3 on-hold. Sort on this rather than on `alertType`, whose values are not alphabetical. Read-only. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
@@ -117,7 +117,7 @@ Orders store catalog-defined values at `data.properties.<key>`. Nonempty propert
 
 ### `computed`
 
-All read-only. BuildingSwell recalculates these from the tree just after each write to it, so anything you send is ignored.
+BuildingSwell recalculates these from the tree just after each write to it. Treat them as read-only: create and `PATCH` accept `computed`, and a value you send stays until the tree is next recalculated.
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
@@ -450,7 +450,7 @@ Renames a `component` on a route and its copies on the orders built from it. Cop
 
 ## What you can write
 
-Everything else in the table above is set by BuildingSwell.
+Everything else in the table above is set by BuildingSwell, except `schedule`, `progress` and `computed`: create and update accept them too (see their rows above). Set `schedule` and `progress` through their action endpoints, and leave `computed` to BuildingSwell.
 
 | Field | On create | On update |
 | ----- | --------- | --------- |

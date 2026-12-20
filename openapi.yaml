@@ -2257,18 +2257,18 @@ paths:
                       type: object
                       description: One group.
                       properties:
-                        groupId:
-                          type: string
-                          description: Id or name of the group.
+                        entity:
+                          type: object
+                          additionalProperties: true
                           nullable: true
-                        groupName:
-                          type: string
-                          description: Display name for the group.
-                          nullable: true
+                          description: What the group is, as its record reads. The project for `project`, the stage for `stage`, the person for `people`, the root deliverable for `root`, and `{ "id", "name" }` holding the name for `phase` and `tags`. `null` for the deliverables with none.
                         count:
                           type: integer
                           description: Deliverables in the group.
                     description: The groups.
+                  hasMore:
+                    type: boolean
+                    description: '`true` when there are more groups than the page returned.'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3018,6 +3018,7 @@ paths:
                     Keyed by person id. Each value is that person's full list of deliverable ids, with at least one entry.
                   additionalProperties:
                     type: array
+                    minItems: 1
                     items:
                       type: string
                       format: uuid
@@ -3177,14 +3178,14 @@ paths:
                 type: object
                 description: One list per problem kind.
                 properties:
-                  overlapping:
+                  overlappingIds:
                     type: array
                     items:
                       type: string
                       format: uuid
                       description: Session id.
                     description: Sessions that overlap another session for the same person.
-                  overShift:
+                  overShiftIds:
                     type: array
                     items:
                       type: string
@@ -3589,7 +3590,7 @@ paths:
       description: |-
         List and filter documents. Supports pagination, sorting, field selection, search, filters, and joins.
 
-        This resource has no full-text search columns, so the `search` parameter has no effect. Filter on specific fields instead.
+        `search` matches `title`, `documentNumber` and `name`.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'
@@ -4927,6 +4928,7 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required:
               - shopId
               - workers
@@ -4941,6 +4943,7 @@ paths:
                   description: The people, in order. The first refusal fails the whole call.
                   items:
                     type: object
+                    additionalProperties: false
                     required:
                     - workerId
                     properties:
@@ -4997,6 +5000,7 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required:
               - shopId
               - workers
@@ -5011,6 +5015,7 @@ paths:
                   description: The people, in order. The first refusal fails the whole call.
                   items:
                     type: object
+                    additionalProperties: false
                     required:
                     - workerId
                     properties:
@@ -5240,6 +5245,7 @@ paths:
                         description: Send the id of a row already on the day to update it. Each id may appear once.
                       code:
                         type: string
+                        minLength: 1
                         description: A per diem code.
                       amount:
                         type: number
@@ -5371,8 +5377,10 @@ paths:
                           type: boolean
                         records:
                           type: array
+                          description: |-
+                            The day's check-ins. Each has the time entry fields `id`, `startDate`, `endDate`, `workerId`, `type`, `shopId`, `isEdited`, `lastUpdatedBy`, `buildOrderId`, `overheadId`, `stageId`, `deliverableId`, `shiftWorkHours` (times as `HH:mm`), `externalSource`, `externalSync`, `metadata`, `payTypes`, `breakTimeInSec`, `createdAt` and `updatedAt`, without `organizationId`, `rawStart` or `rawEnd`. It adds `shopTimezone`, `workerName` and `lastUpdatedByUserName`, and `description`, `stageName`, `overheadName`, `overheadCustomerIdentifier`, `projectName`, `projectCustomerIdentifier`, `buildOrderName`, `buildOrderCustomerIdentifier`, `buildOrderSplitParentId`, `buildOrderSplitParentName` and `buildOrderSplitParentCustomerIdentifier`, which are always `null`.
                           items:
-                            $ref: '#/components/schemas/Timesheet'
+                            type: object
                         shiftWorkHours:
                           type: array
                           items:
@@ -5826,6 +5834,9 @@ paths:
                         enum:
                         - attendance
                         - deliverable_work_session
+                        - build_order_work_session
+                        - overhead_work_session
+                        description: '`attendance` saves a check-in. Every other value saves a work session.'
                       shopId:
                         type: string
                         format: uuid
@@ -8208,6 +8219,7 @@ paths:
                   description: Concept to create.
                 name:
                   type: string
+                  minLength: 1
                   description: Node name.
                 parentId:
                   type: string
@@ -8224,19 +8236,22 @@ paths:
                   description: Your own identifier. Generated when you leave it out.
                 quantity:
                   type: integer
-                  description: How many of this node the work covers.
-                  default: 1
+                  minimum: 1
+                  description: How many of this node the work covers. Left out, it takes the parent's `quantity`, or `1` with no parent.
                 cycleTimeSec:
                   type: integer
-                  description: Cycle time per unit, in seconds.
+                  minimum: 0
+                  description: Cycle time per unit, in seconds. Left out on the first step (QC steps aside) under a stage that has a cycle time, the step takes the stage's `cycleTimeSec`, `durationSec` and `peopleNum`.
                   default: 0
                 durationSec:
                   type: integer
-                  description: Total duration, in seconds.
+                  minimum: 0
+                  description: Total duration, in seconds. Replaced by the stage's when a step takes the stage's cycle time (see `cycleTimeSec`).
                   default: 0
                 peopleNum:
                   type: integer
-                  description: How many people the node is planned for.
+                  minimum: 0
+                  description: How many people the node is planned for. A `0` or `1` is replaced by the stage's when a step takes the stage's cycle time (see `cycleTimeSec`).
                   default: 1
                 costCode:
                   type: string
@@ -8290,6 +8305,7 @@ paths:
               properties:
                 name:
                   type: string
+                  minLength: 1
                   description: New node name.
                 costCode:
                   type: string
@@ -8346,12 +8362,14 @@ paths:
                   description: Project the order belongs to.
                 name:
                   type: string
+                  minLength: 1
                   description: Name for the new order.
                 identifier:
                   type: string
                   description: Your own identifier. Generated as `ORD-` when you leave it out.
                 quantity:
                   type: integer
+                  minimum: 1
                   description: How many the order covers.
                   default: 1
                 dueDate:
@@ -16881,6 +16899,7 @@ paths:
                 routeDeliverableId:
                   type: string
                   format: uuid
+                  nullable: true
   /bom-line/demand-rollup:
     get:
       tags:
@@ -18716,6 +18735,7 @@ paths:
                     - quantityCounted
                 signedByName:
                   type: string
+                  maxLength: 200
                   nullable: true
                   description: Who signed the bill of lading or proof of delivery.
                 signedAt:
@@ -18914,6 +18934,7 @@ paths:
               properties:
                 lines:
                   type: array
+                  maxItems: 500
                   items:
                     type: object
                     properties:
@@ -18922,6 +18943,7 @@ paths:
                         format: uuid
                       quantityActual:
                         type: number
+                        minimum: 0
                     required:
                     - lineId
                     - quantityActual
@@ -19159,13 +19181,16 @@ paths:
                             properties:
                               deliveryId:
                                 type: string
-                                format: uuid
+                                description: The delivery's id, or an empty string when you can't read that delivery.
                               label:
                                 type: string
+                                description: The delivery's identifier, else its name. `Another delivery` when you can't read it.
                               deliveryName:
                                 type: string
+                                description: The delivery's name. Left out when you can't read it.
                               archived:
                                 type: boolean
+                                description: "`true` when that delivery is archived. Left out on a live delivery and on one you can't read."
                               quantityConsumed:
                                 type: number
                               delivered:
@@ -19523,8 +19548,8 @@ paths:
         schema:
           type: integer
           minimum: 1
-          maximum: 200
           default: 100
+        description: Records per page. A larger value is capped at 200.
       - name: archived
         in: query
         schema:
@@ -19689,8 +19714,10 @@ paths:
                   format: uri
                 versionLabel:
                   type: string
+                  minLength: 1
                 mimeType:
                   type: string
+                  minLength: 1
                 lastModifiedAt:
                   type: string
                   format: date-time
@@ -19773,7 +19800,6 @@ paths:
                       currentVersionId:
                         type: string
                         format: uuid
-                        nullable: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -19925,14 +19951,17 @@ paths:
                 properties:
                   name:
                     type: string
+                    minLength: 1
                   documentKey:
                     type: string
+                    minLength: 1
                     description: Storage key of an uploaded file.
                   lastModifiedAt:
                     type: string
                     format: date-time
                   documentNumber:
                     type: string
+                    minLength: 1
                     nullable: true
                   metadata:
                     type: object
@@ -19947,6 +19976,7 @@ paths:
                         - acknowledgment
                       issuer:
                         type: string
+                        minLength: 1
                         nullable: true
                     additionalProperties: false
                 required:
@@ -20153,13 +20183,13 @@ paths:
   /field-request/decline:
     post: {"tags":["Field requests"],"summary":"Decline several requests","description":"Declines 1 to 100 requests with one reason, each decided on its own. A request that can't be declined comes back with `declined: false` and the message, and the rest still go. No requester is told. Needs **View requests**, then for each request a place on its roster or **Review requests**.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["requests","reason"],"properties":{"requests":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","required":["id","revision"],"properties":{"id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":0,"description":"The request's `revision` as you last read it. A request that changed since is refused with 409."}}}},"reason":{"type":"string","maxLength":2000}}}}}},"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
   /field-request/{id}/request:
-    patch: {"tags":["Field requests"],"summary":"Edit a request as a reviewer","description":"Saves the request's name, needed-by day, properties or route. A save that changes nothing writes nothing. Same permissions as Approve.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["revision","fields"],"properties":{"revision":{"type":"integer","minimum":0,"description":"The request's `revision` as you last read it. A request that changed since is refused with 409."},"fields":{"type":"object","additionalProperties":false,"description":"At least one is sent on a save. An unknown key is refused with 400.","properties":{"name":{"type":"string","maxLength":1000},"neededBy":{"type":"string","maxLength":40,"nullable":true},"properties":{"type":"object","additionalProperties":true,"description":"Custom property values by property id, at most 50."},"routeTemplateId":{"type":"string","format":"uuid"}}},"timeZone":{"type":"string","minLength":1,"maxLength":64,"description":"IANA time zone, for example `America/Chicago`. It decides which midnight the needed-by day is saved at."}}}}}},"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    patch: {"tags":["Field requests"],"summary":"Edit a request as a reviewer","description":"Saves the request's name, needed-by day, properties or route. A save that changes nothing writes nothing. Same permissions as Approve.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["revision","fields"],"properties":{"revision":{"type":"integer","minimum":0,"description":"The request's `revision` as you last read it. A request that changed since is refused with 409."},"fields":{"type":"object","additionalProperties":false,"description":"At least one is sent on a save. An unknown key is refused with 400.","properties":{"name":{"type":"string","maxLength":1000},"neededBy":{"type":"string","maxLength":40,"nullable":true},"properties":{"type":"object","additionalProperties":true,"description":"Custom property values by property key, at most 50."},"routeTemplateId":{"type":"string","format":"uuid"}}},"timeZone":{"type":"string","minLength":1,"maxLength":64,"description":"IANA time zone, for example `America/Chicago`. It decides which midnight the needed-by day is saved at."}}}}}},"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /field-request/{id}/revoke-requester-access:
     post: {"tags":["Field requests"],"summary":"Revoke a requester's access","description":"Turns off every requester link and stops the emails, in any state. Needs **View requests** and **Review requests** or **Intake settings**, and a read of the request.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","properties":{"accessRevokedAt":{"type":"string","format":"date-time"},"revokedKeys":{"type":"integer"}}}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /field-request/{id}/send-requester-link:
     post: {"tags":["Field requests"],"summary":"Send the requester a new link","description":"Turns off the requester's links and emails one fresh link. Same permissions as Revoke requester access.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","properties":{"newLinkSentAt":{"type":"string","format":"date-time"},"revokedKeys":{"type":"integer"}}}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"description":"The new link couldn't be emailed."}}}
   /field-request/{id}/requester-files:
-    get: {"tags":["Field requests"],"summary":"Read which files the requester sees","description":"Lists the team files shared with the requester and the files the requester added. Needs a read of the request root and no module.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","properties":{"shared":{"type":"array","items":{"type":"object","additionalProperties":true}},"fromRequester":{"type":"array","items":{"type":"object","additionalProperties":true}}}}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    get: {"tags":["Field requests"],"summary":"Read which files the requester sees","description":"Lists the team files shared with the requester and the files the requester added. Needs a read of the request root and no module.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","properties":{"shared":{"type":"array","description":"The team's files the requester sees, by document id.","items":{"type":"string","format":"uuid"}},"fromRequester":{"type":"array","description":"The files the requester added, by document id.","items":{"type":"string","format":"uuid"}}}}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"404":{"$ref":"#/components/responses/NotFound"}}}
     post: {"tags":["Field requests"],"summary":"Share files with the requester, or stop","description":"Needs a read of the request root and **Documents** update on each file.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["documentIds","shared"],"properties":{"documentIds":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"string","format":"uuid"}},"shared":{"type":"boolean"}}}}}},"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /estimate:
     post: {"tags":["Estimates"],"summary":"Create an estimate","description":"Makes an estimate root at Lead. `firstDeliverable` is optional. Needs **Manage estimates** create.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["name","projectId","estimatorId"],"properties":{"name":{"type":"string","minLength":1},"projectId":{"type":"string","format":"uuid"},"estimatorId":{"type":"string","format":"uuid"},"firstDeliverable":{"type":"object","required":["name","type"],"properties":{"name":{"type":"string","minLength":1},"type":{"type":"string","enum":["phase","component"]}}}}}}}},"responses":{"201":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
@@ -20195,7 +20225,7 @@ paths:
   /qc-inspection-set/{entryId}/approval:
     get: {"tags":["QC"],"summary":"Read an entry's approval","description":"What the entry screen needs: whether approval is required, the approval state, the lock, the mode, the slots with who holds them, the latest request, its decisions, the evaluation while open, and what the caller may do now. The four `can` answers are affordances; the server judges each again on the write. Needs **Form Entries** read. An entry the caller can't see answers `404`.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"responses":{"200":{"description":"The approval view.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/QCApprovalView"}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /qc-inspection-set/{entryId}/approval/request:
-    post: {"tags":["QC"],"summary":"Ask for approval","description":"Opens an approval request on the entry's latest inspection. Submits the inspection when it wasn't submitted. Takes the same optional `locationCapture` and `originInteractionId` as a finish. Needs **Form Entries** update.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"properties":{"locationCapture":{"type":"object","additionalProperties":true,"description":"Where the caller was. `status` is `captured`, `denied`, `skipped`, `timeout` or `unavailable`; `captured` needs `latitude`, `longitude` and `accuracyMeters`."},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The approval request.","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    post: {"tags":["QC"],"summary":"Ask for approval","description":"Opens an approval request on the entry's latest inspection. Submits the inspection when it wasn't submitted. Takes the same optional `locationCapture` and `originInteractionId` as a finish. Needs **Form Entries** update.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"locationCapture":{"type":"object","additionalProperties":true,"description":"Where the caller was. `status` is `captured`, `denied`, `skipped`, `timeout` or `unavailable`; `captured` needs `latitude`, `longitude` and `accuracyMeters`."},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The approval request.","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /qc-inspection-set/{entryId}/approval/decide:
     post: {"tags":["QC"],"summary":"Decide an approval","description":"Records one signature on the open request. Only an approver the entry names, directly or through a role, can sign; an admin has no extra authority. A request that ends sets the entry's `approvalState`; an approval writes a Pass verdict and locks the entry. Needs **Form Entries** update.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["outcome"],"properties":{"outcome":{"type":"string","enum":["approved","failed","sent_back"]},"note":{"type":"string","minLength":1,"maxLength":4000,"description":"Required to send a form back."}}}}}},"responses":{"200":{"description":"The signature and where the request stands.","content":{"application/json":{"schema":{"type":"object","properties":{"decision":{"type":"object","additionalProperties":true},"evaluation":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /qc-inspection-set/{entryId}/approval/decision/{decisionId}:
@@ -20209,7 +20239,7 @@ paths:
     delete: {"tags":["QC"],"summary":"Remove a link","description":"Removes a link that touches this entry, and works out both ends' chains again. Needs **Form Entries** update on this entry, read on the other end, and **Linked forms and closure** on.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."},{"name":"linkId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Removed.","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"type":"boolean"}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /qc-inspection:
     get: {"tags":["QC"],"summary":"List an entry's inspections","description":"Reads the inspections of one entry, by `qcInspectionSetV2Id`. This replaces the standard list: it takes no other filters and answers every readable inspection of the entry. Needs **Form Entries** read.","parameters":[{"name":"qcInspectionSetV2Id","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The entry's inspections.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspections":{"type":"array","items":{"$ref":"#/components/schemas/QCInspection"}}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
-    post: {"tags":["QC"],"summary":"Add an inspection to an entry","description":"Adds another inspection to an entry. The caller must be able to see the entry. Needs **Form Entries** create.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["qcTemplateVersionId","quantity"],"properties":{"qcTemplateVersionId":{"type":"string","format":"uuid","description":"A published version of the entry's template."},"qcInspectionSetV2Id":{"type":"string","format":"uuid","description":"The entry the inspection belongs to."},"quantity":{"type":"number"}}}}}},"responses":{"201":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    post: {"tags":["QC"],"summary":"Add an inspection to an entry","description":"Adds another inspection to an entry. The caller must be able to see the entry. Needs **Form Entries** create.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["qcTemplateVersionId","quantity"],"properties":{"qcTemplateVersionId":{"type":"string","format":"uuid","description":"A published version of the entry's template."},"qcInspectionSetV2Id":{"type":"string","format":"uuid","description":"The entry the inspection belongs to."},"quantity":{"type":"integer"}}}}}},"responses":{"201":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /qc-inspection/count:
     get: {"tags":["QC"],"summary":"Count QC inspections","description":"Count the QC inspections matching your filters.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
     post: {"tags":["QC"],"summary":"Count QC inspections (POST)","description":"Same as `GET /qc-inspection/count`, with the filters in the request body. Use this when your filter is too long for a URL.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
@@ -20219,7 +20249,7 @@ paths:
     post: {"tags":["QC"],"summary":"Group and count QC inspections","description":"Group QC inspections by one or more fields and count each group. Takes the same filters as `POST /qc-inspection/query`. Needs **Form Entries** read.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
   /qc-inspection/{id}:
     get: {"tags":["QC"],"summary":"Get a QC inspection","description":"Fetch one inspection by id. Needs **Form Entries** read.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
-    patch: {"tags":["QC"],"summary":"Save an inspection","description":"Saves answers, comment, quantity, a Pass/Fail result or a submit. A save carrying `passed` records the saving person as reviewer. A save carrying `submittedAt` records the time of the save. A recorded Pass/Fail can't be cleared. Needs **Form Entries** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"passed":{"type":"boolean"},"answers":{"type":"array","items":{"$ref":"#/components/schemas/QCAnswer"}},"comment":{"type":"string"},"qcTemplateVersionId":{"type":"string","format":"uuid"},"reason":{"type":"string","nullable":true},"quantity":{"type":"number"},"submittedAt":{"type":"string","format":"date-time","description":"Any datetime signals that the inspection is submitted now. The server stores the time of the save."},"locationCapture":{"type":"object","additionalProperties":true},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    patch: {"tags":["QC"],"summary":"Save an inspection","description":"Saves answers, comment, quantity, a Pass/Fail result or a submit. A save carrying `passed` records the saving person as reviewer. A save carrying `submittedAt` records the time of the save. A recorded Pass/Fail can't be cleared. Needs **Form Entries** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"passed":{"type":"boolean"},"answers":{"type":"array","items":{"$ref":"#/components/schemas/QCAnswer"}},"comment":{"type":"string"},"qcTemplateVersionId":{"type":"string","format":"uuid"},"reason":{"type":"string","nullable":true},"quantity":{"type":"integer"},"submittedAt":{"type":"string","format":"date-time","description":"Any datetime signals that the inspection is submitted now. The server stores the time of the save."},"locationCapture":{"type":"object","additionalProperties":true},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
     delete: {"tags":["QC"],"summary":"Delete an inspection","description":"Deletes the inspection and gives its quantity back to the QC step's pending pool. Refused on an approved entry, on an entry waiting for approval and on an inspection that carries approval signatures. A recorded Pass/Fail result is deleted only by an approver of its entry. Needs **Form Entries** delete.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"204":{"description":"Deleted. The response has no body."},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /form-schedules:
     get: {"tags":["QC"],"summary":"List form schedules","description":"List and filter form schedules. Supports pagination, sorting, field selection, search and filters. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"$ref":"#/components/parameters/page"},{"$ref":"#/components/parameters/pageSize"},{"$ref":"#/components/parameters/orderBy"},{"$ref":"#/components/parameters/select"},{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"A page of form schedules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"429":{"$ref":"#/components/responses/RateLimited"}}}
@@ -21357,7 +21387,6 @@ components:
           type: boolean
           description: |-
             Archived records are hidden from list results unless you ask for them. Set this to archive or restore the record.
-          default: false
         archivedAt:
           type: string
           format: date-time
@@ -21448,7 +21477,7 @@ components:
           nullable: true
         isArchived:
           type: boolean
-          description: Archived stations are hidden from list results unless you ask for them.
+          description: Whether the station is archived. A list, count or read returns archived stations too unless your filter asks for `isArchived` false.
           default: false
         createdAt:
           type: string
@@ -21503,7 +21532,7 @@ components:
           nullable: true
         isArchived:
           type: boolean
-          description: Archived stations are hidden from list results unless you ask for them.
+          description: Whether the station is created archived.
           default: false
         createdAt:
           type: string
@@ -21541,8 +21570,7 @@ components:
           nullable: true
         isArchived:
           type: boolean
-          description: Archived stations are hidden from list results unless you ask for them.
-          default: false
+          description: '`true` archives the station, `false` restores it.'
     StageSingleResponse:
       type: object
       properties:
@@ -21833,8 +21861,7 @@ components:
           description: Which concept this node represents.
         quantity:
           type: integer
-          description: How many of this node the work covers.
-          default: 1
+          description: How many of this node the work covers. Left out on create, it takes the parent's `quantity`, or `1` with no parent.
         parentId:
           type: string
           format: uuid
@@ -21879,14 +21906,14 @@ components:
         costCode:
           type: string
           description: |-
-            Cost code. Trimmed on write, and an empty string is rejected: send a non-empty string or `null`.
+            Cost code. Stored as sent: it is not trimmed, and an empty string is accepted.
 
             Stored as a plain string. It is not validated against the cost code list, and renaming an entry in that list does not change this value.
           nullable: true
         schedule:
           type: object
           description: |-
-            Scheduled window for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. A `group` carries the window its delivery trip gives it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate.
+            Scheduled window for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. A `group` carries the window its delivery trip gives it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Set it through the schedule action endpoints; a `PATCH` that sends `schedule` also writes it and reschedules from it.
           nullable: true
           properties:
             startDate:
@@ -21900,7 +21927,7 @@ components:
         progress:
           type: object
           description: |-
-            Progress for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Write it through the progress action endpoint rather than by patching this object.
+            Progress for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Write it through the progress action endpoint rather than by patching this object: a `PATCH` that sends `progress` writes it, without the action's checks.
           nullable: true
           properties:
             status:
@@ -21959,7 +21986,7 @@ components:
         computed:
           type: object
           description: |-
-            Values BuildingSwell recalculates from the tree just after each write to it. All read-only: anything you send here is ignored.
+            Values BuildingSwell recalculates from the tree just after each write to it. Treat them as read-only: create and `PATCH` accept `computed`, and a value you send stays until the tree is next recalculated.
           properties:
             rootType:
               type: string
@@ -22040,6 +22067,7 @@ components:
                     - stage
                     - step
                     - qcstep
+                    - group
                     description: Child type.
             containedStageIds:
               type: array
@@ -22283,8 +22311,8 @@ components:
           description: Which concept this node represents.
         quantity:
           type: integer
-          description: How many of this node the work covers.
-          default: 1
+          description: How many of this node the work covers. Left out, it takes the parent's `quantity`, or `1` with no parent.
+          minimum: 1
         parentId:
           type: string
           format: uuid
@@ -22329,7 +22357,7 @@ components:
         costCode:
           type: string
           description: |-
-            Cost code. Trimmed on write, and an empty string is rejected: send a non-empty string or `null`.
+            Cost code. Stored as sent: it is not trimmed, and an empty string is accepted.
 
             Stored as a plain string. It is not validated against the cost code list, and renaming an entry in that list does not change this value.
           nullable: true
@@ -22356,7 +22384,6 @@ components:
           type: boolean
           description: |-
             Archived records are hidden from list results unless you ask for them. Set this to archive or restore the record.
-          default: false
         archivedAt:
           type: string
           format: date-time
@@ -22382,7 +22409,6 @@ components:
         quantity:
           type: integer
           description: How many of this node the work covers.
-          default: 1
         parentId:
           type: string
           format: uuid
@@ -22401,15 +22427,12 @@ components:
         cycleTimeSec:
           type: integer
           description: Cycle time per unit, in seconds.
-          default: 0
         durationSec:
           type: integer
           description: Total duration, in seconds.
-          default: 0
         peopleNum:
           type: integer
           description: How many people the node is planned for.
-          default: 1
         data:
           type: object
           description: |-
@@ -22427,7 +22450,7 @@ components:
         costCode:
           type: string
           description: |-
-            Cost code. Trimmed on write, and an empty string is rejected: send a non-empty string or `null`.
+            Cost code. Stored as sent: it is not trimmed, and an empty string is accepted.
 
             Stored as a plain string. It is not validated against the cost code list, and renaming an entry in that list does not change this value.
           nullable: true
@@ -22577,8 +22600,9 @@ components:
           example: synced
         metadata:
           type: object
+          nullable: true
           description: |-
-            Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`.
+            Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some sessions carry `null` instead of an object.
           example:
             costCode: WELD-100
             unionCode: LOCAL-7
@@ -22608,11 +22632,11 @@ components:
         description:
           type: string
           nullable: true
-          description: The note on why the time went where it did. `null` until somebody writes one. Send `null` or an empty text to clear it.
+          description: The note on why the time went where it did. `null` until somebody writes one. Send `null` to clear it; an empty text is stored as it is, except through `save-day`, which clears the note on an empty text.
     DeliverableWorkSessionCreate:
       type: object
       description: |-
-        Leave `shiftWorkHours` out and BuildingSwell fills it from the person's shop shift for `startDate`, stamping the shop timezone onto it. Leave `metadata.costCode` out and it is resolved from the deliverable, then its station, then its ancestors, then the project, then the route; if none of those carry one, the key is left off entirely.
+        `shiftWorkHours` is required: send `null` (or a shift with no `startTime` or `endTime`) and BuildingSwell fills it from the person's shop shift for `startDate`, stamping the shop timezone onto it. A body without the key is refused with `400`. Leave `metadata.costCode` out and it is resolved from the deliverable, then its station, then its ancestors, then the project, then the route; if none of those carry one, the key is left off entirely.
 
         One person can hold only one open session per deliverable. A second attempt comes back as `409`.
       required:
@@ -22620,6 +22644,7 @@ components:
       - workerId
       - shopId
       - startDate
+      - shiftWorkHours
       properties:
         id:
           type: string
@@ -22653,12 +22678,12 @@ components:
         lastUpdatedBy:
           type: string
           format: uuid
-          description: Who last changed the session.
+          description: Who last changed the session. A body that names it gets the calling user's id, whatever value it sends; a body without it leaves the stored value alone.
           nullable: true
         shiftWorkHours:
           type: object
           description: The shift the record was worked against. Break times are local wall-clock, not
-            UTC.
+            UTC. Required; send `null` to have it filled from the person's shop shift for `startDate`.
           nullable: true
           required:
           - startTime
@@ -22706,8 +22731,9 @@ components:
           example: synced
         metadata:
           type: object
+          nullable: true
           description: |-
-            Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`.
+            Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. `null` is stored as `{}`.
           example:
             costCode: WELD-100
             unionCode: LOCAL-7
@@ -22723,7 +22749,7 @@ components:
         description:
           type: string
           nullable: true
-          description: The note on why the time went where it did. `null` until somebody writes one. Send `null` or an empty text to clear it.
+          description: The note on why the time went where it did. `null` until somebody writes one. Send `null` to clear it; an empty text is stored as it is.
     DeliverableWorkSessionUpdate:
       type: object
       description: Every field is optional. Only the fields you send are changed.
@@ -22752,11 +22778,10 @@ components:
         isEdited:
           type: boolean
           description: '`true` when someone has edited the session by hand.'
-          default: false
         lastUpdatedBy:
           type: string
           format: uuid
-          description: Who last changed the session.
+          description: Who last changed the session. A body that names it gets the calling user's id, whatever value it sends; a body without it leaves the stored value alone.
           nullable: true
         shiftWorkHours:
           type: object
@@ -22805,12 +22830,12 @@ components:
         externalSync:
           type: string
           description: Sync state for the external system.
-          default: not synced
           example: synced
         metadata:
           type: object
+          nullable: true
           description: |-
-            Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`.
+            Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. `null` is stored as `{}`.
           example:
             costCode: WELD-100
             unionCode: LOCAL-7
@@ -22818,7 +22843,7 @@ components:
         description:
           type: string
           nullable: true
-          description: The note on why the time went where it did. Send `null` or an empty text to clear it.
+          description: The note on why the time went where it did. Send `null` to clear it; an empty text is stored as it is.
     DeliverableWorkSessionSingleResponse:
       type: object
       properties:
@@ -22976,7 +23001,6 @@ components:
           - ss
           description: |-
             Link type: `fs` finish-to-start, `ff` finish-to-finish, `sf` start-to-finish, `ss` start-to-start.
-          default: fs
         rootParentId:
           type: string
           format: uuid
@@ -22992,11 +23016,9 @@ components:
         lagTimeSec:
           type: integer
           description: Lag between the two nodes, in seconds. Negative values lead.
-          default: 0
         isArchived:
           type: boolean
           description: Archived links no longer affect scheduling.
-          default: false
         archivedAt:
           type: string
           format: date-time
@@ -23035,7 +23057,7 @@ components:
         id:
           type: string
           format: uuid
-          description: Unique id. Generated on create unless you supply one.
+          description: Unique id. Generated on create.
         organizationId:
           type: string
           format: uuid
@@ -23051,7 +23073,7 @@ components:
         deliverableDocument:
           type: boolean
           description: |-
-            `true` when the document is scoped to a specific deliverable rather than the whole order.
+            `true` when the file is a build document, which the Documents tab lists.
         lastModifiedAt:
           type: string
           format: date-time
@@ -23067,7 +23089,7 @@ components:
           description: When the record last changed.
         title:
           type: string
-          nullable: true
+          description: Display title, separate from the filename. Set to `name` when a create gives none.
         documentNumber:
           type: string
           nullable: true
@@ -23164,14 +23186,14 @@ components:
           nullable: true
         assignees:
           type: array
-          description: People and roles asked to fill the form, as user ids and role ids. Defaults to empty.
+          description: People and roles asked to fill the form, as user ids and role ids.
           items:
             type: string
             format: uuid
             description: User id or role id.
         approvers:
           type: array
-          description: People and roles who sign the form, as user ids and role ids. Each item is one slot. Defaults to empty.
+          description: People and roles who sign the form, as user ids and role ids. Each item is one slot.
           items:
             type: string
             format: uuid
@@ -23327,14 +23349,14 @@ components:
           nullable: true
         assignees:
           type: array
-          description: People and roles asked to fill the form, as user ids and role ids. Defaults to empty.
+          description: People and roles asked to fill the form, as user ids and role ids. When you send none or an empty list, the template version's default assignees apply while Linked forms and closure is on; otherwise empty.
           items:
             type: string
             format: uuid
             description: User id or role id.
         approvers:
           type: array
-          description: People and roles who sign the form, as user ids and role ids. Each item is one slot. Defaults to empty.
+          description: People and roles who sign the form, as user ids and role ids. Each item is one slot. When you send none or an empty list, the template version's default approvers apply while that version asks for approval; otherwise empty.
           items:
             type: string
             format: uuid
@@ -23379,7 +23401,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: When the form is due. Defaults to the template's offset in days from the day the entry starts. Needs Linked forms and closure or Scheduled forms on.
+          description: When the form is due. Sending it, `null` included, needs Linked forms and closure or Scheduled forms on. When you send none, the template version's offset in days from the day the entry starts applies while Linked forms and closure is on; otherwise no date.
         approverOverride:
           type: array
           nullable: true
@@ -23421,14 +23443,14 @@ components:
           nullable: true
         assignees:
           type: array
-          description: People and roles asked to fill the form, as user ids and role ids. Defaults to empty.
+          description: People and roles asked to fill the form, as user ids and role ids.
           items:
             type: string
             format: uuid
             description: User id or role id.
         approvers:
           type: array
-          description: People and roles who sign the form, as user ids and role ids. Each item is one slot. Defaults to empty.
+          description: People and roles who sign the form, as user ids and role ids. Each item is one slot.
           items:
             type: string
             format: uuid
@@ -23444,23 +23466,6 @@ components:
         isReworked:
           type: boolean
           description: '`true` when the set was detached by a rework.'
-          default: false
-        triggerKey:
-          type: string
-          enum:
-          - deliverable.reworked
-          - deliverable.put_on_hold
-          - deliverable.due_date_changed
-          - deliverable.manual
-          - deliverable.qc_step
-          - form.outcome.failed
-          - form.outcome.passed
-          - form.outcome.sent_back
-          - field_request.submitted
-          - schedule.recurring
-          - schedule.followup
-          description: How the set came to exist. `null` on sets created before this field existed.
-          nullable: true
         isArchived:
           type: boolean
           description: Send `true` to void the entry. Needs Form entry numbering on. A voided entry can't be restored.
@@ -23521,7 +23526,7 @@ components:
           nullable: true
           description: What the template is for.
         versionNumber:
-          type: number
+          type: integer
           description: Version number within the template.
         isDraft:
           type: boolean
@@ -23688,9 +23693,9 @@ components:
           description: '`true` when another page is available.'
     QCApprovalView: {"type":"object","description":"An entry's approval, as the entry screen reads it.","properties":{"requiresApproval":{"type":"boolean","description":"`true` when the version the entry is on asks for approval."},"approvalState":{"type":"string","enum":["none","requested","partly_approved","approved","failed","sent_back"],"description":"How the entry got its verdict."},"lockedAt":{"type":"string","format":"date-time","nullable":true,"description":"When an approval locked the entry."},"lockedBy":{"type":"string","format":"uuid","nullable":true,"description":"Who made the approval that locked it."},"mode":{"type":"string","enum":["any_one","all","ordered"],"description":"How signatures add up. An open request keeps the mode it was opened with."},"slots":{"type":"array","items":{"type":"object","properties":{"index":{"type":"integer"},"sourceId":{"type":"string","format":"uuid","description":"The user id or role id as stored."},"holderIds":{"type":"array","items":{"type":"string","format":"uuid"}}}},"description":"One slot per approver-list item that resolves to somebody, with who holds it now."},"request":{"type":"object","additionalProperties":true,"nullable":true,"description":"The latest approval request, or `null`."},"decisions":{"type":"array","items":{"type":"object","additionalProperties":true},"description":"The latest request's signatures."},"evaluation":{"type":"object","additionalProperties":true,"nullable":true,"description":"Where the open request stands, or `null` when none is open."},"canRequest":{"type":"boolean"},"canDecide":{"type":"boolean"},"canFail":{"type":"boolean","description":"`false` on a form that holds a field request in review."},"canReopen":{"type":"boolean"}}}
     QCEntryLinks: {"type":"object","properties":{"parents":{"type":"array","items":{"$ref":"#/components/schemas/QCEntryLink"}},"children":{"type":"array","items":{"$ref":"#/components/schemas/QCEntryLink"}},"hiddenCount":{"type":"integer"},"hiddenParentCount":{"type":"integer"},"hiddenChildCount":{"type":"integer"},"chainRootId":{"type":"string","format":"uuid","nullable":true}}}
-    QCEntryLink: {"type":"object","properties":{"linkId":{"type":"string","format":"uuid"},"relationshipType":{"type":"string","enum":["corrective_action","reinspection","effectiveness_check"]},"createdAt":{"type":"string","format":"date-time"},"createdBy":{"type":"string","format":"uuid","nullable":true,"description":"`null` for a link a rule or a follow-up raised."},"entry":{"type":"object","description":"The other end.","properties":{"id":{"type":"string","format":"uuid"},"identifier":{"type":"string","nullable":true},"templateName":{"type":"string"},"status":{"type":"string"},"approvalState":{"type":"string"},"isArchived":{"type":"boolean"},"latestInspectionId":{"type":"string","format":"uuid","nullable":true}}}}}
+    QCEntryLink: {"type":"object","properties":{"linkId":{"type":"string","format":"uuid"},"relationshipType":{"type":"string","enum":["corrective_action","reinspection","effectiveness_check"]},"createdAt":{"type":"string","format":"date-time"},"createdBy":{"type":"string","format":"uuid","nullable":true,"description":"`null` for a link a rule or a follow-up raised."},"entry":{"type":"object","description":"The other end.","properties":{"id":{"type":"string","format":"uuid"},"identifier":{"type":"string","nullable":true},"templateName":{"type":"string","nullable":true},"status":{"type":"string","nullable":true},"approvalState":{"type":"string","nullable":true},"isArchived":{"type":"boolean"},"latestInspectionId":{"type":"string","format":"uuid","nullable":true}}}}}
     QCAnswer: {"type":"object","required":["questionId","options","rows","images"],"properties":{"questionId":{"type":"string","format":"uuid"},"options":{"type":"array","items":{"type":"object","required":["optionId","value"],"properties":{"optionId":{"type":"string","format":"uuid"},"value":{"type":"string"}}}},"rows":{"type":"array","items":{"type":"array","items":{"type":"object","required":["optionId","value"],"properties":{"optionId":{"type":"string","format":"uuid"},"value":{"type":"string"}}}}},"images":{"type":"array","items":{"type":"object","required":["key","name"],"properties":{"key":{"type":"string"},"name":{"type":"string"},"uploadedAt":{"type":"string","format":"date-time"}}}},"signature":{"type":"object","nullable":true,"properties":{"key":{"type":"string"}}}}}
-    QCInspection: {"type":"object","description":"One filled-in copy of a template version inside an entry: the answers, the Pass/Fail result and who reviewed it.","properties":{"id":{"type":"string","format":"uuid"},"organizationId":{"type":"string","format":"uuid"},"qcInspectionSetV2Id":{"type":"string","format":"uuid","nullable":true,"description":"The entry the inspection belongs to."},"qcTemplateVersionId":{"type":"string","format":"uuid","description":"The template version it was filled on."},"answers":{"type":"array","items":{"$ref":"#/components/schemas/QCAnswer"},"description":"One answer per question."},"passed":{"type":"boolean","nullable":true,"description":"The Pass/Fail result. Once recorded it can be switched, never cleared."},"quantity":{"type":"number"},"comment":{"type":"string","nullable":true},"reason":{"type":"string","nullable":true},"appUserId":{"type":"string","format":"uuid"},"createdBy":{"type":"string","format":"uuid"},"reviewedBy":{"type":"string","format":"uuid","nullable":true},"reviewedAt":{"type":"string","format":"date-time","nullable":true},"submittedAt":{"type":"string","format":"date-time","nullable":true},"publicSubmittedAt":{"type":"string","format":"date-time","nullable":true},"identifier":{"type":"string","nullable":true,"description":"The inspection's number, under its entry's."},"sequence":{"type":"integer","nullable":true},"warningCount":{"type":"integer","nullable":true},"blockCount":{"type":"integer","nullable":true},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}}}
+    QCInspection: {"type":"object","description":"One filled-in copy of a template version inside an entry: the answers, the Pass/Fail result and who reviewed it.","properties":{"id":{"type":"string","format":"uuid"},"organizationId":{"type":"string","format":"uuid"},"qcInspectionSetV2Id":{"type":"string","format":"uuid","nullable":true,"description":"The entry the inspection belongs to."},"qcTemplateVersionId":{"type":"string","format":"uuid","description":"The template version it was filled on."},"answers":{"type":"array","nullable":true,"items":{"$ref":"#/components/schemas/QCAnswer"},"description":"One answer per question. `null` until a save sends answers."},"passed":{"type":"boolean","nullable":true,"description":"The Pass/Fail result. Once recorded it can be switched, never cleared."},"quantity":{"type":"integer"},"comment":{"type":"string","nullable":true},"reason":{"type":"string","nullable":true},"appUserId":{"type":"string","format":"uuid","nullable":true,"description":"Who saved it last. `null` until the first save, and after that user is deleted."},"createdBy":{"type":"string","format":"uuid","nullable":true,"description":"Who created it. Can be `null`, for example once that user is deleted."},"reviewedBy":{"type":"string","format":"uuid","nullable":true},"reviewedAt":{"type":"string","format":"date-time","nullable":true},"submittedAt":{"type":"string","format":"date-time","nullable":true},"publicSubmittedAt":{"type":"string","format":"date-time","nullable":true},"identifier":{"type":"string","nullable":true,"description":"The inspection's number, under its entry's."},"sequence":{"type":"integer","nullable":true},"warningCount":{"type":"integer","nullable":true},"blockCount":{"type":"integer","nullable":true},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}}}
     QCInspectionListResponse: {"type":"object","properties":{"values":{"type":"array","items":{"$ref":"#/components/schemas/QCInspection"}},"hasMore":{"type":"boolean","description":"`true` when another page is available."}}}
     FormScheduleBody: {"type":"object","required":["templateId","name","preset","startsOn","timeOfDay"],"properties":{"templateId":{"type":"string","format":"uuid","description":"The form template to raise."},"name":{"type":"string","minLength":1,"maxLength":200,"description":"Trimmed first."},"preset":{"oneOf":[{"type":"object","required":["frequency","interval"],"properties":{"frequency":{"type":"string","enum":["daily"]},"interval":{"type":"integer","minimum":1,"maximum":365}}},{"type":"object","required":["frequency","interval","byWeekday"],"properties":{"frequency":{"type":"string","enum":["weekly"]},"interval":{"type":"integer","minimum":1,"maximum":365},"byWeekday":{"type":"array","minItems":1,"items":{"type":"string","enum":["MO","TU","WE","TH","FR","SA","SU"]}}}},{"type":"object","required":["frequency","interval","on"],"properties":{"frequency":{"type":"string","enum":["monthly"]},"interval":{"type":"integer","minimum":1,"maximum":365},"on":{"oneOf":[{"type":"object","required":["kind","day"],"properties":{"kind":{"type":"string","enum":["monthDay"]},"day":{"type":"integer","minimum":1,"maximum":31}}},{"type":"object","required":["kind","nth","weekday"],"properties":{"kind":{"type":"string","enum":["nthWeekday"]},"nth":{"type":"integer","enum":[1,2,3,4,-1],"description":"`-1` is the last."},"weekday":{"type":"string","enum":["MO","TU","WE","TH","FR","SA","SU"]}}}]}}},{"type":"object","required":["frequency","interval"],"properties":{"frequency":{"type":"string","enum":["yearly"]},"interval":{"type":"integer","minimum":1,"maximum":365}}}],"description":"The cadence, as the picker shows it."},"startsOn":{"type":"string","example":"2026-12-21","description":"`YYYY-MM-DD`, on the department's clock."},"timeOfDay":{"type":"string","example":"08:00","description":"`HH:mm`, 24 hours, on the department's clock."},"shopId":{"type":"string","format":"uuid","nullable":true,"description":"The department whose clock the schedule keeps. Without one, the organization's oldest active department, then UTC."},"recurrenceMode":{"type":"string","enum":["fixed","floating"],"default":"fixed"},"assignees":{"type":"array","items":{"type":"string","format":"uuid"},"default":[],"description":"User ids and role ids."}}}
     FormSchedule: {"type":"object","description":"A template, a cadence and some people that raise a form each time it comes due.","properties":{"id":{"type":"string","format":"uuid"},"organizationId":{"type":"string","format":"uuid"},"templateId":{"type":"string","format":"uuid"},"name":{"type":"string"},"rrule":{"type":"string","description":"The stored rule, derived from `preset`. Read-only."},"dtstartLocal":{"type":"string","description":"The first date and time of day on the schedule's clock. Read-only."},"timezone":{"type":"string","description":"The clock's time zone, kept when the schedule was saved. Read-only."},"shopId":{"type":"string","format":"uuid","nullable":true},"recurrenceMode":{"type":"string","enum":["fixed","floating"]},"assignees":{"type":"array","items":{"type":"string","format":"uuid"}},"nextDueAt":{"type":"string","format":"date-time","nullable":true,"description":"When the next form is due. `null` while paused, and for a floating schedule while its last form is unfinished."},"lastEntryId":{"type":"string","format":"uuid","nullable":true},"pausedAt":{"type":"string","format":"date-time","nullable":true},"pausedBy":{"type":"string","format":"uuid","nullable":true},"pausedReason":{"type":"string","enum":["manual","template_archived","template_draft"],"nullable":true},"missedCount":{"type":"integer"},"lastMissedAt":{"type":"string","format":"date-time","nullable":true},"failedCount":{"type":"integer"},"lastFailedAt":{"type":"string","format":"date-time","nullable":true},"lastFailure":{"type":"string","enum":["no_live_version","no_live_assignees","create_failed"],"nullable":true},"createdBy":{"type":"string","format":"uuid","nullable":true},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}}}
@@ -24175,9 +24180,7 @@ components:
           description: Display name.
         customerIdentifier:
           type: string
-          description: |-
-            Your own identifier for this person, for example an employee number. Defaults to an empty string.
-          default: ''
+          description: Your own identifier for this person, for example an employee number.
         teamId:
           type: string
           format: uuid
@@ -24190,15 +24193,12 @@ components:
           - inactive
           - terminated
           description: Employment status.
-          default: active
         isArchived:
           type: boolean
           description: Archived people are hidden from list results unless you ask for them. They are never deleted, so historical ids still resolve. Set this to archive or restore the person.
-          default: false
         exemptFromAssignments:
           type: boolean
           description: '`true` to leave the person out of assignment planning.'
-          default: false
         unionCode:
           type: string
           description: |-
@@ -24217,7 +24217,6 @@ components:
           - salary
           - temporary
           description: How payroll counts the person. Only changes which people are included in payroll exports.
-          default: hourly
         skillIds:
           type: array
           items:
@@ -24314,6 +24313,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        breakTimeInSec:
+          type: integer
+          nullable: true
+          description: Unpaid break seconds inside the check-in's window, derived by the database. `0` while the check-in is open.
     Timesheet:
       type: object
       description: |-
@@ -24422,8 +24425,9 @@ components:
           nullable: true
         metadata:
           type: object
+          nullable: true
           description: |-
-            Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`.
+            Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some work sessions carry `null` instead of an object.
           example:
             costCode: WELD-100
             unionCode: LOCAL-7
@@ -24735,23 +24739,21 @@ components:
                 type: object
                 description: Row filter limiting which records the statement covers.
                 additionalProperties: true
-              fields:
+              properties:
                 type: object
                 description: |-
                   Per-field limits, as a map from field name to the actions allowed on it (`read`, `update`).
-                additionalProperties: true
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                    - read
+                    - update
         isApiKey:
           type: boolean
           description: '`true` for the synthetic role behind an API key. Leave it alone on roles you create.'
           default: false
-        createdAt:
-          type: string
-          format: date-time
-          description: When the record was created.
-        updatedAt:
-          type: string
-          format: date-time
-          description: When the record last changed.
     RoleCreate:
       type: object
       required:
@@ -24806,23 +24808,21 @@ components:
                 type: object
                 description: Row filter limiting which records the statement covers.
                 additionalProperties: true
-              fields:
+              properties:
                 type: object
                 description: |-
                   Per-field limits, as a map from field name to the actions allowed on it (`read`, `update`).
-                additionalProperties: true
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                    - read
+                    - update
         isApiKey:
           type: boolean
           description: '`true` for the synthetic role behind an API key. Leave it alone on roles you create.'
           default: false
-        createdAt:
-          type: string
-          format: date-time
-          description: When the record was created.
-        updatedAt:
-          type: string
-          format: date-time
-          description: When the record last changed.
     RoleUpdate:
       type: object
       description: Every field is optional. Only the fields you send are changed.
@@ -24837,7 +24837,7 @@ components:
           nullable: true
         permissions:
           type: array
-          description: Legacy flat permission strings. Defaults to empty.
+          description: Legacy flat permission strings. Left out, they keep their value.
           items:
             type: string
             description: Legacy permission string.
@@ -24872,15 +24872,20 @@ components:
                 type: object
                 description: Row filter limiting which records the statement covers.
                 additionalProperties: true
-              fields:
+              properties:
                 type: object
                 description: |-
                   Per-field limits, as a map from field name to the actions allowed on it (`read`, `update`).
-                additionalProperties: true
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                    - read
+                    - update
         isApiKey:
           type: boolean
           description: '`true` for the synthetic role behind an API key. Leave it alone on roles you create.'
-          default: false
     RoleSingleResponse:
       type: object
       properties:
@@ -25010,7 +25015,6 @@ components:
           - admin
           - custom
           description: '`admin` grants everything. `custom` follows `roleId`.'
-          default: custom
         workerId:
           type: string
           format: uuid
@@ -25144,8 +25148,8 @@ components:
             description: |-
               `uncomplete` moves finished quantity back to work in progress. `send-ahead` finishes quantity ahead of dependencies.
           quantity:
-            type: number
-            description: How much to move.
+            type: integer
+            description: How many units to move, a whole number.
             minimum: 0
       - type: object
         description: Set a completion percentage. Not allowed on `qcstep` nodes.
@@ -25163,6 +25167,24 @@ components:
             description: Percent complete.
             minimum: 0
             maximum: 100
+      - type: object
+        description: Correct the actual dates and change nothing else. Send `startedAt`, `completedAt` or both; neither can be cleared.
+        required:
+        - type
+        properties:
+          type:
+            type: string
+            enum:
+            - set-actual-dates
+            description: Correct the actual dates.
+          startedAt:
+            type: string
+            format: date-time
+            description: When work actually started. Needs a node that has started.
+          completedAt:
+            type: string
+            format: date-time
+            description: When work actually finished. Needs a node that is `done`.
     ConceptNode:
       type: object
       description: |-
@@ -25192,7 +25214,8 @@ components:
           - stage
           - step
           - qcstep
-          description: Concept this node represents.
+          - group
+          description: Concept this node represents. `group` only when the id you send names a group.
         parentId:
           type: string
           format: uuid
@@ -25254,7 +25277,7 @@ components:
                 nullable: true
         daysOverdue:
           type: integer
-          description: How many days past its due date the node is. Left out when it isn't overdue or has no due date.
+          description: How many whole days past its due date the node is, `0` in its first day past it. Left out when it isn't past its due date or has no due date.
         currentPhases:
           type: array
           description: Names of the phases the node is in now. Left out when there are none.
@@ -25289,7 +25312,8 @@ components:
           - stage
           - step
           - qcstep
-          description: Concept this node represents.
+          - group
+          description: Concept this node represents. `group` only when the id you send names a group.
         parentId:
           type: string
           format: uuid
@@ -25317,8 +25341,7 @@ components:
           description: The node's `progress.percentage`. Left out when it has none.
         dueDate:
           type: string
-          description: The due date set on the node or a parent.
-          nullable: true
+          description: The due date set on the node or a parent. Left out when none is set.
         departmentId:
           type: string
           format: uuid
@@ -25346,7 +25369,7 @@ components:
           additionalProperties: true
         byStatus:
           type: object
-          description: Node count per progress status.
+          description: Node count per progress status. A node with no status, such as a route's, counts under `unknown`.
           additionalProperties: true
         late:
           type: integer
@@ -25390,6 +25413,7 @@ components:
       properties:
         ids:
           type: array
+          minItems: 1
           items:
             type: string
             format: uuid
@@ -25403,7 +25427,6 @@ components:
           format: uuid
           nullable: true
           description: The route or order that owns this item as its own part. Null for a catalog item. It can only be cleared on update.
-          readOnly: true
         overReserved:
           type: boolean
           readOnly: true
@@ -26015,6 +26038,8 @@ components:
         quantityActual:
           type: string
           format: decimal
+          readOnly: true
+          description: What has been used. Written by production; a create or update that sets it to anything but its current value (0 on a new row) is refused with `400`.
         unitMeasureId:
           type: string
           format: uuid
@@ -26106,9 +26131,7 @@ components:
           type: number
           nullable: true
           minimum: 0
-          exclusiveMinimum: true
-        quantityActual:
-          type: number
+          description: Not negative. An order or project line needs it above 0, except a substituted order line, which can be 0; a route line needs it or `outputPerUnit` above 0.
         unitMeasureId:
           type: string
           format: uuid
@@ -26180,9 +26203,7 @@ components:
           type: number
           nullable: true
           minimum: 0
-          exclusiveMinimum: true
-        quantityActual:
-          type: number
+          description: Not negative. An order or project line needs it above 0, except a substituted order line, which can be 0; a route line needs it or `outputPerUnit` above 0.
         unitMeasureId:
           type: string
           format: uuid
@@ -26261,6 +26282,8 @@ components:
         quantityActual:
           type: string
           format: decimal
+          readOnly: true
+          description: What has been made. Written by production; a create or update that sets it to anything but its current value (0 on a new row) is refused with `400`.
         locationId:
           type: string
           format: uuid
@@ -26275,6 +26298,12 @@ components:
           - manual
           - route_template
           - adhoc
+        scaling:
+          type: string
+          enum:
+          - per_unit
+          - per_order
+          description: A route's output is always `per_unit`.
         sortOrder:
           type: string
           format: decimal
@@ -26318,8 +26347,6 @@ components:
           nullable: true
           minimum: 0
           exclusiveMinimum: true
-        quantityActual:
-          type: number
         locationId:
           type: string
           format: uuid
@@ -26334,6 +26361,12 @@ components:
           - manual
           - route_template
           - adhoc
+        scaling:
+          type: string
+          enum:
+          - per_unit
+          - per_order
+          description: Defaults to `per_unit`. A route's output must be `per_unit`, or the call is refused with `400`.
         sortOrder:
           type: number
         notes:
@@ -26375,8 +26408,6 @@ components:
           nullable: true
           minimum: 0
           exclusiveMinimum: true
-        quantityActual:
-          type: number
         locationId:
           type: string
           format: uuid
@@ -26391,6 +26422,12 @@ components:
           - manual
           - route_template
           - adhoc
+        scaling:
+          type: string
+          enum:
+          - per_unit
+          - per_order
+          description: A route's output must be `per_unit`, or the call is refused with `400`.
         sortOrder:
           type: number
         notes:
@@ -26492,6 +26529,8 @@ components:
           type: string
         identifier:
           type: string
+          nullable: true
+          description: Minted as `VND-00001` when a create leaves it out. Vendors created before identifiers were minted have `null`.
         code:
           type: string
           nullable: true
@@ -26674,8 +26713,7 @@ components:
           description: "\"{number} · {vendor}\", or the number alone while there is no vendor. Worked out; ignored when sent."
         identifier:
           type: string
-          readOnly: true
-          description: The system ID, PO-00012.
+          description: The system ID, PO-00012. Minted when a create leaves it out.
         status:
           type: string
           enum:
@@ -26827,6 +26865,9 @@ components:
           description: Optional client-supplied ID.
         isArchived:
           type: boolean
+        identifier:
+          type: string
+          description: The system ID, PO-00012. Minted when left out or blank.
         vendorId:
           type: string
           format: uuid
@@ -26890,6 +26931,9 @@ components:
         isArchived:
           type: boolean
           description: "True archives the PO; false restores it."
+        identifier:
+          type: string
+          description: The system ID, PO-00012. A blank one is minted again.
         vendorId:
           type: string
           format: uuid
@@ -26904,7 +26948,6 @@ components:
           - draft
           - ordered
           - cancelled
-          description: Draft when not sent.
         sourceSystem:
           type: string
           enum:
@@ -27138,6 +27181,7 @@ components:
           description: The material.
         rawDescription:
           type: string
+          minLength: 1
           nullable: true
           description: The typed description of an unmatched line.
         sourceLineNumber:
@@ -27231,6 +27275,7 @@ components:
           description: The material.
         rawDescription:
           type: string
+          minLength: 1
           nullable: true
           description: The typed description of an unmatched line.
         sourceLineNumber:
@@ -27437,6 +27482,7 @@ components:
           format: uuid
         number:
           type: string
+          minLength: 1
           description: The PO number, a live PO's.
         vendorId:
           type: string
@@ -27444,6 +27490,7 @@ components:
           description: When given, must be the PO's vendor.
         acknowledgmentNumber:
           type: string
+          minLength: 1
           nullable: true
         acknowledgmentFile:
           type: object
@@ -27454,8 +27501,10 @@ components:
           properties:
             name:
               type: string
+              minLength: 1
             documentKey:
               type: string
+              minLength: 1
             lastModifiedAt:
               type: string
               format: date-time
@@ -27476,6 +27525,7 @@ components:
                 format: uuid
               sourceLineNumber:
                 type: string
+                minLength: 1
               vendorStatus:
                 type: string
                 enum:
@@ -27632,7 +27682,7 @@ components:
           additionalProperties: true
         isArchived:
           type: boolean
-          readOnly: true
+          description: Not accepted on create. PATCH accepts only `false`, to restore a location.
         addressLine1:
           type: string
           nullable: true
@@ -27736,9 +27786,13 @@ components:
           nullable: true
         latitude:
           type: number
+          minimum: -90
+          maximum: 90
           nullable: true
         longitude:
           type: number
+          minimum: -180
+          maximum: 180
           nullable: true
         timezone:
           type: string
@@ -27807,9 +27861,13 @@ components:
           nullable: true
         latitude:
           type: number
+          minimum: -90
+          maximum: 90
           nullable: true
         longitude:
           type: number
+          minimum: -180
+          maximum: 180
           nullable: true
         timezone:
           type: string
@@ -28098,15 +28156,15 @@ components:
           readOnly: true
           description: True when `POST /delivery/{id}/start` put the trip in transit. Written by that call only.
         cargoUnitCount:
-          type: number
+          type: integer
           readOnly: true
           description: Units on the trip.
         cargoDeliveredUnitCount:
-          type: number
+          type: integer
           readOnly: true
           description: Units delivered.
         lineCount:
-          type: number
+          type: integer
           readOnly: true
           description: Live manifest lines.
         purchaseOrderNumbers:
@@ -28558,6 +28616,7 @@ components:
           format: uuid
         rawDescription:
           type: string
+          minLength: 1
         itemId:
           type: string
           format: uuid
@@ -28619,6 +28678,7 @@ components:
           nullable: true
         releaseNumber:
           type: string
+          maxLength: 100
           nullable: true
       required:
       - deliveryId
@@ -28633,6 +28693,7 @@ components:
           format: uuid
         rawDescription:
           type: string
+          minLength: 1
         itemId:
           type: string
           format: uuid
@@ -28694,6 +28755,7 @@ components:
           nullable: true
         releaseNumber:
           type: string
+          maxLength: 100
           nullable: true
     Truck:
       type: object
@@ -28801,18 +28863,26 @@ components:
           - inactive
         maxPayloadLb:
           type: integer
+          minimum: 1
           nullable: true
         emptyWeightLb:
           type: integer
+          minimum: 1
           nullable: true
         deckLengthFt:
           type: number
+          minimum: 0
+          exclusiveMinimum: true
           nullable: true
         deckWidthFt:
           type: number
+          minimum: 0
+          exclusiveMinimum: true
           nullable: true
         maxHeightFt:
           type: number
+          minimum: 0
+          exclusiveMinimum: true
           nullable: true
         notes:
           type: string
@@ -28851,18 +28921,26 @@ components:
           - inactive
         maxPayloadLb:
           type: integer
+          minimum: 1
           nullable: true
         emptyWeightLb:
           type: integer
+          minimum: 1
           nullable: true
         deckLengthFt:
           type: number
+          minimum: 0
+          exclusiveMinimum: true
           nullable: true
         deckWidthFt:
           type: number
+          minimum: 0
+          exclusiveMinimum: true
           nullable: true
         maxHeightFt:
           type: number
+          minimum: 0
+          exclusiveMinimum: true
           nullable: true
         notes:
           type: string
@@ -29040,7 +29118,6 @@ components:
           readOnly: true
         contactName:
           type: string
-          nullable: true
           readOnly: true
         contactEmail:
           type: string
@@ -29075,13 +29152,8 @@ components:
       - contactId
     ProjectContactUpdate:
       type: object
+      description: Only `role` can change. A link can't be moved to another project or contact; an update that sends `projectId` or `contactId` is refused with `409 "Project-contact links cannot be moved or archived; remove and re-add the link."`.
       properties:
-        projectId:
-          type: string
-          format: uuid
-        contactId:
-          type: string
-          format: uuid
         role:
           type: string
           nullable: true
@@ -29330,7 +29402,7 @@ components:
                   minimum: 1
           timezone:
             type: string
-            description: The department's IANA zone. The server stamps it.
+            description: An IANA zone, stored as you send it. A shift write never fills it in, so a day you send without it reads back without it.
     WorkerShift:
       type: object
       description: The link that puts one worker on one shift in a department. A row has no id.
@@ -29420,7 +29492,7 @@ components:
         autoCheckOutTime:
           type: string
           nullable: true
-          description: '`HH:mm` from `00:00` to `23:59`. A seconds part is accepted.'
+          description: '`HH:mm:ss`: a time sent as `17:00` is returned as `17:00:00`. A write takes `HH:mm` from `00:00` to `23:59`, with an optional seconds part.'
         payCycle:
           type: string
           enum:
@@ -29428,8 +29500,9 @@ components:
           - bi-weekly
         payCycleStartDate:
           type: string
+          format: date-time
           nullable: true
-          description: The first payday, `yyyy-MM-dd`.
+          description: The first payday. A day sent as `2026-01-05` is stored and returned as `2026-01-05T00:00:00.000Z`.
         checkInBeforeShiftStartGracePeriodInSec:
           type: integer
           minimum: 0

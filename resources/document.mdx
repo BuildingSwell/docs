@@ -15,10 +15,10 @@ The properties the API returns for a document.
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
-| `id` | UUID | Unique id. Generated on create unless you supply one. Server-managed. |
+| `id` | UUID | Unique id. Generated on create. Server-managed. |
 | `organizationId` | UUID | Your organization. Taken from the API key, never from the request body. Read-only. |
 | `name` | string | File name shown to readers. **Required on create.** |
-| `title` | string \| null | Display title, separate from the filename. |
+| `title` | string | Display title, separate from the filename. Set to `name` when a create gives none. |
 | `documentNumber` | string \| null | Document number. |
 | `currentVersionId` | UUID \| null | Current version pointer. Use version actions to maintain file metadata with it. |
 | `copyMode` | enum | `none`, `copy`, or `reference`. See copying below. |

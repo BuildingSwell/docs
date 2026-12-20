@@ -69,7 +69,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/attendance/check-in" \
   }'
 ```
 
-It answers `200` with `{ "values": [...] }`, the check-ins written, each the stored attendance row with no `type` field: `id`, `organizationId`, `createdAt`, `updatedAt`, `startDate`, `endDate`, `workerId`, `shopId`, `isEdited`, `lastUpdatedBy`, `shiftWorkHours`, `externalSource`, `externalSync`, `metadata`, `payTypes`, `rawStart` and `rawEnd`. `at` and `deliverableIds` are optional, and so is `override`. Each worker takes only `workerId`, `at` and `deliverableIds`: any other key is refused with `400`.
+It answers `200` with `{ "values": [...] }`, the check-ins written, each the stored attendance row with no `type` field: `id`, `organizationId`, `createdAt`, `updatedAt`, `startDate`, `endDate`, `workerId`, `shopId`, `isEdited`, `lastUpdatedBy`, `shiftWorkHours`, `externalSource`, `externalSync`, `metadata`, `payTypes`, `rawStart`, `rawEnd` and `breakTimeInSec`. `at` and `deliverableIds` are optional, and so is `override`. Each worker takes only `workerId`, `at` and `deliverableIds`: any other key is refused with `400`.
 
 ### Check people out
 

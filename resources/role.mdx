@@ -29,8 +29,8 @@ The properties the API returns for a role.
 | `permissions` | string[] | Legacy flat permission strings. Defaults to empty. |
 | `permissionsV2` | object[] | Fine-grained permission statements. This is the form the app writes today. |
 | `isApiKey` | boolean | `true` for the synthetic role behind an API key. Leave it alone on roles you create. Defaults to `false`. |
-| `createdAt` | date-time | When the record was created. Server-managed. |
-| `updatedAt` | date-time | When the record last changed. Server-managed. |
+
+A role has no `createdAt` or `updatedAt`.
 
 ## Two permission fields
 
