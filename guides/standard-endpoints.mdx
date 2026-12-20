@@ -118,6 +118,14 @@ Writes take a number or the same kind of string.
 
 Whole numbers, such as counts and seconds, come back as numbers. Each resource page says which type a field has.
 
+## Fields BuildingSwell sets
+
+The resource pages mark some fields read-only or server-managed: BuildingSwell sets
+them, so leave them out of a write. A write that sends `id` (other than to choose
+a new record's id), `createdAt`, `updatedAt` or `archivedAt` isn't always refused, so
+the API won't tell you if you send one by mistake. To archive or restore a record,
+set `isArchived`.
+
 ## When your filter is too long for a URL
 
 Long filters, big id lists, and wide `select` lists hit URL length limits at the
