@@ -62,7 +62,8 @@ GET /project?search=warehouse:name,identifier
 
 Append `:column1,column2` to search specific columns. Each resource page lists its
 search columns. On a resource that has none, a plain `search=<term>` fails with a
-server error, so name the columns.
+server error, so name text columns to search, or filter instead. Dependencies
+can't be searched on any column.
 
 ## Filtering
 
