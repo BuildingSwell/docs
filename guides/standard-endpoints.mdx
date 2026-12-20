@@ -32,23 +32,33 @@ hard deletes, and `qc-template` is read only. Each
 ### `PUT` needs `?update=`
 
 Both `PUT /{id}` and `PUT /bulk` require an `update` query parameter naming which
-columns to overwrite when a row with a conflicting unique key already exists.
-Without it the request is rejected with `400`.
+columns to overwrite when a row with that `id` already exists. Without it the
+request is rejected with `400`. Rows are matched by `id` only, never by
+`identifier` or another unique field.
 
-Pass it as a repeated parameter. A single comma-separated value is not accepted:
+Pass it as a repeated parameter. A single comma-separated value is not accepted.
+
+The body is a create body even when the row exists, so it must hold every field the
+record can't be stored without. BuildingSwell fills in a missing `identifier` only
+for a new record: on an existing project, send its stored `identifier` too, or the
+call answers `500`.
 
 ```http
 PUT /project/<id>?update=name&update=costCode
 Content-Type: application/json
 
-{ "name": "Warehouse A", "costCode": "WH-A" }
+{ "name": "Warehouse A", "identifier": "<identifier>", "costCode": "WH-A" }
 ```
 
+Give every row of a `PUT /bulk` its `id`. On a row whose `id` exists, the fields
+the row leaves out keep their stored values. A project row with no `id` is refused
+with `400 "Exactly one of shopId or projectId is required."`.
+
 ```http
-PUT /project/bulk?update=identifier&update=name
+PUT /project/bulk?update=name
 Content-Type: application/json
 
-[{ "identifier": "PRJ-1", "name": "Warehouse A" }]
+[{ "id": "<id>", "name": "Warehouse A" }]
 ```
 
 ### `PATCH /bulk` needs its filter in the query string
@@ -60,6 +70,10 @@ Without a filter in the query string the request fails with `400` and the body
 `{ "error": "No filter provided for updateMany" }`, which is deliberate: it stops you
 updating an entire table by accident. In that one answer `error` is a string, not an
 object with `message`.
+
+A `PATCH /bulk` that would give a record a value another record already holds in a
+unique field, such as a stage's name, fails with `500` and changes nothing. A
+single-record `PATCH /{id}` answers `409` for the same clash.
 
 ```http
 PATCH /project/bulk?isArchived=false
@@ -124,11 +138,20 @@ Whole numbers, such as counts and seconds, come back as numbers. Each resource p
 
 ## Fields BuildingSwell sets
 
-The resource pages mark some fields read-only or server-managed: BuildingSwell sets
-them, so leave them out of a write. A write that sends `id` (other than to choose
-a new record's id), `createdAt`, `updatedAt` or `archivedAt` isn't always refused, so
-the API won't tell you if you send one by mistake. To archive or restore a record,
-set `isArchived`.
+The resource pages mark some fields read only or server-managed. BuildingSwell sets
+them, so leave them out of a write. Most writes don't refuse them, though, and a
+value you send can be stored or can break the call:
+
+- A create that sends `createdAt` or `updatedAt` stores the value as sent, on most
+  resources.
+- A `PATCH` that sends `createdAt` or `archivedAt` stores the value as sent, on
+  most resources.
+- A `PATCH` that sends `id` or `updatedAt` fails with `500` on resources whose
+  `PATCH` takes them, such as projects and trucks.
+- Work sessions refuse `createdAt` and `updatedAt`, on a create and on a `PATCH`,
+  with `400 "Invalid input"`.
+
+To archive or restore a record, set `isArchived`, never `archivedAt`.
 
 ## When your filter is too long for a URL
 

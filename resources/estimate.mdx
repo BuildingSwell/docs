@@ -138,7 +138,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/estimate/<estimateId>/budget/
   -d '{ "target": { "lineId": "<lineId>" }, "deliverableId": "<deliverableId>", "hours": 6 }'
 ```
 
-It answers `201` with `{ "value": <link> }`. The link has `id`, `estimateId`, `lineId`, `groupScope`, `groupCostCode`, `deliverableId`, `hours`, `material`, `amount`, `createdAt` and `updatedAt`; a figure you left out is `null`.
+It answers `201` with `{ "value": <link> }`. The link has `id`, `estimateId`, `lineId`, `groupScope`, `groupCostCode`, `deliverableId`, `hours`, `material`, `amount`, `createdAt` and `updatedAt`; a figure you left out is `null`. A group target is stored trimmed and lower-cased, so the group `Lobby` comes back as `groupScope` `lobby`.
 
 ### Read budget totals for several estimates
 

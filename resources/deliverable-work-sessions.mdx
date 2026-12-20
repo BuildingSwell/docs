@@ -41,9 +41,9 @@ The properties the API returns for a work session.
 | `description` | string \| null | The note on why the time went where it did. `null` until somebody writes one. Send `null` to clear it. Through `save-day`, an empty text clears it too. |
 | `externalSource` | string \| null | System the session came from, for example `quickbase`. |
 | `externalSync` | string | Sync state for the external system. Defaults to `not synced`. |
-| `metadata` | object \| null | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some sessions carry `null` instead of an object. A write that sends `null` stores `{}`. |
-| `createdAt` | date-time | When the record was created. Server-managed. |
-| `updatedAt` | date-time | When the record last changed. Server-managed. |
+| `metadata` | object \| null | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some sessions carry `null` instead of an object. A create that sends `null` stores an object: `{}`, with the resolved `costCode` when there is one. A `PATCH` merges the object you send into the stored one, one level deep, so a `PATCH` that sends `null` or `{}` leaves `metadata` as it was. |
+| `createdAt` | date-time | When the record was created. Server-managed: a create or `PATCH` that sends it is refused with `400 "Invalid input"`. |
+| `updatedAt` | date-time | When the record last changed. Server-managed: a create or `PATCH` that sends it is refused with `400 "Invalid input"`. |
 
 ### `shiftWorkHours`
 
@@ -76,8 +76,9 @@ Two fields are resolved on create when you don't set them, which is usually what
 you want:
 
 - **`shiftWorkHours`** comes from the person's shop shift for `startDate`, with the
-  shop's timezone stamped onto it, when you send `null`. The key itself is required:
-  a create without it is refused with `400`. That timezone is what `breakTimeInSec` anchors
+  shop's timezone stamped onto it, when you send `null`. When the person has no working
+  hours that day, it stays `null`. The key itself is required: a create without it is
+  refused with `400`. That timezone is what `breakTimeInSec` anchors
   break times to, so letting the server fill this in keeps break math correct.
 - **`metadata.costCode`** is resolved from the deliverable, then its station, then
   its ancestors, then the project, then the route. If none of those carry a cost

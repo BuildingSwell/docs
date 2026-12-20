@@ -319,7 +319,7 @@ paths:
       - Projects
       summary: Upsert many projects
       description: |-
-        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`. A row without an `id` is refused with `400 "Exactly one of shopId or projectId is required."`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -413,7 +413,7 @@ paths:
       - Projects
       summary: Upsert a project
       description: |-
-        Insert the project, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the project, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a project that exists, send its stored `identifier` with `name`: without it the call answers `500`.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -646,6 +646,8 @@ paths:
         Apply one set of changes to every stage matching your filter.
 
         The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
+
+        A rename to a name another stage of the department has gives no `409` here: it fails with `500` and changes no stage. `PATCH /stage/{id}` answers `409 "Stage with that name already exists."` for the same clash.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -668,8 +670,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
     put:
@@ -677,7 +677,7 @@ paths:
       - Stages
       summary: Upsert many stages
       description: |-
-        Insert or update many stages in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many stages in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -768,7 +768,7 @@ paths:
       - Stages
       summary: Upsert a stage
       description: |-
-        Insert the stage, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the stage, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -1392,7 +1392,7 @@ paths:
       - Deliverables
       summary: Upsert many deliverables
       description: |-
-        Insert or update many deliverables in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many deliverables in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -1486,7 +1486,7 @@ paths:
       - Deliverables
       summary: Upsert a deliverable
       description: |-
-        Insert the deliverable, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the deliverable, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -2852,7 +2852,7 @@ paths:
       - Work sessions
       summary: Upsert many work sessions
       description: |-
-        Insert or update many work sessions in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many work sessions in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -2943,7 +2943,7 @@ paths:
       - Work sessions
       summary: Upsert a work session
       description: |-
-        Insert the work session, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the work session, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -3425,7 +3425,7 @@ paths:
       - Dependencies
       summary: Upsert many dependencies
       description: |-
-        Insert or update many dependencies in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many dependencies in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -3516,7 +3516,7 @@ paths:
       - Dependencies
       summary: Upsert a dependency
       description: |-
-        Insert the dependency, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the dependency, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -4065,7 +4065,7 @@ paths:
       - QC
       summary: Upsert many QC inspection sets
       description: |-
-        Insert or update many QC inspection sets in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many QC inspection sets in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -4156,7 +4156,7 @@ paths:
       - QC
       summary: Upsert a QC inspection set
       description: |-
-        Insert the QC inspection set, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the QC inspection set, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -4623,7 +4623,7 @@ paths:
       - People (Workers)
       summary: Upsert many people
       description: |-
-        Insert or update many people in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many people in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
 
         The body takes no `skillIds` or `shiftIds`: a row that sends either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert."`. Set them with `POST /worker` or `PATCH /worker/{id}`.
       parameters:
@@ -4719,7 +4719,7 @@ paths:
       - People (Workers)
       summary: Upsert a person
       description: |-
-        Insert the person, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the person, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
 
         The body takes no `skillIds` or `shiftIds`: sending either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert."`. Set them with `POST /worker` or `PATCH /worker/{id}`.
       parameters:
@@ -6248,7 +6248,7 @@ paths:
       - Codes
       summary: Upsert many cost codes
       description: |-
-        Insert or update many cost codes in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many cost codes in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
 
         Matching is by `id`, not by `code`. An entry whose `code` is already taken by a different id is rejected with `409`, so this is not a way to reseed a list from code values alone.
       parameters:
@@ -6344,7 +6344,7 @@ paths:
       - Codes
       summary: Upsert a cost code
       description: |-
-        Insert the cost code, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the cost code, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
 
         Matching is by `id`, the one in the path. If the `code` you send already belongs to a different entry, the request is rejected with `409`.
       parameters:
@@ -6615,7 +6615,7 @@ paths:
       - Codes
       summary: Upsert many union codes
       description: |-
-        Insert or update many union codes in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many union codes in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
 
         Matching is by `id`, not by `code`. An entry whose `code` is already taken by a different id is rejected with `409`, so this is not a way to reseed a list from code values alone.
       parameters:
@@ -6711,7 +6711,7 @@ paths:
       - Codes
       summary: Upsert a union code
       description: |-
-        Insert the union code, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the union code, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
 
         Matching is by `id`, the one in the path. If the `code` you send already belongs to a different entry, the request is rejected with `409`.
       parameters:
@@ -6982,7 +6982,7 @@ paths:
       - Codes
       summary: Upsert many per diem codes
       description: |-
-        Insert or update many per diem codes in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many per diem codes in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
 
         Matching is by `id`, not by `code`. An entry whose `code` is already taken by a different id is rejected with `409`, so this is not a way to reseed a list from code values alone.
       parameters:
@@ -7078,7 +7078,7 @@ paths:
       - Codes
       summary: Upsert a per diem code
       description: |-
-        Insert the per diem code, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the per diem code, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
 
         Matching is by `id`, the one in the path. If the `code` you send already belongs to a different entry, the request is rejected with `409`.
       parameters:
@@ -7344,7 +7344,7 @@ paths:
       - Roles
       summary: Upsert many roles
       description: |-
-        Insert or update many roles in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many roles in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -7435,7 +7435,7 @@ paths:
       - Roles
       summary: Upsert a role
       description: |-
-        Insert the role, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the role, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -7751,7 +7751,7 @@ paths:
       - Users
       summary: Upsert many users
       description: |-
-        Insert or update many users in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+        Insert or update many users in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -7842,7 +7842,7 @@ paths:
       - Users
       summary: Upsert an user
       description: |-
-        Insert the user, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+        Insert the user, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -8415,7 +8415,7 @@ paths:
                   description: When the order is due. Send a day (`2026-04-15`), stored as midnight of that day in the route's department, or a timestamp, kept as given. `null` sets no due date. A day that doesn't exist, such as `2026-02-31`, is refused with `400`.
       responses:
         '201':
-          description: The new order's context.
+          description: The new order's context, in the shape `GET /concepts/orders/{orderId}/context` answers. It is read the moment the order is made, before the fields that come from the order's dates and project are worked out, so `order.dueDate` is `null`, `order` has no `project`, `order.risk` is `no-risk`, and `rollup.late`, `rollup.atRisk` and `rollup.overdue` are `0`. Read the context again a moment later for those values.
           content:
             application/json:
               schema:
@@ -20252,7 +20252,7 @@ paths:
     delete: {"tags":["QC"],"summary":"Remove a link","description":"Removes a link that touches this entry, and works out both ends' chains again. Needs **Form Entries** update on this entry, read on the other end, and **Linked forms and closure** on.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."},{"name":"linkId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Removed.","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"type":"boolean"}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /qc-inspection:
     get: {"tags":["QC"],"summary":"List an entry's inspections","description":"Reads the inspections of one entry, by `qcInspectionSetV2Id`. This replaces the standard list: it takes no other filters and answers every readable inspection of the entry. Needs **Form Entries** read.","parameters":[{"name":"qcInspectionSetV2Id","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The entry's inspections.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspections":{"type":"array","items":{"$ref":"#/components/schemas/QCInspection"}}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
-    post: {"tags":["QC"],"summary":"Add an inspection to an entry","description":"Adds another inspection to an entry. The caller must be able to see the entry. Needs **Form Entries** create.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["qcTemplateVersionId","quantity"],"properties":{"qcTemplateVersionId":{"type":"string","format":"uuid","description":"A published version of the entry's template."},"qcInspectionSetV2Id":{"type":"string","format":"uuid","description":"The entry the inspection belongs to."},"quantity":{"type":"integer"}}}}}},"responses":{"201":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    post: {"tags":["QC"],"summary":"Add an inspection to an entry","description":"Adds another inspection to an entry. The caller must be able to see the entry. Needs **Form Entries** create.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["qcTemplateVersionId","quantity"],"properties":{"qcTemplateVersionId":{"type":"string","format":"uuid","description":"A published version of the entry's template."},"qcInspectionSetV2Id":{"type":"string","format":"uuid","description":"The entry the inspection belongs to."},"quantity":{"type":"integer","description":"A whole number. A fraction such as `1.5` fails with `500`. `0` and negative numbers are stored as sent."}}}}}},"responses":{"201":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /qc-inspection/count:
     get: {"tags":["QC"],"summary":"Count QC inspections","description":"Count the QC inspections matching your filters.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
     post: {"tags":["QC"],"summary":"Count QC inspections (POST)","description":"Same as `GET /qc-inspection/count`, with the filters in the request body. Use this when your filter is too long for a URL.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
@@ -20262,7 +20262,7 @@ paths:
     post: {"tags":["QC"],"summary":"Group and count QC inspections","description":"Group QC inspections by one or more fields and count each group. Takes the same filters as `POST /qc-inspection/query`. Needs **Form Entries** read.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
   /qc-inspection/{id}:
     get: {"tags":["QC"],"summary":"Get a QC inspection","description":"Fetch one inspection by id. Needs **Form Entries** read.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
-    patch: {"tags":["QC"],"summary":"Save an inspection","description":"Saves answers, comment, quantity, a Pass/Fail result or a submit. A save carrying `passed` records the saving person as reviewer. A save carrying `submittedAt` records the time of the save. A recorded Pass/Fail can't be cleared. Needs **Form Entries** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"passed":{"type":"boolean"},"answers":{"type":"array","items":{"$ref":"#/components/schemas/QCAnswer"}},"comment":{"type":"string"},"qcTemplateVersionId":{"type":"string","format":"uuid"},"reason":{"type":"string","nullable":true},"quantity":{"type":"integer"},"submittedAt":{"type":"string","format":"date-time","description":"Any datetime signals that the inspection is submitted now. The server stores the time of the save."},"locationCapture":{"type":"object","additionalProperties":true},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    patch: {"tags":["QC"],"summary":"Save an inspection","description":"Saves answers, comment, quantity, a Pass/Fail result or a submit. A save carrying `passed` records the saving person as reviewer. A save carrying `submittedAt` records the time of the save. A recorded Pass/Fail can't be cleared. Needs **Form Entries** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"passed":{"type":"boolean"},"answers":{"type":"array","items":{"$ref":"#/components/schemas/QCAnswer"}},"comment":{"type":"string"},"qcTemplateVersionId":{"type":"string","format":"uuid"},"reason":{"type":"string","nullable":true},"quantity":{"type":"integer","description":"A whole number. A fraction such as `1.5` fails with `500`. `0` and negative numbers are stored as sent."},"submittedAt":{"type":"string","format":"date-time","description":"Any datetime signals that the inspection is submitted now. The server stores the time of the save."},"locationCapture":{"type":"object","additionalProperties":true},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
     delete: {"tags":["QC"],"summary":"Delete an inspection","description":"Deletes the inspection and gives its quantity back to the QC step's pending pool. Refused on an approved entry, on an entry waiting for approval and on an inspection that carries approval signatures. A recorded Pass/Fail result is deleted only by an approver of its entry. Needs **Form Entries** delete.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"204":{"description":"Deleted. The response has no body."},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /form-schedules:
     get: {"tags":["QC"],"summary":"List form schedules","description":"List and filter form schedules. Supports pagination, sorting, field selection, search and filters. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"$ref":"#/components/parameters/page"},{"$ref":"#/components/parameters/pageSize"},{"$ref":"#/components/parameters/orderBy"},{"$ref":"#/components/parameters/select"},{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"A page of form schedules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"429":{"$ref":"#/components/responses/RateLimited"}}}
@@ -29076,8 +29076,10 @@ components:
         role:
           type: string
           nullable: true
+          description: The contact's role at its vendor. Stored as `null` when the contact has no `vendorId`.
         isPrimary:
           type: boolean
+          description: Whether this is its vendor's primary contact. Stored as `false` when the contact has no `vendorId`, whatever you send.
         notes:
           type: string
           nullable: true
@@ -29116,8 +29118,10 @@ components:
         role:
           type: string
           nullable: true
+          description: The contact's role at its vendor. Stored as `null` when the contact has no `vendorId`.
         isPrimary:
           type: boolean
+          description: Whether this is its vendor's primary contact. Stored as `false` when the contact has no `vendorId`, whatever you send.
         notes:
           type: string
           nullable: true
@@ -29154,8 +29158,10 @@ components:
         role:
           type: string
           nullable: true
+          description: The contact's role at its vendor. Stored as `null` when the contact has no `vendorId`.
         isPrimary:
           type: boolean
+          description: Whether this is its vendor's primary contact. Stored as `false` when the contact has no `vendorId`, whatever you send.
         notes:
           type: string
           nullable: true
