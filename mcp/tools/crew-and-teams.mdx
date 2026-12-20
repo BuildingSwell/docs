@@ -31,7 +31,7 @@ The Crew and teams group has seven tools that work on crew members (the `worker`
 
 ### An ID is unique, and a name is unique within an ID
 
-Two people can't share a non-blank `customerIdentifier`, and can't share both a `customerIdentifier` and a `name`, compared without regard to case. Archived people count. A row that would clash is refused with a `409`, and the batch stops there. A worker without an identifier is identified by name, so search with `bswl_search_workers` or `bswl_resolve_people` for every name before you create. The clash may be with a person in a department the key can't read, so an empty search doesn't make the conflict wrong.
+Before it creates a worker, the tool looks for a clash. With a non-blank `customerIdentifier`, another person with exactly that identifier is refused with `409 "A worker with this identifier already exists."`. Without one, another person with the same `name`, compared without regard to case, is refused with `409 "A worker with this name already exists."`. A clash the check misses is refused by the database with `409 "Record already exists."`. The batch stops at the refused row. A worker without an identifier is identified by name, so search with `bswl_search_workers` or `bswl_resolve_people` for every name before you create. The clash may be with a person in a department the key can't read, so an empty search doesn't make the conflict wrong.
 
 Before it sends anything, `bswl_create_workers` refuses a batch in which two rows are the same person, and creates nothing (`stopReason` `invalid_batch`):
 

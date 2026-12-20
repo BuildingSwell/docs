@@ -46,17 +46,23 @@ API keys are created in the BuildingSwell app, under **Settings → API Keys**. 
 
 A key carries a role, the same way a user does, and record-level permissions apply
 to it. A call your key is not permitted to make returns `403` with the permissions
-it is short of:
+it is short of, as `<subject>:<action>`. Creating a worker without that permission
+answers:
 
 ```json
 {
   "error": {
-    "message": "Insufficient permissions",
+    "message": "Action 'create' not allowed on worker",
     "code": "FORBIDDEN",
-    "missingPermissions": ["worker.create"]
-  }
+    "requestId": "b0f4c8e2-1f3a-4c19-9d6e-7c8b2a5f1e40",
+    "missingPermissions": ["worker:create"]
+  },
+  "context": {}
 }
 ```
+
+A route that checks access before it reads any record answers `403 "Forbidden"`
+instead, with the same `code` and `missingPermissions`.
 
 Give a key the narrowest role that covers what your integration does. A reporting
 integration that reads timesheets does not need write access to deliverables.

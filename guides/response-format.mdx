@@ -37,7 +37,7 @@ Every error carries the same envelope.
     "details": [
       { "path": "data.stageId", "message": "Required", "code": "invalid_type" }
     ],
-    "missingPermissions": ["worker.create"]
+    "missingPermissions": ["worker:create"]
   },
   "context": {}
 }
@@ -49,7 +49,7 @@ Every error carries the same envelope.
 | `error.code` | Always | Stable machine-readable code. **Branch on this.** |
 | `error.requestId` | Always | Id for the request. Log it, and quote it when you contact support. |
 | `error.details` | Validation failures | One entry per field at fault, with a `path` you can map back to your payload. |
-| `error.missingPermissions` | `403` | Which permissions your key is short of. |
+| `error.missingPermissions` | `403` | Which permissions your key is short of, as `<subject>:<action>`. |
 | `context` | Always | Extra context for the error. Usually empty. |
 
 <Note>

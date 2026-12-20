@@ -113,8 +113,8 @@ curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
 ```
 
 It answers `200`, an event stream whose message carries `result.tools`: 97 tools,
-whatever the key's permissions. A `401 "Unauthorized"` means the key is missing, was
-deleted, or is a SCIM token. A `406` means the `Accept` header doesn't list both
+whatever the key's permissions. A `401 "Unauthorized"` means the key is missing (and the
+request has no signed-in app session), was deleted, or is a SCIM token. A `406` means the `Accept` header doesn't list both
 `application/json` and `text/event-stream`. See [errors and limits](/mcp/errors-and-limits).
 
 ## Related
