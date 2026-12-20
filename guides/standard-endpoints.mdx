@@ -54,7 +54,8 @@ Content-Type: application/json
 ### `PATCH /bulk` needs its filter in the query string
 
 A filter in the request body is not read. Most resources drop it, and
-`PATCH /project/bulk` refuses it with `400 "Unrecognized key(s) in object: 'filter'"`.
+`PATCH /project/bulk`, `PATCH /location/bulk` and `PATCH /document/bulk` refuse it
+with `400 "Unrecognized key(s) in object: 'filter'"`.
 Without a filter in the query string the request fails with `400` and the body
 `{ "error": "No filter provided for updateMany" }`, which is deliberate: it stops you
 updating an entire table by accident. In that one answer `error` is a string, not an
