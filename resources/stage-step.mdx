@@ -292,7 +292,7 @@ curl -X PATCH "https://app.buildingswell.com/api/v2/stage-step/<stepId>" \
   -d '{ "isArchived": false }'
 ```
 
-It answers `200` with `{ "value": ... }`, the step, now last in the chain.
+It answers `200` with `{ "value": ... }`, the step, now last in the chain. The answer's `nextStepId` can still be the one the step had before it was archived: the chain is relinked after the answer is read. `GET /stage-step/<stepId>` shows `null`, the last step's value.
 
 ## In the API
 

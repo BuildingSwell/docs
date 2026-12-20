@@ -91,9 +91,16 @@ What the order gets:
 - The route's material lines, copied, and its documents, added as each document's sharing mode says.
 - A link back to the route in `originTemplateId`, which a later apply uses.
 
-The call answers `201` with the order's context, the same body as
-`GET /concepts/orders/<orderId>/context`. This is what that read answers for an order
-started from the route "Electrical rack" on main, shortened:
+The call answers `201` with the order's context, in the shape
+`GET /concepts/orders/<orderId>/context` answers. The 201 body is read the moment the
+order is made, usually before BuildingSwell has worked out the values that come from
+the order's computed fields. So in it `dueDate` can be `null` even when you sent one,
+the order can lack `project`, `departmentId` and `assignedWorkers`, `risk` can be
+`no-risk`, and the rollup's `late`, `atRisk`, `overdue`, `currentPhases` and
+`currentStages`, and `blocked`, can be empty. Read `GET /concepts/orders/<orderId>/context` a moment later for those
+values.
+This is what that read answers for an order started from the route "Electrical rack"
+on main, shortened:
 
 ```json
 {
@@ -129,8 +136,8 @@ started from the route "Electrical rack" on main, shortened:
 }
 ```
 
-Your new order has not started, so its `status`, `progressPercent` and `risk` read as a
-fresh order's. That example is an older order with work on it, so `blocked` is left empty
+Your new order has not started, so once the context is worked out its `status`,
+`progressPercent` and `risk` read as a fresh order's. That example is an older order with work on it, so `blocked` is left empty
 there. [Order](/concepts/order#read-where-an-order-stands) explains every field.
 
 <Warning>

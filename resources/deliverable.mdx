@@ -8,7 +8,7 @@ domain concept it represents, from an order at the top down to a single step.
 
 **Search columns:** `name`, `identifier`
 
-Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints).
+Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints). `PUT /deliverable/<id>` on a deliverable that exists still takes a create body: send its stored `identifier`, or the call answers `500`.
 
 <Warning>
   These raw endpoints do not enforce the concept rules. A `step` under an `order`,
@@ -78,9 +78,9 @@ Twelve concepts share this one model.
 | `template-phase` | root | Reusable phase header, mostly used inside routes. |
 | `phase` | container | Groups work under an order, route, phase, or component. May link a route. |
 | `component` | container | Quantity-bearing sub-assembly, nesting the same way a phase does. |
-| `stage` | work node | A department work station. Must link a [stage](/resources/stage) through `data.stageId`. |
-| `step` | leaf | A unit of work. Must sit under a `stage`. |
-| `qcstep` | leaf | A QC gate. Must sit under a `stage`, and needs `data.qcTemplateId`. |
+| `stage` | work node | A department work station, linked to a [stage](/resources/stage) through `data.stageId`. `POST /concepts/deliverables` links one, from `data.stageId` or by name in the department, and refuses a stage it can't link; `POST /deliverable` doesn't require the link. |
+| `step` | leaf | A unit of work, under a `stage`. `POST /concepts/deliverables` refuses any other parent; `POST /deliverable` doesn't check. |
+| `qcstep` | leaf | A QC gate, under a `stage`, with its QC form in `data.qcTemplateId`. `POST /concepts/deliverables` refuses any other parent and a missing form; `POST /deliverable` checks neither. |
 
 ### Custom property values
 
@@ -94,7 +94,7 @@ Orders store catalog-defined values at `data.properties.<key>`. Nonempty propert
 | `endDate` | date-time | Scheduled finish. |
 
 <Note>
-  This is the stored shape, returned by `GET`. You do not write it directly: it is the result of the schedule action endpoints, whose request bodies use a different shape with epoch-second times.
+  This is the stored shape, returned by `GET`. The usual way to set it is the schedule action endpoints, whose request bodies use a different shape with epoch-second times. A `PATCH /deliverable/{id}` that sends `schedule` in this shape also writes it and reschedules from it, and a `schedule` of `null` there is ignored.
 </Note>
 
 ### `progress`
@@ -408,8 +408,7 @@ Works on an `order`, `phase` or `component`. `routeId` defaults to the node's ro
 Needs `deliverable` update. The preview's refusals:
 
 - `403 "Action 'update' not allowed on deliverable"`, for a role with no `deliverable` update, and `403 "Access denied: 'update' not permitted on this deliverable"`, for a node your role can't update. Only the preview checks update before the lookup, so a row-limited role gets `403` for an id outside its rows, never `404`. The preview's `404` and `400` texts follow.
-- `404 "Deliverable not found"`, when the node isn't found.
-- `404 "Deliverable or template deliverable not found"`, when the `routeId` doesn't exist.
+- `404 "Deliverable not found"`, when the node isn't found, and when the `routeId` doesn't exist.
 - `400 "\"<routeId>\" is not a route."`, when the `routeId` is not a route.
 - `400 "A route can only be applied to an order, phase, or component."`
 - `400 "This item has no route to apply."`
