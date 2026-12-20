@@ -3,7 +3,7 @@ title: "Import workspaces tools"
 description: "The MCP tools that read a document into tables, reshape them and bind one table into an import draft: their arguments, the API calls behind them, the permissions they need and what they refuse."
 ---
 
-The Import workspaces group has seven tools that work on an import workspace, the tables read from a draft's files: `bswl_create_import_workspace`, `bswl_read_import_workspace`, `bswl_read_import_workspace_table`, `bswl_derive_import_workspace_table`, `bswl_edit_import_workspace_table`, `bswl_bind_import_workspace_table` and `bswl_map_import_workspace_columns`. Two read, four write and `bswl_map_import_workspace_columns` only answers a column map and saves nothing, though clients list it as a write. The four writes are draft writes: they save a workspace or a draft a person is still correcting, and none of them writes a record outside it. A bind ends in an import draft, and [`bswl_commit_import_draft`](/mcp/tools/imports) is the write that counts.
+The Import workspaces group has seven tools that work on an import workspace, the tables read from a draft's files: `bswl_create_import_workspace`, `bswl_read_import_workspace`, `bswl_read_import_workspace_table`, `bswl_derive_import_workspace_table`, `bswl_edit_import_workspace_table`, `bswl_bind_import_workspace_table` and `bswl_map_import_workspace_columns`. Two read and five are listed as draft writes. `bswl_map_import_workspace_columns` is one of the five, though it only answers a column map and saves nothing. The other four save a workspace or a draft a person is still correcting, and none of them writes a record outside it. A bind ends in an import draft, and [`bswl_commit_import_draft`](/mcp/tools/imports) is the write that counts.
 
 ## Words we use
 
