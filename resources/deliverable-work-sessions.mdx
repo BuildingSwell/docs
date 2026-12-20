@@ -35,7 +35,7 @@ The properties the API returns for a work session.
 | `rawStart` | date-time \| null | Original start preserved when that boundary is processed. Read-only. |
 | `rawEnd` | date-time \| null | Original end preserved when that boundary is processed. Read-only. |
 | `isEdited` | boolean | `true` when someone has edited the session by hand. Defaults to `false`. |
-| `lastUpdatedBy` | UUID \| null | Who last changed the session. A write that names it stores the calling user's id, whatever value it sends. |
+| `lastUpdatedBy` | UUID \| null | Who last changed the session. A write that names it stores the calling user's id, whatever value it sends, or `null` when the call has no user. |
 | `shiftWorkHours` | object \| null | The shift the record was worked against. Break times are local wall-clock, not UTC. **Required on create**: send `null` to have it filled from the person's shift. |
 | `breakTimeInSec` | integer \| null | Unpaid break seconds that fall inside this record's start/end window. The database derives it whenever the record is written, from `startDate`, `endDate`, and `shiftWorkHours`. Read-only: it cannot be written, and it is `0` while the record is still open. |
 | `description` | string \| null | The note on why the time went where it did. `null` until somebody writes one. Send `null` to clear it. Through `save-day`, an empty text clears it too. |

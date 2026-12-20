@@ -22678,7 +22678,7 @@ components:
         lastUpdatedBy:
           type: string
           format: uuid
-          description: Who last changed the session. A body that names it gets the calling user's id, whatever value it sends; a body without it leaves the stored value alone.
+          description: Who last changed the session. A body that names it gets the calling user's id (or `null` when the call has no user), whatever value it sends; a body without it leaves the stored value alone.
           nullable: true
         shiftWorkHours:
           type: object
@@ -22781,7 +22781,7 @@ components:
         lastUpdatedBy:
           type: string
           format: uuid
-          description: Who last changed the session. A body that names it gets the calling user's id, whatever value it sends; a body without it leaves the stored value alone.
+          description: Who last changed the session. A body that names it gets the calling user's id (or `null` when the call has no user), whatever value it sends; a body without it leaves the stored value alone.
           nullable: true
         shiftWorkHours:
           type: object

@@ -51,8 +51,8 @@ The properties the API returns for a deliverable. A response can carry a few mor
 | `rootParentId` | UUID \| null | Root of this node's tree. An `order`, a `field_request` and an `estimate` point at themselves. A `route`, an `overhead`, a `template-phase` and a `group` have `null`. Every other node carries its root's id. |
 | `originTemplateId` | UUID \| null | Route or template this node was built from. |
 | `cycleTimeSec` | integer | Cycle time per unit, in seconds. Defaults to `0`, except that the first step created under a stage with a cycle time, with `cycleTimeSec` and `originTemplateId` left out, takes the stage's `cycleTimeSec`, `durationSec` and `peopleNum`. |
-| `durationSec` | integer | Total duration, in seconds. Defaults to `0`. |
-| `peopleNum` | integer | How many people the node is planned for. Defaults to `1`. |
+| `durationSec` | integer | Total duration, in seconds. Defaults to `0`, except for the first step under a stage (see `cycleTimeSec`). |
+| `peopleNum` | integer | How many people the node is planned for. Defaults to `1`. The first step under a stage (see `cycleTimeSec`) takes the stage's `peopleNum` unless you send more than `1`. |
 | `data` | object | Per-concept fields. Which keys apply depends on `type`: a stage node needs `stageId`, an order needs `projectId`, and so on. See the domain concepts guide for the full table. |
 | `costCode` | string \| null | Cost code. Stored as sent, as a plain string: it isn't trimmed, an empty string is accepted, and it isn't validated against the [cost code list](/resources/codes). |
 | `schedule` | object \| null | Scheduled window for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. A `group` carries the window its delivery trip gives it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Set it through the schedule action endpoints; a `PATCH` that sends `schedule` also writes it and reschedules from it. |

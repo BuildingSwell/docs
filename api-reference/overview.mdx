@@ -55,8 +55,9 @@ endpoint, it is written up once:
 
 ## Reading the field tables
 
-- **Read-only** fields are returned but ignored on write. `computed` on a
-  deliverable is the largest example.
+- **Read-only** fields are set by BuildingSwell: leave them out of a write. A
+  write that sends one isn't always refused, so the API won't tell you if you send
+  one by mistake (see [Fields BuildingSwell sets](/guides/standard-endpoints#fields-buildingswell-sets)).
 - **Required on create** marks the few fields you must send. Everything else falls
   back to a default.
 - A type of `string | null` means the field can hold `null`. That is different from
