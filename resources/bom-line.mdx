@@ -29,7 +29,7 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `scaling` | string | `per_unit`, `per_order`. Optional on create; see constraints below. |
 | `outputPerUnit` | decimal string \| null | Optional on create; see constraints below. |
 | `quantity` | decimal string \| null | Optional on create; see constraints below. |
-| `quantityActual` | decimal string | Optional on create; see constraints below. |
+| `quantityActual` | decimal string | What has been used. Written by production, not by create or edit: a call that sets it to anything but its current value (0 on a new row) is refused `400 "Used can't be set directly. Record it from production (complete the stage, or record a count for materials that don't draw stock)."` |
 | `unitMeasureId` | uuid \| null | Optional on create; see constraints below. |
 | `poNumber` | string \| null | Optional on create; see constraints below. |
 | `subOrderRef` | string \| null | Optional on create; see constraints below. |

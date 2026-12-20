@@ -37,9 +37,9 @@ The properties the API returns for a department.
 | `sessionChainingEnabled` | boolean | Department switch. |
 | `outOfSequenceWorkerStageAssignmentEnabled` | boolean | Department switch. |
 | `autoCheckOutEnabled` | boolean | Department switch. |
-| `autoCheckOutTime` | string \| null | `HH:mm` from `00:00` to `23:59`; a seconds part is accepted. |
+| `autoCheckOutTime` | string \| null | `HH:mm` from `00:00` to `23:59`; a seconds part is accepted. A time sent as `17:00` is returned as `17:00:00`. |
 | `payCycle` | string | `weekly` or `bi-weekly`. |
-| `payCycleStartDate` | string \| null | The first payday, `yyyy-MM-dd`. |
+| `payCycleStartDate` | date-time \| null | The first payday. Send `yyyy-MM-dd`: a day sent as `2026-01-05` is stored and returned as `2026-01-05T00:00:00.000Z`. |
 | `checkInBeforeShiftStartGracePeriodInSec`, `checkInAfterShiftStartGracePeriodInSec`, `checkOutBeforeShiftEndGracePeriodInSec`, `checkOutAfterShiftEndGracePeriodInSec` | integer \| null | Grace periods in whole seconds, zero or more. |
 | `deadTimeThreshold` | integer \| null | Whole minutes, zero or more. |
 | `checkInSessionGapThresholdInSec` | integer | Whole seconds from 0 to 86,400. |

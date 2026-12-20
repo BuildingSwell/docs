@@ -439,7 +439,7 @@ Among them:
 | `id` | UUID | Unique id. |
 | `qcInspectionSetV2Id` | UUID \| null | The set the inspection belongs to. |
 | `qcTemplateVersionId` | UUID | The template version it was filled on. |
-| `answers` | object[] | One per question: `questionId`, `options` (each `optionId` and `value`), `rows`, `images` (each `key`, `name` and an optional `uploadedAt`) and `signature` (`{ key }`). Who uploaded a photo comes from the session. |
+| `answers` | object[] \| null | `null` until a save sends answers. One per question: `questionId`, `options` (each `optionId` and `value`), `rows`, `images` (each `key`, `name` and an optional `uploadedAt`) and `signature` (`{ key }`). Who uploaded a photo comes from the session. |
 | `passed` | boolean \| null | The Pass/Fail result. Once recorded it can be switched: a write takes only `true` or `false` and can't clear it. An approver's reopen of the set clears it. |
 | `quantity` | number | How many units were inspected. |
 | `comment`, `reason` | string \| null | Free text. |
