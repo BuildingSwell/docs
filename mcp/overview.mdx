@@ -50,7 +50,7 @@ acts as the key's identity, in the key's organization, with the key's role.
 401 "Unauthorized"
 ```
 
-- A request with no key, or with a key that no longer exists, is refused before any MCP message is read.
+- A request with no key and no signed-in app session, or with a key that no longer exists, is refused before any MCP message is read.
 - A SCIM token is refused the same way, here as everywhere outside the SCIM routes.
 - The organization is always the key's. A tool argument never chooses it: `accountLabel`, which some clients send on tool calls, is dropped before the tool sees the call.
 - Changing or deleting the key takes effect on the client's next request.
@@ -225,8 +225,8 @@ curl "https://app.buildingswell.com/api/v2/mcp" \
 
 | You want to | Call | Permission | Refused with |
 | ----------- | ---- | ---------- | ------------ |
-| Send an MCP message: `initialize`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`, `resources/list`, `resources/read` or a notification | `POST /api/v2/mcp`, with `Accept: application/json, text/event-stream` | An API key in `X-API-Key`. Each tool call needs what it reads or writes. | `429 "Too Many Requests"`, `401 "Unauthorized"`, `400` for a body over the size limits, `400` with JSON-RPC error `-32700` for a body that isn't a JSON-RPC message, `406 "Not Acceptable: Client must accept both application/json and text/event-stream"`, `415 "Unsupported Media Type: Content-Type must be application/json"` |
-| Open a stream from the server | `GET /api/v2/mcp` | An API key, like any request. | `405 "Method not allowed."` with JSON-RPC error `-32000`. It never answers `200`. |
+| Send an MCP message: `initialize`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`, `resources/list`, `resources/read` or a notification | `POST /api/v2/mcp`, with `Accept: application/json, text/event-stream` | An API key in `X-API-Key`. Each tool call needs what it reads or writes. | `429 "Too Many Requests"`, `401 "Unauthorized"`, `413` for a body over 10 MB, `400` for arrays or objects over the size limits, `400` in the API's error envelope for a body that isn't valid JSON, `400` with JSON-RPC error `-32700` for valid JSON that isn't a JSON-RPC message, `406 "Not Acceptable: Client must accept both application/json and text/event-stream"`, `415 "Unsupported Media Type: Content-Type must be application/json"` |
+| Open a stream from the server | `GET /api/v2/mcp` | None: it always answers `405`. An unknown key is refused with `401` first. | `405 "Method not allowed."` with JSON-RPC error `-32000`. It never answers `200`. |
 
 ## Related
 

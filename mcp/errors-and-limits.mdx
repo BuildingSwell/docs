@@ -71,11 +71,13 @@ assume the write failed. That happens when:
 | When | Answer |
 | ---- | ------ |
 | Over the key's rate limit | `429 "Too Many Requests"` |
-| No key, an unknown key or a SCIM token | `401 "Unauthorized"` |
-| A body over the size limits | `400` |
+| No key and no signed-in app session, an unknown key or a SCIM token | `401 "Unauthorized"` |
+| A body over 10 MB | `413`, in the API's error envelope |
+| Arrays or objects over the size limits | `400` |
+| A body that isn't valid JSON | `400`, in the API's error envelope (`code` `BAD_REQUEST`) |
 | `Accept` doesn't list both `application/json` and `text/event-stream` | `406`, JSON-RPC error `-32000 "Not Acceptable: Client must accept both application/json and text/event-stream"` |
 | `Content-Type` isn't `application/json` | `415`, JSON-RPC error `-32000 "Unsupported Media Type: Content-Type must be application/json"` |
-| A body that isn't a JSON-RPC message | `400`, JSON-RPC error `-32700` |
+| Valid JSON that isn't a JSON-RPC message | `400`, JSON-RPC error `-32700` |
 | `GET /api/v2/mcp` | `405`, JSON-RPC error `-32000 "Method not allowed."` |
 
 A request that carries only notifications answers `202` with no body.

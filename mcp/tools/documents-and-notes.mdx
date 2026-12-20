@@ -11,7 +11,7 @@ The Documents and notes group has two tools, and both read: `bswl_query_document
 | ---------- | ---------- | ----- |
 | `document` record | **Document** | One record in the organization's Documents Hub. It names a file or a URL through its current version. |
 | `items[].hasFile` | not shown | `true` when the document has a current version, or has versions that are all archived. |
-| `items[].order` | **Linked to** | The first deliverable the document is attached to, as `id` and `name`. The item's own `bswlPath` and `bswlUrl` point at that first order. |
+| `items[].order` | **Linked to** | The first deliverable the document is attached to, as `id` and `name`. The item's own `bswlPath` and `bswlUrl` point at that first order. Left out, with `bswlPath` and `bswlUrl`, when the document is attached to no deliverable. |
 | `items[].alsoAttachedTo` | **Linked to** | The ids of every other deliverable the document is attached to. Left out when there is none. |
 | `items[].copyMode` | **Include a copy**, **Reference this document** | `copy` or `reference`: what happens to the document when its order is duplicated or a route is applied. Left out when the document has none. |
 | `note` record | not shown | The note on one deliverable. A deliverable has at most one note. |
