@@ -159,7 +159,7 @@ curl -X PATCH "https://app.buildingswell.com/api/v2/project/<id>" \
 
 ### Update many records at once
 
-The filter goes in the query string. A filter in the body is ignored:
+The filter goes in the query string. Most resources ignore a filter in the body, and `PATCH /project/bulk`, `/location/bulk` and `/document/bulk` refuse it with `400` (see [standard endpoints](/guides/standard-endpoints)):
 
 ```bash
 curl -X PATCH "https://app.buildingswell.com/api/v2/deliverable/bulk?type=step" \
