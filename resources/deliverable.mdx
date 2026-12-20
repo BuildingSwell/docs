@@ -8,7 +8,7 @@ domain concept it represents, from an order at the top down to a single step.
 
 **Search columns:** `name`, `identifier`
 
-Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints).
+Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints). `PUT /deliverable/<id>` on a deliverable that exists still takes a create body: send its stored `identifier`, or the call answers `500`.
 
 <Warning>
   These raw endpoints do not enforce the concept rules. A `step` under an `order`,
