@@ -20,7 +20,7 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `isArchived` | boolean | Optional on create; see constraints below. |
 | `archivedAt` | date-time \| null | Read-only. |
 | `name` | string | Required on create. |
-| `identifier` | string | Optional on create; see constraints below. |
+| `identifier` | string \| null | Optional on create; see constraints below. `null` on the default units every organization starts with, and on older units. |
 | `shortName` | string | Required on create. |
 
 Both `name` and `shortName` are required. Reference a unit by its ID from items, BOM lines, delivery lines, and numeric [custom properties](/resources/custom-property). Archiving preserves existing references.

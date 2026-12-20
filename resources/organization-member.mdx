@@ -67,6 +67,8 @@ Resend it if the first one was missed:
 POST /organization-member/<id>/invite/resend
 ```
 
+The email goes out from a background task, so the call answers `202` with `{ "jobActivityId": "<id>" }`, the id of that task. An id that is not a member of your organization is refused with `404 "Member not found in organization."`, and a user with no invitation with `404 "User invitation not found."`. A deactivated user is refused with `400 "This user is deactivated. Reactivate them to resend the invitation."`.
+
 ## Crew link
 
 A user's crew link joins their login to one [person](/resources/worker). A login holds at most one person, and a person is held by at most one active login. The member read answers it as `appUserWorker` and `worker`. Link or unlink with `workerId` on `PATCH /organization-member/<id>`, or use the [crew link](/resources/crew-link) calls. A `PATCH /organization-member/bulk` that sets a `workerId` for more than one member is refused with `400 "A crew member can be linked to one user only."`; unlinking with `workerId: null` works for any number.

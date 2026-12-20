@@ -21,8 +21,8 @@ Reads and writes come back wrapped, so you always know where to look for the dat
 Send an array of one if you want the shape to stay predictable across batch sizes.
 
 Several write endpoints return `204` with no body at all: the schedule and progress
-actions, reorder, work-session save and stop, and the user deactivate, reactivate,
-and invite-resend calls. Re-read the record when you need its new state.
+actions, reorder, work-session save and stop, and the user deactivate and reactivate
+calls. Re-read the record when you need its new state.
 
 ## Errors
 

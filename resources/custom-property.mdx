@@ -30,11 +30,9 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 
 ## Availability
 
-<Warning>
-  Your organization must have `customPropertiesEnabled` enabled. Catalog requests return `403` when it is disabled. In the current API, order writes containing `data.properties` still succeed but silently discard those incoming values when the flag is off. Existing stored values are preserved. Confirm enablement and read back a test write before relying on property writes.
-</Warning>
+Custom properties are on for every organization: no setting turns them off, and no `/custom-property` call or `data.properties` write is refused for one.
 
-API-key permissions must also allow the catalog or deliverable operation you are performing. Enabling the feature does not grant permissions.
+API-key permissions must allow the catalog or deliverable operation you are performing.
 
 ## Create a definition
 
