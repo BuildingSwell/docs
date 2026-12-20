@@ -93,10 +93,12 @@ What the order gets:
 
 The call answers `201` with the order's context, in the shape
 `GET /concepts/orders/<orderId>/context` answers. The 201 body is read the moment the
-order is made, before BuildingSwell works out the fields that come from the order's
-dates and project. In it `dueDate` is `null` even when you sent one, the order has no
-`project`, `risk` is `no-risk`, and the rollup's `late`, `atRisk` and `overdue` are
-`0`. Read `GET /concepts/orders/<orderId>/context` a moment later for those values.
+order is made, usually before BuildingSwell has worked out the values that come from
+the order's computed fields. So in it `dueDate` can be `null` even when you sent one,
+the order can lack `project`, `departmentId` and `assignedWorkers`, `risk` can be
+`no-risk`, and the rollup's `late`, `atRisk`, `overdue`, `currentPhases` and `blocked`
+can be empty. Read `GET /concepts/orders/<orderId>/context` a moment later for those
+values.
 This is what that read answers for an order started from the route "Electrical rack"
 on main, shortened:
 

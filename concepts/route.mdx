@@ -293,7 +293,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/concepts/orders/from-route" \
 It answers `201` with the order's context, in the shape
 [Read where an order stands](/concepts/order#read-where-an-order-stands) shows. The 201
 body is read the moment the order is made, so its `dueDate`, `project`, `risk` and the
-rollup's late and overdue counts aren't worked out yet: read
+rollup's counts may not be worked out yet: read
 `GET /concepts/orders/<orderId>/context` a moment later for them. The order remembers
 the route as `originTemplateId`.
 
