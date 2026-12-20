@@ -23,8 +23,8 @@ endpoints:
 </Note>
 
 They are independent of each other. The same value can exist as a cost code, a
-union code, and a per diem code at the same time, and granting access to one list
-grants nothing on the other two.
+union code, and a per diem code at the same time, and a statement on one list grants
+nothing on the other two.
 
 **Search columns:** `code`, `description`
 
@@ -145,3 +145,8 @@ Each list is its own permission subject: `cost_code`, `union_code`, and
 `per_diem_code`, and access fails closed. A key whose role was never granted a
 list gets `403` on reads of that list, not an empty page. See
 [roles](/resources/role) for how statements are put together.
+
+In the app's role editor, the **Codes** module grants all three lists together,
+with catalog entries (`catalog_entry`). The **Teams** module also grants
+`union_code` read, and `union_code` create and update with Teams create or update.
+No module grants `cost_code` or `per_diem_code` alone.

@@ -287,7 +287,7 @@ paths:
       description: |-
         Apply one set of changes to every project matching your filter.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole table by accident.
+        The filter must be in the **query string**. The body takes only the fields of `ProjectUpdate`: a `filter` in the body is refused with `400 "Unrecognized key(s) in object: 'filter'"`. A request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -305,7 +305,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProjectMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -645,7 +645,7 @@ paths:
       description: |-
         Apply one set of changes to every stage matching your filter.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole table by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -663,7 +663,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/StageMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1360,7 +1360,7 @@ paths:
       description: |-
         Apply one set of changes to every deliverable matching your filter.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole table by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -1378,7 +1378,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeliverableMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2468,8 +2468,16 @@ paths:
             schema:
               $ref: '#/components/schemas/IdBatch'
       responses:
-        '204':
-          description: Restored. The response has no body.
+        '200':
+          description: Restored.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dependenciesLeftArchived:
+                    type: integer
+                    description: How many dependency links between the restored work stayed archived, because restoring them would have made a loop.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2635,7 +2643,7 @@ paths:
       description: |-
         List and filter work sessions. Supports pagination, sorting, field selection, search, filters, and joins.
 
-        This resource has no full-text search columns, so the `search` parameter has no effect. Filter on specific fields instead.
+        This resource has no default search columns, so a plain `search=<term>` fails with a server error. Name the columns (`search=<term>:<column>`) or filter on specific fields instead.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'
@@ -2665,7 +2673,7 @@ paths:
       description: |-
         Create one work session, or several at once by sending an array.
 
-        Leave `shiftWorkHours` out and BuildingSwell fills it from the person's shop shift for `startDate`, stamping the shop timezone onto it. Leave `metadata.costCode` out and it is resolved from the deliverable, then its station, then its ancestors, then the project, then the route; if none of those carry one, the key is left off entirely.
+        `shiftWorkHours` is required: send `null` and BuildingSwell fills it from the person's shop shift for `startDate`, stamping the shop timezone onto it. A body without the key is refused with `400`. Leave `metadata.costCode` out and it is resolved from the deliverable, then its station, then its ancestors, then the project, then the route; if none of those carry one, the key is left off entirely.
 
         One person can hold only one open session per deliverable. A second attempt comes back as `409`.
       requestBody:
@@ -2812,7 +2820,7 @@ paths:
       description: |-
         Apply one set of changes to every work session matching your filter.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole table by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -2830,7 +2838,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeliverableWorkSessionMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3208,9 +3216,9 @@ paths:
       - Dependencies
       summary: List dependencies
       description: |-
-        List and filter dependencies. Supports pagination, sorting, field selection, search, filters, and joins.
+        List and filter dependencies. Supports pagination, sorting, field selection, filters, and joins.
 
-        This resource has no full-text search columns, so the `search` parameter has no effect. Filter on specific fields instead.
+        A dependency's own columns can't be searched: a plain `search=<term>` fails with a server error, and so does `search=<term>:<column>` on any of them. Filter on specific fields instead.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'
@@ -3272,7 +3280,10 @@ paths:
       tags:
       - Dependencies
       summary: Count dependencies
-      description: Count the dependencies matching your filters.
+      description: |-
+        Count the dependencies matching your filters.
+
+        A dependency's own columns can't be searched: a `search` fails as it does on List dependencies. Filter instead.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -3382,7 +3393,7 @@ paths:
       description: |-
         Apply one set of changes to every dependency matching your filter.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole table by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -3400,7 +3411,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeliverableDependencyMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3571,7 +3582,16 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeliverableDependencyListResponse'
+                type: object
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeliverableDependency'
+                    description: Every dependency link in the tree.
+                  totalCount:
+                    type: integer
+                    description: How many links came back.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3725,7 +3745,7 @@ paths:
       tags:
       - Documents
       summary: Archive or restore matching documents
-      description: Set `isArchived` on every document matching the required filter. No other field is accepted.
+      description: 'Set `isArchived` on every document matching the required filter. No other field is accepted. Without a filter in the query string the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -3743,7 +3763,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DocumentMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3841,7 +3861,7 @@ paths:
       description: |-
         List and filter QC inspection sets. Supports pagination, sorting, field selection, search, filters, and joins.
 
-        This resource has no full-text search columns, so the `search` parameter has no effect. Filter on specific fields instead.
+        `search` matches `identifier`, `category`, `subcategory`, the project's name, the deliverable's name and full name, the station's name and the form's name.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'
@@ -4013,7 +4033,7 @@ paths:
       description: |-
         Apply one set of changes to every QC inspection set matching your filter.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole table by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -4031,7 +4051,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/QCInspectionSetMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4571,7 +4591,7 @@ paths:
       description: |-
         Apply one set of changes to every person matching your filter.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole table by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -4589,7 +4609,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkerMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4604,6 +4624,8 @@ paths:
       summary: Upsert many people
       description: |-
         Insert or update many people in one call. `update` is required: it lists the columns to overwrite when a row with a conflicting unique key already exists.
+
+        The body takes no `skillIds` or `shiftIds`: a row that sends either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert."`. Set them with `POST /worker` or `PATCH /worker/{id}`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -4613,7 +4635,7 @@ paths:
             schema:
               type: array
               items:
-                $ref: '#/components/schemas/WorkerCreate'
+                $ref: '#/components/schemas/WorkerUpsert'
       responses:
         '200':
           description: The upserted people.
@@ -4698,6 +4720,8 @@ paths:
       summary: Upsert a person
       description: |-
         Insert the person, or update it when a row with a conflicting unique key already exists. `update` is required and lists which columns to overwrite on conflict.
+
+        The body takes no `skillIds` or `shiftIds`: sending either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert."`. Set them with `POST /worker` or `PATCH /worker/{id}`.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -4706,7 +4730,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WorkerCreate'
+              $ref: '#/components/schemas/WorkerUpsert'
       responses:
         '200':
           description: The upserted person.
@@ -6192,7 +6216,7 @@ paths:
       description: |-
         Apply one set of changes to every cost code matching your filter. This is how you retire a batch of codes at once, with `{ "isActive": false }`.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole list by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole list by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -6210,7 +6234,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CodeMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6559,7 +6583,7 @@ paths:
       description: |-
         Apply one set of changes to every union code matching your filter. This is how you retire a batch of codes at once, with `{ "isActive": false }`.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole list by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole list by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -6577,7 +6601,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CodeMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6926,7 +6950,7 @@ paths:
       description: |-
         Apply one set of changes to every per diem code matching your filter. This is how you retire a batch of codes at once, with `{ "isActive": false }`.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole list by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole list by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -6944,7 +6968,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CodeMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -7288,7 +7312,7 @@ paths:
       description: |-
         Apply one set of changes to every role matching your filter.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole table by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -7306,7 +7330,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/RoleMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -7447,7 +7471,7 @@ paths:
       description: |-
         **Destructive.** Permanently removes the role. This cannot be undone and there is no archive for roles.
 
-        Users assigned to the role keep pointing at an id that no longer resolves, which leaves them without permissions. Move them to another role first with `PATCH /organization-member/{id}`.
+        A role that users still hold is not deleted: the call is refused with `409 "This role is assigned to <n> users. Move those users to another role in Settings > Users before deleting it."`, or `409 "This role is assigned to 1 user. Move that user to another role in Settings > Users before deleting it."` for one user. Move them to another role first with `PATCH /organization-member/{id}`.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -7695,7 +7719,7 @@ paths:
       description: |-
         Apply one set of changes to every user matching your filter.
 
-        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` so you cannot update the whole table by accident.
+        The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -7713,7 +7737,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrganizationMemberMultiResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -7926,11 +7950,22 @@ paths:
       summary: Resend a user invitation
       description: |-
         Send the invitation email again. Useful when the first one was missed and `appUser.status` is still `pending`.
+
+        The email goes out from a background task, so the call answers `202` with the id of that task. An id that is not a member of your organization is refused with `404 "Member not found in organization."`, and a user with no invitation with `404 "User invitation not found."`. A deactivated user is refused with `400 "This user is deactivated. Reactivate them to resend the invitation."`.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
-        '204':
-          description: Sent. The response has no body.
+        '202':
+          description: The email is queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobActivityId:
+                    type: string
+                    format: uuid
+                    description: The background task that sends the email.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -8076,7 +8111,7 @@ paths:
       - Concepts
       summary: Get an order's context
       description: |-
-        One compact object describing where an order stands: the order itself, counts and flags rolled up across its tree, and what is currently blocked.
+        One compact object describing where an order stands: the order itself, counts and flags rolled up across its tree, and the nodes under it that are late, on hold, or at least one whole day past their due date.
       parameters:
       - $ref: '#/components/parameters/id'
       - name: blockedLimit
@@ -8107,7 +8142,7 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ConceptNode'
-                    description: Nodes waiting on something, capped by `blockedLimit`.
+                    description: The nodes under the order that are late, on hold, or at least one whole day past their due date, capped by `blockedLimit`.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -8158,11 +8193,11 @@ paths:
       tags:
       - Concepts
       summary: List stations
-      description: The stations available to link from stage nodes, optionally narrowed to one department.
+      description: The stations available to link from stage nodes, optionally narrowed to one department. It answers at most 200 stations, with no paging and no `hasMore`. For the full list, use `GET /stage`.
       parameters:
       - name: departmentId
         in: query
-        description: Department to filter by. Leave it off for every station.
+        description: Department to filter by. Leave it off for stations of every department, still at most 200.
         schema:
           type: string
           format: uuid
@@ -8294,6 +8329,8 @@ paths:
       summary: Update a deliverable with validation
       description: |-
         Change a node's `name`, `costCode`, or `data` with the same per-concept validation the create endpoint applies.
+
+        An id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found."`, not `404`.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -8328,8 +8365,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '429':
@@ -8341,6 +8376,8 @@ paths:
       summary: Create an order from a route
       description: |-
         Build a new order for a project by applying a route, which brings the route's whole structure with it. This is the normal way to start work that follows a standard process.
+
+        A `routeId` that doesn't exist, or that you can't read, is refused with `400 "Route \"<id>\" not found."`, not `404`.
       requestBody:
         required: true
         content:
@@ -8396,15 +8433,13 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ConceptNode'
-                    description: Nodes waiting on something, up to 25.
+                    description: The nodes under the order that are late, on hold, or at least one whole day past their due date, up to 25.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '429':
@@ -8418,6 +8453,8 @@ paths:
         Add a route's structure underneath an existing `order`, `phase`, or `component`.
 
         Routes compose recursively and are cycle-protected. A route scoped to a department overrides the target's department.
+
+        A node id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found."`, and a `routeId` that names no route with `400 "Route \"<id>\" not found."`. Neither is a `404`.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -8456,8 +8493,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '429':
@@ -8869,7 +8904,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/Item'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -8881,7 +8916,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -9254,7 +9289,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/ItemVendor'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -9266,7 +9301,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -10267,7 +10302,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/BomLine'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10279,7 +10314,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -10653,7 +10688,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/ProductionOutput'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10665,7 +10700,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -11039,7 +11074,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/UnitMeasure'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -11051,7 +11086,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -11425,7 +11460,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/Vendor'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -11437,7 +11472,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -11811,7 +11846,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/PurchaseOrder'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -11823,7 +11858,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -12327,7 +12362,7 @@ paths:
       tags:
       - Purchase order lines
       summary: Archive a purchase order line
-      description: "Archives the line; the row stays. Refused while an open delivery carries it."
+      description: "Archives the line; the row stays. Refused while any delivery that is not cancelled carries it, received ones included: `400 \"This line is on deliveries, so its material, conversion and presence are fixed. Change those deliveries first.\"`."
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -12476,7 +12511,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/PurchaseOrderLine'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -12488,7 +12523,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -13161,7 +13196,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/Location'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -13173,7 +13208,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -13548,7 +13583,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/Delivery'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -13560,7 +13595,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -13934,7 +13969,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/DeliveryLine'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -13946,7 +13981,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -14320,7 +14355,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/Truck'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -14332,7 +14367,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -14706,7 +14741,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/Contact'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -14718,7 +14753,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -15092,7 +15127,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/ProjectContact'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -15104,7 +15139,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -16375,7 +16410,6 @@ paths:
       - $ref: '#/components/parameters/select'
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: 'Requires customPropertiesEnabled. Disabled organizations receive 403. '
     post:
       tags:
       - Custom properties
@@ -16411,8 +16445,8 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: Requires customPropertiesEnabled. Disabled organizations receive 403. Organization property
-        definitions and values on orders. See the resource guide for ownership and lifecycle constraints.
+      description: Organization property definitions and values on orders. See the resource guide for ownership
+        and lifecycle constraints.
       requestBody:
         required: true
         content:
@@ -16451,7 +16485,6 @@ paths:
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/select'
-      description: 'Requires customPropertiesEnabled. Disabled organizations receive 403. '
     patch:
       tags:
       - Custom properties
@@ -16486,7 +16519,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CustomPropertyUpdate'
-      description: 'Requires customPropertiesEnabled. Disabled organizations receive 403. '
     put:
       tags:
       - Custom properties
@@ -16522,13 +16554,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CustomPropertyCreate'
-      description: 'Requires customPropertiesEnabled. Disabled organizations receive 403. '
     delete:
       tags:
       - Custom properties
       summary: Delete a custom property
-      description: Requires customPropertiesEnabled. Disabled organizations receive 403. Archives the record;
-        see the resource guide for restoration and constraints.
+      description: Archives the record; see the resource guide for restoration and constraints.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -16579,7 +16609,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/QueryBody'
-      description: 'Requires customPropertiesEnabled. Disabled organizations receive 403. '
   /custom-property/count:
     get:
       tags:
@@ -16606,7 +16635,6 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: 'Requires customPropertiesEnabled. Disabled organizations receive 403. '
     post:
       tags:
       - Custom properties
@@ -16635,7 +16663,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/QueryBody'
-      description: 'Requires customPropertiesEnabled. Disabled organizations receive 403. '
   /custom-property/group-and-count:
     post:
       tags:
@@ -16662,7 +16689,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GroupAndCountBody'
-      description: 'Requires customPropertiesEnabled. Disabled organizations receive 403. '
   /custom-property/bulk:
     patch:
       tags:
@@ -16681,7 +16707,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/CustomProperty'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/BulkUpdateBadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -16693,7 +16719,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: Requires customPropertiesEnabled. Disabled organizations receive 403. A filter is required.
+      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
       requestBody:
         required: true
         content:
@@ -16736,7 +16762,6 @@ paths:
               type: array
               items:
                 $ref: '#/components/schemas/CustomPropertyCreate'
-      description: 'Requires customPropertiesEnabled. Disabled organizations receive 403. '
   /item/shop-availability:
     get:
       tags:
@@ -17086,7 +17111,7 @@ paths:
                               - used
                       createdItems:
                         type: integer
-                        description: How many new catalog items the call created.
+                        description: How many new items the call created. On an order they are own parts of that order, not catalog items.
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -17198,7 +17223,7 @@ paths:
                               - used
                       createdItems:
                         type: integer
-                        description: How many new catalog items the call created.
+                        description: How many new items the call created. On a route they are own parts of that route, not catalog items.
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -18057,20 +18082,14 @@ paths:
                     type: object
                     properties:
                       used:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
+                        type: integer
+                        description: How many material lines it recorded as used.
                       made:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
+                        type: integer
+                        description: How many part lines it recorded as made.
                       processed:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
+                        type: integer
+                        description: How many processed lines it set to their plan.
                       needsLocation:
                         type: array
                         items:
@@ -18081,6 +18100,8 @@ paths:
                         format: uuid
                       label:
                         type: string
+                        nullable: true
+                        description: The name of the node it recorded from, or `null`.
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -19558,9 +19579,8 @@ paths:
         in: query
         schema:
           type: string
-      description: Requires documentsHubEnabled. Generic reads, permanent DELETE, and archive-state PATCH are
-        available without that flag. Defaults to 100 records, capped at 200. archived=true selects the archived
-        view. Search matches title, number, filename, and uploader.
+      description: Defaults to 100 records, capped at 200. archived=true selects the archived view. Search matches
+        title, number, filename, and uploader.
   /document/hub/bulk-upload:
     post:
       tags:
@@ -19600,8 +19620,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/RateLimited'
-      description: Requires documentsHubEnabled. Register existing storage keys, not multipart file content.
-        Repeated document keys are deduplicated.
+      description: Register existing storage keys, not multipart file content. Repeated document keys are deduplicated.
+        Requires document create permission.
       requestBody:
         required: true
         content:
@@ -19660,8 +19680,6 @@ paths:
         schema:
           type: string
           format: uuid
-      description: Requires documentsHubEnabled. Generic reads, permanent DELETE, and archive-state PATCH are
-        available without that flag.
   /document/{id}/versions:
     post:
       tags:
@@ -19694,8 +19712,7 @@ paths:
         schema:
           type: string
           format: uuid
-      description: Requires documentsHubEnabled. Generic reads, permanent DELETE, and archive-state PATCH are
-        available without that flag. Requires document update permission.
+      description: Requires document update permission.
       requestBody:
         required: true
         content:
@@ -19776,8 +19793,7 @@ paths:
         schema:
           type: string
           format: uuid
-      description: Requires documentsHubEnabled. Generic reads, permanent DELETE, and archive-state PATCH are
-        available without that flag.
+      description: Requires document update permission.
   /document/{id}/versions/{versionId}/set-current:
     post:
       tags:
@@ -19823,8 +19839,7 @@ paths:
         schema:
           type: string
           format: uuid
-      description: Requires documentsHubEnabled. Generic reads, permanent DELETE, and archive-state PATCH are
-        available without that flag.
+      description: Requires document update permission.
   /document/{id}/links:
     post:
       tags:
@@ -19857,8 +19872,9 @@ paths:
         schema:
           type: string
           format: uuid
-      description: Requires documentsHubEnabled and permission to read the document and update the target deliverable.
-        The current create route supports deliverable links only.
+      description: Requires permission to read the document and to update the target. Send `entityType` `deliverable`
+        with the target's id in `entityId`. An id that belongs to an inbound delivery attaches the document to that
+        delivery instead, and then the permission needed is delivery update.
       requestBody:
         required: true
         content:
@@ -20061,8 +20077,6 @@ paths:
         schema:
           type: string
           format: uuid
-      description: Requires documentsHubEnabled. Generic reads, permanent DELETE, and archive-state PATCH are
-        available without that flag.
   /document/{id}/copy-mode:
     post:
       tags:
@@ -20096,8 +20110,7 @@ paths:
         schema:
           type: string
           format: uuid
-      description: Requires documentsHubEnabled. Generic reads, permanent DELETE, and archive-state PATCH are
-        available without that flag.
+      description: Requires document update permission.
       requestBody:
         required: true
         content:
@@ -20181,7 +20194,7 @@ paths:
   /field-request/{id}/decline:
     post: {"tags":["Field requests"],"summary":"Decline a request","description":"Declines the request with a reason its requester reads. Same permissions as Approve.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["revision","reason"],"properties":{"revision":{"type":"integer","minimum":0,"description":"The request's `revision` as you last read it. A request that changed since is refused with 409."},"reason":{"type":"string","maxLength":2000}}}}}},"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /field-request/decline:
-    post: {"tags":["Field requests"],"summary":"Decline several requests","description":"Declines 1 to 100 requests with one reason, each decided on its own. A request that can't be declined comes back with `declined: false` and the message, and the rest still go. No requester is told. Needs **View requests**, then for each request a place on its roster or **Review requests**.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["requests","reason"],"properties":{"requests":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","required":["id","revision"],"properties":{"id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":0,"description":"The request's `revision` as you last read it. A request that changed since is refused with 409."}}}},"reason":{"type":"string","maxLength":2000}}}}}},"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    post: {"tags":["Field requests"],"summary":"Decline several requests","description":"Declines 1 to 100 requests with one reason, each decided on its own. A request that can't be declined comes back with `declined: false` and the message, and the rest still go. No requester is told. Needs **View requests**, then for each request a place on its roster or **Review requests**.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["requests","reason"],"properties":{"requests":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","required":["id","revision"],"properties":{"id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":0,"description":"The request's `revision` as you last read it. A request that changed since is refused with 409."}}}},"reason":{"type":"string","maxLength":2000}}}}}},"responses":{"200":{"description":"One result per request, in the order sent.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"array","items":{"type":"object","required":["id","declined"],"properties":{"id":{"type":"string","format":"uuid"},"declined":{"type":"boolean","description":"`true` when the call declined the request."},"message":{"type":"string","description":"Why the request wasn't declined. Present only when `declined` is `false`."}}}}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
   /field-request/{id}/request:
     patch: {"tags":["Field requests"],"summary":"Edit a request as a reviewer","description":"Saves the request's name, needed-by day, properties or route. A save that changes nothing writes nothing. Same permissions as Approve.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["revision","fields"],"properties":{"revision":{"type":"integer","minimum":0,"description":"The request's `revision` as you last read it. A request that changed since is refused with 409."},"fields":{"type":"object","additionalProperties":false,"description":"At least one is sent on a save. An unknown key is refused with 400.","properties":{"name":{"type":"string","maxLength":1000},"neededBy":{"type":"string","maxLength":40,"nullable":true},"properties":{"type":"object","additionalProperties":true,"description":"Custom property values by property key, at most 50."},"routeTemplateId":{"type":"string","format":"uuid"}}},"timeZone":{"type":"string","minLength":1,"maxLength":64,"description":"IANA time zone, for example `America/Chicago`. It decides which midnight the needed-by day is saved at."}}}}}},"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /field-request/{id}/revoke-requester-access:
@@ -20217,11 +20230,11 @@ paths:
     patch: {"tags":["Estimates"],"summary":"Change a budget link","description":"A field left out stays and `null` clears it. Same permissions as adding lines.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"linkId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"hours":{"type":"number","nullable":true},"material":{"type":"number","nullable":true},"amount":{"type":"number","nullable":true}}}}}},"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
     delete: {"tags":["Estimates"],"summary":"Remove a budget link","description":"Same permissions as adding lines.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"linkId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","properties":{"id":{"type":"string","format":"uuid"}}}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /estimate/budget/totals:
-    get: {"tags":["Estimates"],"summary":"Read budget totals for several estimates","description":"Answers an object keyed by estimate id, with `lineCount` beside the totals. An id that is no estimate, or whose budget the caller may not read, has no key. Needs a signed-in caller.","parameters":[{"in":"query","name":"ids","required":true,"description":"1 to 200 UUIDs, comma-separated or repeated.","schema":{"type":"string"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    get: {"tags":["Estimates"],"summary":"Read budget totals for several estimates","description":"Answers an object keyed by estimate id, with `lineCount` beside the totals. An id that is no estimate, or whose budget the caller may not read, has no key. Needs `deliverable` read on the estimates, which **Manage estimates** or **View budgets** grants (**Orders** once won), plus **Projects** read and **Departments** read. A caller with no `deliverable` read is refused with `403`, unless they hold **Manage estimates**. Of the estimates the caller can read, only those whose budget they may read have a key: **View budgets**, **Manage estimates**, or the estimate's estimator.","parameters":[{"in":"query","name":"ids","required":true,"description":"1 to 200 UUIDs, comma-separated or repeated.","schema":{"type":"string"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
   /estimate/budget/deliverable/{deliverableId}:
     get: {"tags":["Estimates"],"summary":"Read what the budget gives one deliverable","description":"`own` is on the deliverable, `subtree` with everything live under it. Material and amount come back only for a budget reader. Needs a read of the deliverable.","parameters":[{"name":"deliverableId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","properties":{"own":{"type":"object","additionalProperties":true},"subtree":{"type":"object","additionalProperties":true}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /estimate/budget/deliverables:
-    get: {"tags":["Estimates"],"summary":"Read linked hours for several deliverables","description":"Answers `{ own: { hours }, subtree: { hours } }` per deliverable id, hours only. An id the caller can't read has no key.","parameters":[{"in":"query","name":"ids","required":true,"description":"1 to 200 UUIDs, comma-separated or repeated.","schema":{"type":"string"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    get: {"tags":["Estimates"],"summary":"Read linked hours for several deliverables","description":"Answers `{ own: { hours }, subtree: { hours } }` per deliverable id, hours only. An id the caller can't read has no key. Needs `deliverable` read on the deliverables, plus **Projects** read and **Departments** read. A caller with no `deliverable` read is refused with `403`.","parameters":[{"in":"query","name":"ids","required":true,"description":"1 to 200 UUIDs, comma-separated or repeated.","schema":{"type":"string"}}],"responses":{"200":{"description":"Successful response.","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
   /qc-inspection-set/{entryId}/approval:
     get: {"tags":["QC"],"summary":"Read an entry's approval","description":"What the entry screen needs: whether approval is required, the approval state, the lock, the mode, the slots with who holds them, the latest request, its decisions, the evaluation while open, and what the caller may do now. The four `can` answers are affordances; the server judges each again on the write. Needs **Form Entries** read. An entry the caller can't see answers `404`.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."}],"responses":{"200":{"description":"The approval view.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/QCApprovalView"}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /qc-inspection-set/{entryId}/approval/request:
@@ -20969,7 +20982,7 @@ components:
       in: query
       required: true
       description: |-
-        Columns to overwrite when the row already exists. Repeat the parameter for each column: a single comma-separated value is read as one column name and fails at the database. Without the parameter the request is rejected with `400`.
+        Columns to overwrite when the row already exists, named as the API names the fields (`costCode`, not `cost_code`). Repeat the parameter for each column. A comma-separated value or a snake_case name is refused with `400 "Invalid update column"`, and a name that is not a column the call may overwrite, such as `id`, with `400 "Invalid update column '<name>'"`. Without the parameter the request is rejected with `400`.
       schema:
         type: array
         items:
@@ -21900,9 +21913,8 @@ components:
             properties:
               type: object
               additionalProperties: true
-              description: Custom-property values keyed by immutable catalog key, on orders only. Requires customPropertiesEnabled;
-                current disabled writes silently discard this key. Nonempty objects merge; null or {} clears all
-                values.
+              description: Custom-property values keyed by immutable catalog key, on orders only. Nonempty objects
+                merge; null or {} clears all values.
         costCode:
           type: string
           description: |-
@@ -22351,9 +22363,8 @@ components:
             properties:
               type: object
               additionalProperties: true
-              description: Custom-property values keyed by immutable catalog key, on orders only. Requires customPropertiesEnabled;
-                current disabled writes silently discard this key. Nonempty objects merge; null or {} clears all
-                values.
+              description: Custom-property values keyed by immutable catalog key, on orders only. Nonempty objects
+                merge; null or {} clears all values.
         costCode:
           type: string
           description: |-
@@ -22444,9 +22455,8 @@ components:
             properties:
               type: object
               additionalProperties: true
-              description: Custom-property values keyed by immutable catalog key, on orders only. Requires customPropertiesEnabled;
-                current disabled writes silently discard this key. Nonempty objects merge; null or {} clears all
-                values.
+              description: Custom-property values keyed by immutable catalog key, on orders only. Nonempty objects
+                merge; null or {} clears all values.
         costCode:
           type: string
           description: |-
@@ -22636,7 +22646,7 @@ components:
     DeliverableWorkSessionCreate:
       type: object
       description: |-
-        `shiftWorkHours` is required: send `null` (or a shift with no `startTime` or `endTime`) and BuildingSwell fills it from the person's shop shift for `startDate`, stamping the shop timezone onto it. A body without the key is refused with `400`. Leave `metadata.costCode` out and it is resolved from the deliverable, then its station, then its ancestors, then the project, then the route; if none of those carry one, the key is left off entirely.
+        `shiftWorkHours` is required: send `null` and BuildingSwell fills it from the person's shop shift for `startDate`, stamping the shop timezone onto it. A body without the key is refused with `400`. Leave `metadata.costCode` out and it is resolved from the deliverable, then its station, then its ancestors, then the project, then the route; if none of those carry one, the key is left off entirely.
 
         One person can hold only one open session per deliverable. A second attempt comes back as `409`.
       required:
@@ -24163,6 +24173,72 @@ components:
             type: string
             format: uuid
           description: 'Write-only. The person''s shifts as a whole list, at most one per department. Read them from `/worker-relations`. Archive or restore a person on their own, without these lists.'
+        createdAt:
+          type: string
+          format: date-time
+          description: When the record was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the record last changed.
+    WorkerUpsert:
+      type: object
+      description: The body of `PUT /worker/{id}` and of each row of `PUT /worker/bulk`. Only `name` is required. It takes no `skillIds` or `shiftIds`.
+      required:
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique id. This is the value `workerId` refers to elsewhere.
+        name:
+          type: string
+          description: Display name.
+        customerIdentifier:
+          type: string
+          description: |-
+            Your own identifier for this person, for example an employee number. Defaults to an empty string.
+          default: ''
+        teamId:
+          type: string
+          format: uuid
+          description: Team the person belongs to.
+          nullable: true
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+          - terminated
+          description: Employment status.
+          default: active
+        isArchived:
+          type: boolean
+          description: Archived people are hidden from list results unless you ask for them. They are never deleted, so historical ids still resolve. Set this to archive or restore the person.
+          default: false
+        exemptFromAssignments:
+          type: boolean
+          description: '`true` to leave the person out of assignment planning.'
+          default: false
+        unionCode:
+          type: string
+          description: |-
+            Labor or union classification code.
+
+            Stored as a plain string. It is not validated against the union code list, and renaming an entry in that list does not change this value.
+          nullable: true
+        qbBadgeLink:
+          type: string
+          description: QuickBase badge link, used by that integration.
+          nullable: true
+        workerClass:
+          type: string
+          enum:
+          - hourly
+          - salary
+          - temporary
+          description: How payroll counts the person. Only changes which people are included in payroll exports.
+          default: hourly
         createdAt:
           type: string
           format: date-time
@@ -26377,7 +26453,7 @@ components:
           additionalProperties: true
       required:
       - itemId
-      description: Exactly one owner and a positive planned quantity are required. See the resource guide.
+      description: Send `itemId` and exactly one owner, `routeDeliverableId` or `orderDeliverableId`. A route-owned output needs a positive `producedPerUnit`, or it is refused with `400 "A route production output needs a positive quantity produced per unit."`; `quantity` does not stand in for it. An order-owned output may leave `quantity` out when its plan is not known, but a value it sends must be positive. See the resource guide.
     ProductionOutputUpdate:
       type: object
       properties:
@@ -26467,6 +26543,8 @@ components:
           type: string
         identifier:
           type: string
+          nullable: true
+          description: '`null` on the default units every organization starts with, and on older units.'
         shortName:
           type: string
     UnitMeasureCreate:
@@ -29959,6 +30037,19 @@ components:
           format: uuid
           nullable: true
   responses:
+    BulkUpdateBadRequest:
+      description: |-
+        The request failed validation, or its query string named no filter. A request with no filter answers `{ "error": "No filter provided for updateMany" }`: in that answer `error` is a string, not an object with `message`.
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - type: object
+              properties:
+                error:
+                  type: string
+                  description: '`No filter provided for updateMany`'
+            - $ref: '#/components/schemas/Error'
     BadRequest:
       description: |-
         The request was malformed or failed validation. Check `error.details` for the fields at fault.
