@@ -1,5 +1,5 @@
 {
-  "commit": "89788a728acfc66f23e0c661edb556a65ba0e223",
+  "commit": "940fa9738de50bc48b1423ecd23ca5401df5ad55",
   "checkpoint": null,
   "about": "The BuildingSwell/buildingswell commit these pages were last checked against. Each checkpoint's docs PR (docs: checkpoint/<tag>) sets it to that checkpoint's commit, so merging the PR records it; the next pre-release drafts from here. Change it by hand only to restart the docs agent from another commit."
 }

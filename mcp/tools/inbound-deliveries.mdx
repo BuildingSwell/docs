@@ -48,11 +48,12 @@ When the call to the API times out or answers a `5xx`, the result carries `outco
 `bswl_create_inbound_delivery` refuses a create that leaves these open, each with `Nothing was changed.`:
 
 ```text
-Say who the vendor is: vendor (its name or code), or vendor null when the user agreed to a delivery with no vendor. Nothing was changed.
 Say where it is received: receivingLocation (a location's name or code), toAddress for a one-off address, or receivingLocation null when the user agreed to leave it unset. Nothing was changed.
 Give a receiving location or an address, not both. Nothing was changed.
 A delivery needs a name or a PO number. Nothing was changed.
 ```
+
+`vendor` is required: send a name or code, or `null` when the user agreed to a delivery with no vendor. A call that leaves it out is refused by input validation before the tool runs (see [errors and limits](/mcp/errors-and-limits)), and nothing is changed.
 
 ## The tools
 

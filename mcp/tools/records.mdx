@@ -79,7 +79,7 @@ Finds stages by name and optionally by department, sorted by name. Use it before
 
 ### bswl_query_deliverables
 
-Runs a paginated read of `deliverable` records. It reads. It answers compact items by default, with `count`, `hasMore` and `items`. Each item has, among them, `id`, `name`, `identifier`, `type`, `status`, `risk`, `bswlPath`, `projectId` and counts (`currentStageCount`, `workerCount`). With `detail: true` each item also carries `dueDate`, `scheduledEndDate`, `daysOverdue`, `currentPhases`, `currentStageMasterIds` and `assignedWorkers` by name. Archived records are left out unless you send `includeArchived: true` or an `isArchived` filter in `query`. When the compact items do not fit in about 24,000 characters the rest is counted in `omitted` with a note to narrow the query.
+Runs a paginated read of `deliverable` records. It reads. It answers compact items by default, with `count`, `hasMore` and `items`. Each item has, among them, `id`, `name`, `identifier`, `type`, `status`, `risk`, `bswlPath`, `projectId` and counts (`currentStageCount`, `workerCount`). With `detail: true` each item also carries `dueDate`, `scheduledEndDate`, `daysOverdue`, `currentPhases`, `currentStageMasterIds` and `assignedWorkers` by name. Archived records are left out unless `query` carries an `isArchived` filter: send `query: { "isArchived": true }` to read archived ones. `includeArchived: true` is accepted, but it currently gets the same rows as leaving it out. When the compact items do not fit in about 24,000 characters the rest is counted in `omitted` with a note to narrow the query.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -88,7 +88,7 @@ Runs a paginated read of `deliverable` records. It reads. It answers compact ite
 | `rootParentId` | string, optional | Only the tree under this root. |
 | `parentId` | string, optional | Only direct children of this node. |
 | `projectId` | string, optional | Only work of this project (`computed.projectId`). |
-| `includeArchived` | boolean, optional | Include archived records. |
+| `includeArchived` | boolean, optional | Accepted, but currently has no effect: archived records are left out unless `query` carries an `isArchived` filter. |
 | `page`, `pageSize`, `orderBy` | optional | Page 1, `pageSize` 25 (1 to 100) and `updatedAt:desc` when left out. |
 | `query` | object, optional | A raw query object, such as `{ "filter": "..." }`; the top-level arguments win over it. |
 | `compact`, `detail` | boolean, optional | `compact` is `true` by default; `detail` adds the fields above. |
@@ -104,12 +104,12 @@ Reads the tree under a root `deliverable` as a flat list of compact nodes that k
 
 ### bswl_query_projects
 
-Runs a paginated read of projects. It reads. It answers the `project` read as it came, with `bswlPath` added to each row. Archived projects are left out unless you send `includeArchived: true` or an `isArchived` filter in `query`.
+Runs a paginated read of projects. It reads. It answers the `project` read as it came, with `bswlPath` added to each row. Archived projects are left out unless `query` carries an `isArchived` filter: send `query: { "isArchived": true }` to read archived ones. `includeArchived: true` is accepted, but it currently gets the same rows as leaving it out.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
 | `search` | string, optional | Search text. |
-| `includeArchived` | boolean, optional | Include archived projects. |
+| `includeArchived` | boolean, optional | Accepted, but currently has no effect: archived projects are left out unless `query` carries an `isArchived` filter. |
 | `page`, `pageSize`, `orderBy` | optional | Page 1, `pageSize` 25 (1 to 100) and `updatedAt:desc` when left out. |
 | `query` | object, optional | A raw query object. |
 

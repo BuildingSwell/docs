@@ -26881,7 +26881,7 @@ components:
         number:
           type: string
           nullable: true
-          description: PO number, unique among the shop's live POs whatever the vendor. Blank takes the PO-00012 style number the system mints.
+          description: PO number, unique among the organization's live POs, whatever the vendor or department. Blank takes the PO-00012 style number the system mints.
         lifecycleStatus:
           type: string
           enum:
@@ -26957,7 +26957,7 @@ components:
         number:
           type: string
           nullable: true
-          description: PO number, unique among the shop's live POs whatever the vendor. Blank takes the PO-00012 style number the system mints.
+          description: PO number, unique among the organization's live POs, whatever the vendor or department. Blank takes the PO-00012 style number the system mints.
         lifecycleStatus:
           type: string
           enum:
@@ -27023,7 +27023,7 @@ components:
         number:
           type: string
           nullable: true
-          description: PO number, unique among the shop's live POs whatever the vendor. Blank takes the PO-00012 style number the system mints.
+          description: PO number, unique among the organization's live POs, whatever the vendor or department. Blank takes the PO-00012 style number the system mints.
         lifecycleStatus:
           type: string
           enum:
