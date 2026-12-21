@@ -16,6 +16,15 @@ curl "https://app.buildingswell.com/api/v2/project" \
 
 A missing or invalid key comes back as `401` with `code: "UNAUTHORIZED"`.
 
+The same key in the same header reaches the MCP endpoint at
+`https://app.buildingswell.com/api/v2/mcp`; see
+[Connect an MCP client](/mcp/connect). `/api/v2` and the MCP endpoint never take
+`Authorization: Bearer`. The one place that does is SCIM provisioning at
+`/api/scim/v2`, with a SCIM token instead of an API key; see
+[SCIM user provisioning](/guides/scim-user-provisioning). To see how the work tree
+and its records fit together before your first write, read the
+[concepts overview](/concepts/overview).
+
 ## Keys are scoped to one organization
 
 Your key belongs to a single organization, and every query is filtered to it before
@@ -25,8 +34,7 @@ your own `organizationId` has no effect.
 
 ## Getting a key
 
-API keys are created in the BuildingSwell app, under **Organization settings → API
-keys**. There is no public API for managing keys.
+API keys are created in the BuildingSwell app, under **Settings → API Keys**. There is no public API for managing keys. Your role needs **API Keys** create to make one, and a key can't be given permissions you don't have yourself: the app refuses with `403 "An API key cannot be granted permissions beyond your own."`
 
 <Warning>
   The secret is shown once, when you create the key. It cannot be retrieved
@@ -38,17 +46,30 @@ keys**. There is no public API for managing keys.
 
 A key carries a role, the same way a user does, and record-level permissions apply
 to it. A call your key is not permitted to make returns `403` with the permissions
-it is short of:
+it is short of in `missingPermissions`. Creating a worker without that permission
+answers:
 
 ```json
 {
   "error": {
-    "message": "Insufficient permissions",
+    "message": "Action 'create' not allowed on worker",
     "code": "FORBIDDEN",
-    "missingPermissions": ["worker.create"]
-  }
+    "requestId": "b0f4c8e2-1f3a-4c19-9d6e-7c8b2a5f1e40",
+    "missingPermissions": ["worker:create"]
+  },
+  "context": {}
 }
 ```
+
+A route that checks access before it reads any record answers `403 "Forbidden"`
+instead, with the same `code`. What `missingPermissions` lists depends on the check:
+
+- A refusal on a record lists `<subject>:<action>`, such as `worker:create`.
+- A route that accepts any of several actions joins them with `|`:
+  `<subject>:<action>|<action>`.
+- A route still on an older permission lists that permission's name, such as
+  `User.Read` on the crew-link routes.
+- A route only an administrator can call lists `admin access required`.
 
 Give a key the narrowest role that covers what your integration does. A reporting
 integration that reads timesheets does not need write access to deliverables.

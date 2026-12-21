@@ -91,10 +91,12 @@ branch**; the BUFI page says which pages and which spec files.
    label; no em dashes; nothing a reader needs in a collapsed accordion or a second tab. Each break
    is a P2; a lone typo is a P3.
 5. **Links.** Every link on a changed page opens: inside the site on the preview, outside it with
-   a 200. Code Review ran `npx mint@4.3.164 validate` and `broken-links` on this head; read its
-   result in its review. To run them again yourself, run them in the PR's checkout with no token in
-   their environment, since they read the PR's content: `env -u GH_TOKEN -u GITHUB_TOKEN npx -y
-   mint@4.3.164 broken-links`. An error from either is a P2.
+   a 200, and an in-page link (`#section`) lands on its heading. Code Review ran `npx mint@4.3.164
+   validate` and `broken-links --check-anchors` on this head; read its result in its review. To run
+   them again yourself, run them in the PR's checkout with no token in their environment, since they
+   read the PR's content: `env -u GH_TOKEN -u GITHUB_TOKEN npx -y mint@4.3.164 broken-links
+   --check-anchors`. Without `--check-anchors` it checks only that the page exists, not the heading.
+   An error from either is a P2.
 6. **Examples.** Each request matches its `openapi.yaml` operation (method, path, parameters, body
    fields), and each response shows only fields the operation returns. Then **run every GET
    example** on the changed pages against main's BTS environment (**Running the examples**,
@@ -104,7 +106,12 @@ branch**; the BUFI page says which pages and which spec files.
    write example (POST, PATCH, PUT, DELETE) is never run: it is checked against `openapi.yaml`
    only.
 7. **Widths.** A new page at desk 1440×900 and phone 375×812: a table or code block that pushes
-   the page sideways is a P2.
+   the page sideways is a P2, and so is text cut off or running past the screen. Check it with
+   `scripts/overflow-scan.js` at each width, not by eye: pass the file's text to `page.evaluate`
+   (``await page.evaluate(`(${source})()`)``, or the browser tool's evaluate). It
+   reads the page's content area and answers `{ pageScrollsSideways, clipped: [{ tag, text, right,
+   hidden }] }`; a table or code block that scrolls in its own box is never in `clipped`. Each entry
+   is a finding: screenshot it to say what the reader loses.
 
 ## Running the examples
 
@@ -143,7 +150,8 @@ A docs page is never New UI (`New UI: no`): it changes no screen of the app.
 pre-existing: read the same file on the base (`git show origin/<base>:<path>`) or the live page on
 api.buildingswell.com for main. Search, the assistant and the Markdown copy of each page
 (`<page>.md`, and a link to one) are Mintlify's hosted features and don't work on a static export:
-never a bug on the preview.
+never a bug on the preview. Don't file them, not even as pre-existing, don't make them a check, and
+don't count them in the confidence.
 
 ## Capture
 

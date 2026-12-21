@@ -1,0 +1,253 @@
+---
+title: "Inbound deliveries tools"
+description: "The MCP tools that find vendors and receiving locations and create an inbound delivery: their arguments, the API calls behind them, the permissions they need and what they refuse."
+---
+
+The Inbound deliveries group has three tools that work on `delivery` records with `direction` `inbound`: `bswl_query_vendors`, `bswl_query_locations` and `bswl_create_inbound_delivery`. Two read and one writes. The write names its vendor and its receiving location, so call the two reads first to get the name or code each one answers.
+
+To find a delivery that already exists, use `bswl_query_deliveries` on the [Records tools](/mcp/tools#records) list before you create one.
+
+<Warning>
+  `bswl_create_inbound_delivery` creates the delivery the moment it is called.
+  The endpoint asks for no approval and the tool does not look for an existing
+  delivery of the same PO number. Look first with `bswl_query_deliveries` (by
+  vendor and `poNumber`), and create a second delivery for a PO only when a
+  person asks for one, a backorder for example.
+</Warning>
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `delivery` record, `data.delivery.direction` `inbound` | Delivery | A truck of material coming to the shop. |
+| `delivery.status` `expected` | Expected | The status a new inbound delivery starts in. |
+| `delivery.fromVendorId`, `delivery.fromKind` `vendor` | Vendor | The vendor the delivery comes from. A delivery can have none. |
+| `delivery.toLocationId`, `delivery.toKind` `location` | Location | The location where the delivery is received. |
+| `delivery.toAddress`, `delivery.toKind` `address` | Address | A one-off destination, instead of a location. |
+| `delivery.poNumber` | PO number | The purchase order number the vendor's document gives. |
+| `delivery.expectedDate` | Expected date | The day the delivery is expected, stored as the start of that day where it is received. |
+| `expectedDay` in a tool answer | Expected date | The expected day read back as a calendar day (`YYYY-MM-DD`) in the receiving location's time zone. |
+| `bswlPath` in a tool answer | not shown | The app path of the record, for a link. |
+
+## Rules
+
+### A write tool writes when it is called
+
+`bswl_create_inbound_delivery` changes records as soon as an outside client calls it. The endpoint shows no approval and asks no question; deciding whether to call is the client's job.
+
+### A write tool refuses arguments it doesn't take
+
+`bswl_create_inbound_delivery` refuses any argument it doesn't list. The refusal is an input validation result whose reason reads `Unknown argument "<name>". This tool takes only: <arguments>. Nothing was changed.`
+
+### A write whose answer was lost says so
+
+When the call to the API times out or answers a `5xx`, the result carries `outcomeUnknown: true` beside the error. Read the delivery with `bswl_query_deliveries` before you try again; never assume the write failed.
+
+### A delivery needs a vendor decision, a destination and a name
+
+`bswl_create_inbound_delivery` refuses a create that leaves these open, each with `Nothing was changed.`:
+
+```text
+Say where it is received: receivingLocation (a location's name or code), toAddress for a one-off address, or receivingLocation null when the user agreed to leave it unset. Nothing was changed.
+Give a receiving location or an address, not both. Nothing was changed.
+A delivery needs a name or a PO number. Nothing was changed.
+```
+
+`vendor` is required: send a name or code, or `null` when the user agreed to a delivery with no vendor. A call that leaves it out is refused by input validation before the tool runs (see [errors and limits](/mcp/errors-and-limits)), and nothing is changed.
+
+## The tools
+
+### bswl_query_vendors
+
+Finds the organization's live vendors by name or code, or one by `id`. It reads. It answers `values`, each vendor with `id`, `name`, `code`, `status`, `website`, the address parts, `defaultLeadTimeDays` and `bswlPath`, 25 to a page in name order, and `hasMore`. Archived vendors are left out.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string 1 to 200, optional | Part of the name or code. |
+| `id` | UUID, optional | One vendor by id. |
+| `page` | integer 1 or more, optional | Which page; 1 when left out. |
+
+### bswl_query_locations
+
+Finds live locations by name or code, or one by `id`, for where an inbound delivery is received. It reads. It answers `values`, each location with `id`, `name`, `code`, `type` and `shopId`, 25 at most, in name order.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `search` | string 1 to 200, optional | Part of the name or code. |
+| `id` | UUID, optional | One location by id. |
+| `shopId` | UUID, optional | Only locations of this department. |
+
+### bswl_create_inbound_delivery
+
+Creates one inbound delivery in status `expected`. It writes. It looks up the vendor and the location by name, code or id, saves the expected date as the start of that day where it is received (or as noon UTC when there is no location time zone to use), and answers the saved delivery. A delivery with no `name` is named `PO <poNumber>`. It adds no lines: lines come from an import onto the delivery or from [purchase order scheduling](/mcp/tools/purchase-orders).
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `vendor` | string 1 to 200 or `null`, required | The vendor's name, code or id. `null` only when a person agreed to a delivery with no vendor. |
+| `poNumber` | string 1 to 100, optional | The PO number as the document gives it. |
+| `expectedDate` | `YYYY-MM-DD` or `null`, optional | The day the delivery is expected. Refused with `Use YYYY-MM-DD.` or `Use a real calendar date.` otherwise. |
+| `receivingLocation` | string 1 to 200 or `null`, optional | The location's name, code or id. Leave it out when you send `toAddress`. |
+| `toAddress` | string 1 to 500, optional | A one-off destination address, instead of a location. |
+| `name` | string 1 to 200, optional | The delivery's name; `PO <poNumber>` when left out. |
+
+Refused, before anything is written, with the refusals in Rules and with these, each ending `Nothing was changed.`:
+
+```text
+No vendor matches "<term>". Ask the user which vendor it is. Nothing was changed.
+"<term>" matches <n> vendors: <name> (code <code>, <type>, id <id>); <name> (code <code>, <type>, id <id>)[; and <m> more]. Ask the user which one, then pass its code or id. Nothing was changed.
+No location matches "<term>". Ask the user which location it is. Nothing was changed.
+"<term>" matches <n> locations: <name> (code <code>, <type>, id <id>); <name> (code <code>, <type>, id <id>)[; and <m> more]. Ask the user which one, then pass its code or id. Nothing was changed.
+No vendor has the id <id>. Nothing was changed.
+No location has the id <id>. Nothing was changed.
+The vendor could not be read: <error>. Nothing was changed.
+The location could not be read: <error>. Nothing was changed.
+```
+
+A list of matches names at most 10; past that it ends with `; and <m> more`. A match with no code leaves out `code <code>, `.
+
+A vendor or location that is archived is never matched. A name that matches exactly one record by name or code wins over looser matches; several equally good matches are never chosen between.
+
+It answers `{ "ok": true, "status": 200, "value": { ... } }` with the saved delivery's `id`, `identifier`, `name`, `direction`, `status`, `poNumber`, `fromVendorId`, `expectedDate`, `expectedDay`, `toLocationId`, `toAddress`, `lineCount`, `isLate` and `bswlPath`.
+
+## Common tasks
+
+### Find a vendor
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_query_vendors",
+      "arguments": { "search": "Atlas" }
+    }
+  }'
+```
+
+The tool reads the vendor list with `POST /vendor/query`. The same read as a `GET` answers each vendor like this (a page of one shown, fields left out):
+
+```bash
+curl "https://app.buildingswell.com/api/v2/vendor?pageSize=1&orderBy=name:asc" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<vendorId>",
+      "identifier": "VND-00034",
+      "name": "Atlas Controls",
+      "code": "ATC",
+      "type": "supplier",
+      "status": "active",
+      "defaultLeadTimeDays": 14
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool keeps only the fields listed above and adds `bswlPath`. The tool's own answer through `POST /mcp` is unchecked.
+
+### Find a receiving location
+
+```bash
+curl "https://app.buildingswell.com/api/v2/location?pageSize=1&orderBy=name:asc" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<locationId>",
+      "shopId": "<departmentId>",
+      "name": "Assembly bay",
+      "code": "2-BAY",
+      "type": "build_bay"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+`bswl_query_locations` answers `id`, `name`, `code`, `type` and `shopId` of each.
+
+### Create an inbound delivery
+
+Look up the vendor and the location, check for an existing delivery with `bswl_query_deliveries`, then create it:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_create_inbound_delivery",
+    "arguments": {
+      "vendor": "ATC",
+      "poNumber": "PO-26-4200",
+      "expectedDate": "2026-12-22",
+      "receivingLocation": "2-BAY"
+    }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with the saved delivery, which `GET /delivery/<deliveryId>` reads in the same shape. Read the delivery list the same way with `bswl_query_deliveries`, or by `GET`:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/delivery?pageSize=1&direction=inbound" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<deliveryId>",
+      "identifier": "DEL-00168",
+      "name": "Cedar Mechanical Distribution - project materials 26",
+      "direction": "inbound",
+      "status": "expected",
+      "fromVendorId": "<vendorId>",
+      "toLocationId": "<locationId>",
+      "poNumber": "PO-26-4125",
+      "expectedDate": "2026-11-04T12:00:00.000Z",
+      "isLate": true,
+      "lineCount": 3
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The create's own answer is unchecked: a write is never run on main.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. The lookups of a vendor and of a location that `bswl_create_inbound_delivery` makes need `vendor` read and `location` read, and are refused with `403 "Access denied to vendor"` or `403 "Access denied to location"`, and with `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` for a filter they can't hold.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_query_vendors` | `POST /vendor/query` | `vendor` read (**Vendors** or **Materials** module) | `403 "Access denied to vendor"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| `bswl_query_locations` | `POST /location/query` | `location` read (**Locations** or **Materials** module); only locations whose department or project the caller can read | `403 "Access denied to location"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| `bswl_create_inbound_delivery` | `POST /vendor/query` and `POST /location/query` to find the records, a department read for the time zone of a location that has none, then `POST /delivery/planned` | `delivery` create (**Logistics** or **Materials** module), and **Vendors** read and **Locations** read to find the records; **Logistics** includes `deliverable` read | the name, vendor and location refusals above; `403 "Action 'create' not allowed on delivery"` |
+
+{/* api-check: code 403 "Action 'create' not allowed on delivery" -- packages/server/src/features/delivery/router.ts */}
+{/* api-check: skip 400 "Planned start and end must both be set, and end must be after start." -- the tool sends no planned window, so it can't happen here */}
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Vendors tools](/mcp/tools/vendors)
+- [Purchase orders tools](/mcp/tools/purchase-orders)

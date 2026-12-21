@@ -39,8 +39,8 @@ endpoint, it is written up once:
 
 <Columns cols={2}>
   <Card title="Standard endpoints" icon="list" href="/guides/standard-endpoints">
-    The shared CRUD pattern, `?update=` on upserts, and why bulk delete returns
-    `403`.
+    The shared CRUD pattern, `?update=` on upserts, and the bulk delete calls that
+    answer `403`.
   </Card>
   <Card title="Querying" icon="filter" href="/guides/querying">
     Filters, operators, `select`, search, and joins.
@@ -55,8 +55,11 @@ endpoint, it is written up once:
 
 ## Reading the field tables
 
-- **Read-only** fields are returned but ignored on write. `computed` on a
-  deliverable is the largest example.
+- **Read-only** and **server-managed** fields are set by BuildingSwell: leave them
+  out of a write. Most writes don't refuse them. On most resources a `createdAt` or
+  `updatedAt` sent on a create is stored as sent, and a `PATCH` that sends `id` or
+  `updatedAt` can fail with `500`. [Fields BuildingSwell sets](/guides/standard-endpoints#fields-buildingswell-sets)
+  says what each case does.
 - **Required on create** marks the few fields you must send. Everything else falls
   back to a default.
 - A type of `string | null` means the field can hold `null`. That is different from

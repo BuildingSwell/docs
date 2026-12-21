@@ -1,0 +1,238 @@
+---
+title: "MCP endpoint"
+description: "How an AI agent reads and writes BuildingSwell through the MCP endpoint at POST /api/v2/mcp, signed in with an API key."
+---
+
+The MCP endpoint lets an AI agent (an MCP client) work in BuildingSwell with the
+same tools AI Chat uses. It is one address, `POST /api/v2/mcp`, that speaks MCP over
+Streamable HTTP. The agent signs in with an API key, and every tool runs as that
+key, reading and writing only the records the key's
+[permissions](/getting-started/authentication#permissions) reach.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| MCP endpoint, `POST /api/v2/mcp` | not shown | The one address an MCP client talks to, over Streamable HTTP. |
+| MCP client | not shown | Any program that calls the endpoint: an outside agent you connect, or AI Chat. |
+| Tool, `tools[].name` from `tools/list` | AI Chat shows a label while it runs | One named operation the endpoint offers, such as `bswl_search_work`. Every name starts with `bswl_`. There are 97 in 24 groups, 57 read tools and 40 write tools, and every client gets the whole set: permissions decide which calls succeed. See the [tool index](/mcp/tools). |
+| Read tool, `tools[].annotations.readOnlyHint: true` | not shown | A tool that changes nothing. |
+| Write tool, `tools[].annotations.readOnlyHint: false` | not shown | A tool that changes records when called. |
+| Draft write, a write tool | not shown | A write tool that only saves an import draft or import workspace a person is still correcting. The import's commit is the write that counts. 12 of the 40 write tools are draft writes. |
+| Tool group | not shown | The tools that serve one area, such as Routes or Purchase orders. Groups organize the [tool index](/mcp/tools); a client sees one flat list. |
+| Prompt, from `prompts/list` | not shown | A named workflow the endpoint offers. There are nine, each taking the optional arguments `goal`, `routeId` and `shopId`: `bswl_projects_qc_setup`, `bswl_department_crew_setup`, `bswl_shop_setup_interview`, `bswl_route_plan_authoring`, `bswl_stage_steps_qc_configuration`, `bswl_route_review`, `bswl_route_update`, `bswl_route_visibility_troubleshooting` and `bswl_context_lookup`. A prompt returns instructions for the workflow; it reads and writes nothing. |
+| Knowledge resource, from `resources/list`, at `bswl://docs/<topic>` or `bswl://examples/wall-panel-route` | not shown | A Markdown page of BuildingSwell guidance the endpoint offers as an MCP resource. There are twelve: eleven at `bswl://docs/<topic>`, among them `domain-model`, `route-planning-playbook`, `route-building`, `stages-steps-qc`, `route-dependencies`, `projects-and-qc-forms`, `department-setup`, `crew-and-teams` and `setup-readiness`, and a worked route at `bswl://examples/wall-panel-route`. They are the same for every organization and read no records. |
+| Tool result, `content[0].text`, `structuredContent` and `isError` | not shown | What a tool call answers: the value as JSON text, the same value as an object, and `isError: true` when the call failed. |
+| API key, sent in `X-API-Key` | **API Keys**, in settings | The credential an outside client signs in with. |
+
+## How it fits
+
+```text
+MCP client
+  POST /api/v2/mcp
+    tool call
+      API call with the client's own key
+        records
+```
+
+A client sends one JSON-RPC message per request. Most tools reach BuildingSwell by
+calling the API with the client's own key, so a tool can do nothing the key can't do
+through the API directly.
+
+## Rules
+
+### An outside client signs in with an API key
+
+A client sends an API key in the `X-API-Key` header on every request. The endpoint
+acts as the key's identity, in the key's organization, with the key's role.
+
+```text
+401 "Unauthorized"
+```
+
+- A request with no key and no signed-in app session, or with a key that no longer exists, is refused before any MCP message is read.
+- A SCIM token is refused the same way, here as everywhere outside the SCIM routes.
+- The organization is always the key's. A tool argument never chooses it: `accountLabel`, which some clients send on tool calls, is dropped before the tool sees the call.
+- Changing or deleting the key takes effect on the client's next request.
+- The endpoint offers no OAuth sign-in, so a client that can only connect through a browser sign-in can't use it.
+
+<Note>
+  Most hosted MCP servers sign a person in through OAuth in the browser. This one
+  takes a key the client sends as a header, so you make the key under **API Keys**
+  first and give it to the client. See [connect an MCP client](/mcp/connect).
+</Note>
+
+### Each request stands alone
+
+The endpoint keeps no MCP session. It answers no `Mcp-Session-Id`, every `POST` is
+signed in and checked again, and nothing one request did is remembered by the next.
+`GET /api/v2/mcp`, which a client uses to open a stream from the server, is refused.
+
+```text
+405 -32000 "Method not allowed."
+```
+
+### A tool can do only what its key can do
+
+Most tools call the API with the client's own key, so a read or write is checked
+against the key's permissions exactly as a direct API call would be. A few tools run
+inside the server under the key's identity and check the key's permissions
+themselves: the ones that set up departments, shifts, crew members and teams, and the
+QC form tools. `bswl_get_context` and `bswl_search_help` read no records.
+
+- A tool the key's permissions don't reach still appears in `tools/list`. Calling it fails with the route's refusal in the result.
+- A key's permissions are capped at its creator's, so a client never gets more than the person who made its key.
+- What each write means, and what it refuses, belongs to the record it changes. See the [tool index](/mcp/tools) for what each tool does.
+
+### A write tool writes when it is called
+
+A write tool changes records as soon as an outside client calls it. The endpoint
+shows no approval and asks no question; deciding whether to call is the client's job.
+
+- Several areas offer a read that shows what a write would do first, and a client should call it: `bswl_validate_route_plan` before `bswl_create_route_from_plan`, `bswl_plan_route_update` before `bswl_apply_route_update`, `bswl_preview_route_apply` before `bswl_apply_route_to_node`, `bswl_preview_po_acknowledgment` before `bswl_record_po_acknowledgment`, and the draft write `bswl_validate_import_draft` before `bswl_commit_import_draft`.
+- `bswl_apply_route_to_node` archives records: with `mode` `replace` or `merge` it archives what the route doesn't have. Call `bswl_preview_route_apply` first and show a person its `archivedNames`, which lists what `replace` and `merge` would archive. `bswl_apply_route_update` deletes records: with `options.pruneMissingNodes` it deletes the route's nodes the plan leaves out, and with `options.pruneMissingDependencies` the dependencies it leaves out; without a prune option it deletes nothing. `bswl_plan_route_update` takes the same options and shows what they would delete without writing.
+
+<Note>
+  AI Chat holds every write behind an approval card and refuses pruning with
+  "Destructive route pruning is not available in AI chat. Propose an additive or
+  non-destructive update instead." An outside client gets neither: pruning runs when
+  called, so a sync from another system can remove what it no longer sends.
+</Note>
+
+### A failed tool call is a result, not an HTTP error
+
+A request that reaches a tool answers `200`, as an event stream carrying the
+JSON-RPC answer, even when the tool fails. A failed call answers a tool result with
+`isError: true`. The [errors and limits](/mcp/errors-and-limits) page lists the value
+a failed result carries, and the HTTP answers a request gets before any tool runs.
+
+### A write tool refuses arguments it doesn't take
+
+A write tool's input refuses any argument it doesn't list, at any depth, so a
+misspelled field never becomes a write that silently drops it. The result reads:
+
+```text
+Unknown argument "<name>". This tool takes only: <arguments>. Nothing was changed.
+```
+
+A read tool ignores arguments it doesn't take.
+
+### A write whose answer was lost says so
+
+When a write may have landed but its answer wasn't seen, the result carries
+`outcomeUnknown: true` beside the error. Read the record before trying again; never
+assume the write failed. See [errors and limits](/mcp/errors-and-limits#a-write-whose-answer-was-lost).
+
+### A long call reports progress
+
+A tool call that carries a progress token gets a progress notification at least
+every 10 seconds while it runs, so a client doesn't take a slow call for a dead one.
+A call without a progress token gets none.
+
+### Limits come from the key
+
+The endpoint counts against the key's per-minute request limit, and so does every
+API call a tool makes, because each one carries the same key. See
+[rate limits](/getting-started/rate-limits) and
+[errors and limits](/mcp/errors-and-limits#limits-come-from-the-key).
+
+## Common tasks
+
+Every request carries the key and an `Accept` header that lists both
+`application/json` and `text/event-stream`. The answer to a `POST` is an event stream
+carrying one JSON-RPC answer.
+
+### Start a connection
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+      "protocolVersion": "2025-03-26",
+      "capabilities": {},
+      "clientInfo": { "name": "my-agent", "version": "1.0.0" }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose message carries `result.serverInfo` (name
+`buildingswell-bswl-v2-routes`, version `0.1.0`) and `result.instructions`: a short
+guide telling the client to read `bswl_get_context` before planning route writes, to
+search existing routes and stages before creating any, to validate or plan route
+changes before applying them, and which read answers which kind of question. A request that carries only
+notifications, such as `notifications/initialized`, answers `202` with no body.
+
+### List the tools
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }'
+```
+
+It answers `200`, an event stream whose message carries `result.tools`. Each tool has
+`name`, `annotations.readOnlyHint`, `inputSchema` and, where the tool declares one,
+`outputSchema`.
+
+### Call a tool
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_search_routes",
+      "arguments": { "search": "<route name>" }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose message carries `result.content[0].text` (the
+value as JSON text) and `result.structuredContent` (the same value as an object). A
+failed call adds `result.isError: true`.
+
+### Check that the endpoint is stateless
+
+`GET /api/v2/mcp` never opens a stream. With a valid key it answers `405`:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "error": { "code": -32000, "message": "Method not allowed." },
+  "id": null
+}
+```
+
+## In the API
+
+| You want to | Call | Permission | Refused with |
+| ----------- | ---- | ---------- | ------------ |
+| Send an MCP message: `initialize`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`, `resources/list`, `resources/read` or a notification | `POST /api/v2/mcp`, with `Accept: application/json, text/event-stream` | An API key in `X-API-Key`. Each tool call needs what it reads or writes. | `429 "Too Many Requests"`, `401 "Unauthorized"`, `413` for a body over 10 MB, `400` for arrays or objects over the size limits, `400` in the API's error envelope for a body that isn't valid JSON, `400` with JSON-RPC error `-32700` for valid JSON that isn't a JSON-RPC message, `406 "Not Acceptable: Client must accept both application/json and text/event-stream"`, `415 "Unsupported Media Type: Content-Type must be application/json"` |
+| Open a stream from the server | `GET /api/v2/mcp` | None: it always answers `405`. An unknown key is refused with `401` first. | `405 "Method not allowed."` with JSON-RPC error `-32000`. It never answers `200`. |
+
+## Related
+
+- [Connect an MCP client](/mcp/connect)
+- [Errors and limits](/mcp/errors-and-limits)
+- [Tool index](/mcp/tools)
+- [Routes tools](/mcp/tools/routes) and [Orders from routes tools](/mcp/tools/orders-from-routes)
+- [Imports tools](/mcp/tools/imports) and [Purchase orders tools](/mcp/tools/purchase-orders)
+- [Authentication](/getting-started/authentication) and [rate limits](/getting-started/rate-limits)

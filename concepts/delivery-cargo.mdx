@@ -1,0 +1,401 @@
+---
+title: "Delivery cargo"
+description: "What a delivery's cargo is, how its cargo group and packs are made and changed, and the rules every cargo write follows."
+---
+
+A delivery's cargo is the list of work that rides one outbound or transfer truck trip.
+It is held by a cargo group: a `deliverable` with `type` `group`, shown as **Group** on
+the schedule, that is made with the delivery and takes the delivery's identifier, such
+as `DEL-00180`. Each piece of cargo is a pack, and the delivery's cargo plan says where
+each pack loads, where it unloads and how many units it carries.
+
+Use the delivery cargo calls to add, remove and place packs and to tick them loaded and
+delivered. Read the group through `GET /deliverable` or `GET /deliverable/{id}`, and
+find a group's delivery with `GET /delivery/paired-group/{groupId}`. For the trip
+itself, see [Delivery](/resources/delivery).
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `deliverable` with `type` `group` | **Group** on the schedule, `DEL-00180`; **Cargo** on the delivery | The planning group that holds a trip's cargo. It sits outside every tree: it has no parent, no children and no root id. |
+| `delivery.deliverableGroupId` | not shown | On `GET /delivery` reads, the id of the delivery's cargo group, or `null` on an inbound delivery. Set by the server. |
+| `deliverable.data.itemIds` | the cargo list | On a `group`, the ids of its items, the packs. |
+| `deliverable.data.purpose` | the group's purpose | What the group is for, set when it is made. A delivery's cargo group has `delivery`. |
+| `deliverable.data.deliveryStatus` | the trip's status | On a delivery's group, the trip's status, mirrored for the schedule, so a canceled trip's group leaves the board. |
+| Pack | **Pack** | One piece of cargo and its units on one trip: an order, a component or a Delivery phase of a released order. |
+| `cargo-plan` `spans` | **Cargo** tab | The cargo plan, read with `GET /delivery/{id}/cargo-plan`: one span per pack. |
+| `span.quantityAllocated` | **Allocated** | The units of a pack this trip claims from the shared pool. |
+| `span.loadStopId`, `span.unloadStopId` | load and unload stops | The itinerary stops the pack goes on at and comes off at. `loadStopId` is `null` on an inbound delivery. |
+| `span.quantityLoaded`, `span.notLoadedReason`, `span.loadedAt`, `span.unloadedAt`, `span.quantityActual` | Loaded, Delivered | What was loaded, why a pack was left behind, the marks and what was delivered. |
+| `delivery.cargoItemCount`, `cargoDeliveredCount`, `cargoUnitCount`, `cargoDeliveredUnitCount` | cargo counts | On `GET /delivery` reads, the packs on the trip (not counting left-behind packs), the packs delivered and the same in units. |
+| `cargo-allocations/query` `values[].remaining` | free units | One pack's units not yet claimed by a trip. |
+
+## How it fits
+
+```text
+delivery "DEL-00180"         (type delivery, direction outbound)
+  deliverableGroupId  ->  group "DEL-00180"   (deliverable, type group)
+                            data.itemIds  ->  pack, pack   (a phase, a component or an order)
+  cargo plan: one span per pack (load stop, unload stop, units)
+```
+
+The delivery and its group are one record to the user and two to the schedule. The
+group has no parent and no children. A pack knows the groups it is in.
+
+## Rules
+
+### A trip is made with its cargo group
+
+`POST /delivery/outbound` makes an outbound or transfer delivery and one cargo group with it,
+and so does `POST /delivery/planned` for direction `outbound` or `transfer`. `POST /delivery/planned`
+with direction `inbound` makes a planned inbound delivery with no cargo group. The group's name is the trip's, and renaming the trip renames the
+group. Its status follows the trip's. The group's schedule is a projection of the
+itinerary, so moving or resizing the group on the schedule moves the whole itinerary.
+
+- An inbound delivery has no cargo group.
+- The group, the status and the driver link are set by the server. A body that sends them on a create or an edit doesn't set them.
+- `workerIds` on the create put crew on the cargo group, and `itemIds` is an initial list of packs, checked by the cargo rules below.
+
+### A group paired with a delivery follows the delivery
+
+- A rename is refused: `400 "This group is the cargo of delivery <identifier or name>, which owns its name. Change it on the delivery."`
+- The group can't be archived or restored alone: `400 "This group is the cargo of delivery <identifier or name> and must be archived from the delivery."`, or `must be restored from the delivery.`
+- Archiving or restoring the delivery archives or restores its group in the same step.
+
+### Only inbound deliveries come from the plain create
+
+`POST /delivery` makes inbound deliveries. An outbound or transfer trip is made only by `POST /delivery/outbound` or `POST /delivery/planned`, because it needs its cargo group and driver link.
+
+### Cargo units come from a shared pool
+
+A pack's quantity is a pool across trips. A trip allocates a whole number of units, at
+least 1 and at most what is free. A live trip consumes its allocation. A trip that has
+completed consumes what it delivered, so a short delivery frees its remainder. A canceled trip consumes nothing.
+
+<Note>
+Most ERP systems count what was planned. Here the pool counts what was delivered.
+</Note>
+
+- No unit free: `400 "<name>" has no unallocated delivery quantity remaining. Reduce an allocation on a delivery that has not shipped, raise the cargo quantity, or mark single-unit cargo as a partial shipment.` A pack of more than one unit gets the same message without the last option.
+- A pack that has fully shipped: `400 "<name>" has already shipped. Add a new delivery phase to ship it again.`
+- Lowering a pack's quantity below what trips allocate, in `PATCH /deliverable/{id}`: `400 Quantity for "<name>" cannot be less than <n> while <n> units are allocated to non-canceled deliveries.`
+
+### Only single-unit cargo ships in pieces
+
+A pack of one unit can be marked a partial shipment, so several trips carry it one piece
+at a time. Above one unit, allocate units per trip: `400 "<name>" cannot ship in pieces at quantity <n>. Only single-unit cargo can ship in pieces. Above one unit, allocate units per delivery instead.` A pack already split over several deliveries can't be unmarked: `400 "<name>" is already split across <n> deliveries. Remove it from the others before unmarking it as a partial shipment.`
+
+### What can ride a trip
+
+A phase marked as a Delivery phase on a released order can always ride a trip. While the
+organization setting **Allow components as delivery cargo** is on (it starts on), a
+component with nothing componentized beneath it, or an order that holds no components,
+can too. A stage never can. The rule is checked when a pack is added, never again on a
+pack already on a trip, so turning the setting off leaves cargo already on a trip.
+
+- Anything else, with the setting off: `400 "<name>" can't be added to a delivery. Delivery cargo must be a phase marked as a Delivery phase.`
+- Anything else, with it on: `400 "<name>" can't be added to a delivery. Delivery cargo must be a component with nothing componentised beneath it, or an order that holds no components, or a phase marked as a Delivery phase.`
+- An item of a request or an estimate: `400 "<name>" is part of a request or estimate. Only released orders can go on a delivery.`
+
+### The same work never rides two active trips
+
+A pack can't ride two active trips when one contains the other: `400 "<a>" overlaps "<b>", which is already on delivery <identifier>. The same work can't ride two active deliveries.` Within one trip, a pack and its container can't both be cargo. A request that adds a pack to two trips at once is refused: `400 "Add this deliverable to one delivery at a time so each trip receives the correct remaining quantity (<identifiers>)."`
+
+### Cargo locks when the trip starts or closes
+
+Cargo can't change on a Delivered or Canceled trip. Removing a pack answers `400 "Cargo is locked: delivery <identifier> is already <status>."`, and adding a pack, marking it partial or replacing the plan answer the message below. Once execution starts, its assignments are fixed: `400 "Cargo assignments cannot change after delivery execution starts or the delivery is closed."` A trip carries at most 500 packs: `400 "A delivery can carry at most 500 packs."` An archived trip is out of reach of every `/delivery/{id}` cargo call: it answers `404 "Delivery not found."`
+
+### The cargo plan places every pack on and off
+
+The cargo plan says, per pack, the load stop, the unload stop, the units allocated and a note of up to 2000 characters. A new pack rides the whole itinerary: it loads at the first stop and unloads at the last. `PUT /delivery/{id}/cargo-plan` replaces the plan whole:
+
+- Every current pack exactly once, and no others: `400 "The cargo plan must assign every current delivery item exactly once and cannot include other items."`
+- Outbound and transfer packs need a load stop: `400 "Outbound and transfer cargo must be assigned to an itinerary load stop."`
+- The load stop comes before the unload stop: `400 "Each cargo load stop must come before its unload stop."`
+- The load stop is a Load or Load & unload stop: `400 "Cargo can only be loaded at a load or load/unload stop."` The unload stop is an Unload or Load & unload stop: `400 "Cargo can only be unloaded at an unload or load/unload stop."`
+- No stops yet: `400 "Add itinerary stops before assigning delivery cargo."`
+
+### Loaded and Delivered marks
+
+`POST /delivery/{id}/cargo-plan/progress` records a time with `loadedAt` or `unloadedAt`, and `null` clears it. An entry names each pack once.
+
+- A pack can't come off before it goes on: `400 "Cargo cannot come off before it goes on."`
+- A pack with no load stop can't be loaded: `400 "This cargo is already onboard before the trip starts, so it cannot be marked loaded."`
+- Marks are refused on a closed trip: `400 "This delivery is already <status>."` An archived trip answers `404 "Delivery not found."`
+- Each entry sets `loadedAt` or `unloadedAt`: `400 "Each entry must set loadedAt or unloadedAt."` An entry names each pack once: `400 "Each cargo item may appear at most once per progress update."` A pack that isn't on the trip: `400 "Cargo <id> is not on this delivery."`
+- A driver can load part of a pack. A `quantityLoaded` from 1 to the allocation needs a `loadedAt`: `400 "A loaded quantity needs a loaded time."`
+- A driver can leave a pack behind with `quantityLoaded` `0`, a `notLoadedReason` (`damaged` for Damaged, `not_ready` for Not ready, `no_room` for No room, `other` for Other) and `"loadedAt": null`. Without the reason: `400 "Say why this pack wasn't loaded."` With a loaded time: `400 "A pack that wasn't loaded has no loaded time."` A reason with any other quantity: `400 "A not-loaded reason needs a loaded quantity of 0."` The units are free at once.
+- A left-behind pack can't be delivered: `400 "This pack wasn't loaded."`
+
+### Cargo lists change through the delivery's calls or the deliverable's own writes
+
+`PUT /deliverable/{id}/items`, `PUT /deliverable/{id}/groups` and `PATCH /deliverable/{id}` apply the cargo rules above when `data.itemIds` of a group paired with a delivery changes. The two bulk writes, `PATCH /deliverable/bulk` and `PUT /deliverable/bulk`, can't set a group's items: a body with `itemIds` in `data` answers `400 "Group item lists can't be set through a bulk write. Use PUT /api/v2/deliverable/:id/items (or /:id/groups from the member side), which validates the change as a whole."`
+
+On a delivery's cargo group (one paired with a delivery, or whose `data.purpose` is `delivery`), a write that adds several items to the group at once (`PUT /deliverable/{id}/items`, and `PATCH /deliverable/{id}` with the group's `data.itemIds`) refuses a pack and one that contains it: `400 "<name>" and "<other>" can't go on the same delivery: one contains the other, so the same work would be loaded twice.`
+
+Only `PATCH /deliverable/{id}` can reach the archived-trip lock for a group's items. A `PATCH /deliverable/{id}` that changes the `data.itemIds` of an archived delivery's group answers `400 "Cargo is locked: delivery <identifier> is archived."`
+
+## Common tasks
+
+Every example uses `https://app.buildingswell.com/api/v2` and an API key in
+`X-API-Key`. Responses are shortened to the fields that matter, with ids as
+placeholders.
+
+### Find a delivery's cargo group
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable?filter=type%20eq%20'group'&pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<groupId>",
+      "identifier": "DEL-00193",
+      "type": "group",
+      "name": "Millstone Data Centre - load 21",
+      "isArchived": false,
+      "parentId": null,
+      "rootParentId": null,
+      "data": {
+        "itemIds": ["<packId>"],
+        "purpose": "delivery",
+        "deliveryStatus": "delivered"
+      },
+      "schedule": {
+        "startDate": "2026-11-07T12:00:00.000Z",
+        "endDate": "2026-11-07T16:00:00.000Z"
+      },
+      "computed": { "rootType": "group", "projectId": null, "shopId": null }
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The filter syntax is in [Querying](/guides/querying). A `type` `group` list holds every
+group, including any not made for a delivery.
+
+### Find the delivery a group belongs to
+
+```bash
+curl "https://app.buildingswell.com/api/v2/delivery/paired-group/<groupId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "value": {
+    "id": "<deliveryId>",
+    "identifier": "DEL-00180",
+    "name": "Brookfield Student Residences - load 08",
+    "direction": "outbound",
+    "status": "in_transit",
+    "deliverableGroupId": "<groupId>",
+    "isArchived": false,
+    "plannedStartAt": "2026-11-04T12:00:00.000Z",
+    "plannedEndAt": "2026-11-04T16:00:00.000Z",
+    "cargoItemCount": 1,
+    "cargoUnitCount": 4
+  }
+}
+```
+
+An archived delivery answers too. A group no delivery owns answers `200 { "value": null }`. `POST /delivery/paired-groups` with `{ "groupIds": [...] }`, 1 to 500 ids, answers
+`{ "values": [...] }` with only the ids that have a delivery.
+
+### Read a cargo plan
+
+```bash
+curl "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo-plan" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "value": {
+    "deliveryId": "<deliveryId>",
+    "spans": [
+      {
+        "id": "<spanId>",
+        "deliveryId": "<deliveryId>",
+        "deliverableId": "<packId>",
+        "quantityAllocated": 4,
+        "quantityActual": null,
+        "quantityLoaded": null,
+        "notLoadedReason": null,
+        "notes": null,
+        "loadStopId": "<loadStopId>",
+        "unloadStopId": "<unloadStopId>",
+        "loadedAt": null,
+        "unloadedAt": null,
+        "otherAllocations": [],
+        "quantityAvailable": 4
+      }
+    ],
+    "stopManifests": [
+      { "stopId": "<loadStopId>", "loadDeliverableIds": ["<packId>"], "unloadDeliverableIds": [] },
+      { "stopId": "<unloadStopId>", "loadDeliverableIds": [], "unloadDeliverableIds": ["<packId>"] }
+    ],
+    "legManifests": [{ "legId": "<legId>", "deliverableIds": ["<packId>"] }]
+  }
+}
+```
+
+`POST /delivery/cargo-plans/query` with `{ "ids": [...] }`, 1 to 1000 delivery ids,
+answers `{ "values": [...] }` with one plan each.
+
+### Make an outbound delivery with its cargo group
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/outbound" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
+  -d '{ "name": "Brookfield Student Residences - load 08",
+        "direction": "outbound",
+        "fromKind": "location", "fromLocationId": "<fromLocationId>",
+        "toKind": "location", "toLocationId": "<toLocationId>",
+        "plannedStartAt": "2026-11-04T12:00:00.000Z",
+        "plannedEndAt": "2026-11-04T16:00:00.000Z",
+        "itemIds": ["<packId>"] }'
+```
+
+It answers `200 { "value": ... }` with the delivery, as `GET /delivery/{id}` shows it: among them
+`id`, `identifier`, `direction`, `status`, `deliverableGroupId`, `plannedStartAt` and
+`plannedEndAt`. The trip starts Scheduled, with a load stop at its origin, an unload stop at
+its destination and one transit leg between them. Planned start must come before planned
+end: `400 "Planned end must be after planned start."`
+
+### Add a pack to a trip
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
+  -d '{ "deliverableId": "<packId>", "quantityAllocated": 4 }'
+```
+
+`quantityAllocated` defaults to the whole remaining quantity, and `partialShipment` `true` marks a
+single-unit pack as shipping in pieces. It answers `200 { "value": ... }` with the
+cargo plan, the same shape as [Read a cargo plan](#read-a-cargo-plan).
+
+### Remove a pack from a trip
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo/remove" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
+  -d '{ "deliverableId": "<packId>" }'
+```
+
+It answers `200 { "value": ... }` with the cargo plan, the same shape as the plan read.
+
+### Place packs on the itinerary
+
+```bash
+curl -X PUT "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo-plan" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
+  -d '{ "spans": [ { "deliverableId": "<packId>", "quantityAllocated": 4,
+                     "loadStopId": "<loadStopId>", "unloadStopId": "<unloadStopId>",
+                     "notes": null } ] }'
+```
+
+It answers `200 { "value": ... }` with the cargo plan, the same shape as the plan read. Send every
+current pack, once.
+
+### Mark a pack partial
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo/partial-shipment" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
+  -d '{ "deliverableId": "<packId>", "partialShipment": true }'
+```
+
+It answers `200 { "value": { "deliverableId": "<packId>", "partialShipment": true } }`.
+
+### Tick a pack loaded or delivered
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/<deliveryId>/cargo-plan/progress" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
+  -d '{ "entries": [ { "deliverableId": "<packId>", "loadedAt": "2026-11-04T12:30:00.000Z" } ] }'
+```
+
+It answers `200 { "value": ... }` with the cargo plan, the same shape as the plan read, with the
+mark set on the span.
+
+### See what is left in the pool
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/delivery/cargo-allocations/query" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
+  -d '{ "deliverableIds": ["<packId>"] }'
+```
+
+It answers `200 { "values": [...] }` with one summary per pack: `deliverableId`, `quantity`, `remaining`
+and `allocations`, each trip holding units. This answer wasn't run against the sample environment.
+
+## In the API
+
+Branch on `error.code`, not on the message. See
+[response format](/guides/response-format). Besides the refusals in its row, a call
+answers `403` with `missingPermissions` when the caller lacks the permission in its
+row, and `400` with `details` for a body or query of the wrong shape.
+
+The delivery calls need `delivery` permissions, which **Logistics** grants, and
+**Logistics** needs `deliverable` read, which a module such as **Orders** grants.
+"Update, on the delivery" also needs update on that delivery row, and answers
+`403 "Access denied: 'update' not permitted on this delivery"` for a row outside the
+caller's update permission. Reading a group through `/deliverable` is a `deliverable`
+read: it also needs **Projects** read and **Departments** read, or it answers
+`403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both.
+`POST /delivery/{id}/cargo` also checks the pack as a `deliverable` for the caller, and
+answers `404 "Deliverable not found."` for a pack the caller can't reach.
+
+| What you want | Call | Permission | Refused with |
+| ------------- | ---- | ---------- | ------------ |
+| Find the groups | `GET /deliverable` with `type` `group` | `deliverable` read, **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
+| Read one group | `GET /deliverable/{id}` | `deliverable` read, **Projects** read and **Departments** read | `404 "No deliverable with that id."`; `403 "No project access"`; `403 "No shop access"` |
+| Make an outbound or transfer delivery with its group | `POST /delivery/outbound`; `POST /delivery/planned` | `delivery` create (**Logistics** create) | `400 "Planned end must be after planned start."` |
+| Find a group's delivery | `GET /delivery/paired-group/{groupId}` | `delivery` read, row filtered | none of its own |
+| Find which groups have a delivery | `POST /delivery/paired-groups` | `delivery` read, row filtered | none of its own |
+| Read a cargo plan | `GET /delivery/{id}/cargo-plan` | `delivery` read | `404 "Delivery not found."` |
+| Read many cargo plans | `POST /delivery/cargo-plans/query` | `delivery` read | none of its own: it leaves out archived deliveries and ids the caller can't reach |
+| See the units left in the pool | `POST /delivery/cargo-allocations/query` | `delivery` read | none of its own |
+| Add a pack | `POST /delivery/{id}/cargo` | `delivery` update, on the delivery | `404 "Delivery not found."`; `403 "Access denied: 'update' not permitted on this delivery"`; `400 "This delivery has no cargo group."`; `400 "Cargo assignments cannot change after delivery execution starts or the delivery is closed."`; `404 "Deliverable not found."`; `400 "<name>" has no unallocated delivery quantity remaining. Reduce an allocation on a delivery that has not shipped, raise the cargo quantity, or mark single-unit cargo as a partial shipment.`; `400 "<name>" has already shipped. Add a new delivery phase to ship it again.`; `400 "<name>" can't be added to a delivery. Delivery cargo must be a phase marked as a Delivery phase.`; `400 "<name>" can't be added to a delivery. Delivery cargo must be a component with nothing componentised beneath it, or an order that holds no components, or a phase marked as a Delivery phase.`; `400 "<name>" is part of a request or estimate. Only released orders can go on a delivery.`; `400 "<a>" overlaps "<b>", which is already on delivery <identifier>. The same work can't ride two active deliveries.`; `400 "<name>" overlaps "<other>", which is already cargo on this delivery. The same work can't ride one delivery twice.`; `400 "Delivery quantity for "<name>" must be between 1 and <n>."`; `400 "A delivery can carry at most 500 packs."`; `400 "<name>" cannot ship in pieces at quantity <n>. Only single-unit cargo can ship in pieces. Above one unit, allocate units per delivery instead.` |
+| Remove a pack | `POST /delivery/{id}/cargo/remove` | `delivery` update, on the delivery | `404 "Delivery not found."`; `403 "Access denied: 'update' not permitted on this delivery"`; `400 "This delivery has no cargo group."`; `404 "Deliverable not found."`; `400 "Cargo is locked: delivery <identifier> is already <status>."`; `400 "Cargo assignments cannot change after delivery execution starts or the delivery is closed."` |
+| Mark a pack partial | `POST /delivery/{id}/cargo/partial-shipment` | `delivery` update, on the delivery | `404 "Delivery not found."`; `403 "Access denied: 'update' not permitted on this delivery"`; `400 "This delivery has no cargo group."`; `400 "Cargo assignments cannot change after delivery execution starts or the delivery is closed."`; `400 "That deliverable is not on this delivery."`; `404 "Deliverable not found."`; `400 "<name>" cannot ship in pieces at quantity <n>. Only single-unit cargo can ship in pieces. Above one unit, allocate units per delivery instead.`; `400 "<name>" is already split across <n> deliveries. Remove it from the others before unmarking it as a partial shipment.` |
+| Replace the cargo plan | `PUT /delivery/{id}/cargo-plan` | `delivery` update, on the delivery | `404 "Delivery not found."`; `403 "Access denied: 'update' not permitted on this delivery"`; `400 "Cargo assignments cannot change after delivery execution starts or the delivery is closed."`; `400 "The cargo plan must assign every current delivery item exactly once and cannot include other items."`; `400 "Outbound and transfer cargo must be assigned to an itinerary load stop."`; `400 "Each cargo load stop must come before its unload stop."`; `400 "Cargo can only be loaded at a load or load/unload stop."`; `400 "Cargo can only be unloaded at an unload or load/unload stop."`; `400 "Add itinerary stops before assigning delivery cargo."` |
+| Tick cargo | `POST /delivery/{id}/cargo-plan/progress` | `delivery` update, on the delivery | `404 "Delivery not found."`; `403 "Access denied: 'update' not permitted on this delivery"`; `400 "This delivery is already <status>."`; `400 "Each entry must set loadedAt or unloadedAt."`; `400 "Each cargo item may appear at most once per progress update."`; `400 "Cargo <id> is not on this delivery."`; `400 "Cargo cannot come off before it goes on."`; `400 "This cargo is already onboard before the trip starts, so it cannot be marked loaded."`; `400 "A loaded quantity needs a loaded time."`; `400 "Say why this pack wasn't loaded."`; `400 "A pack that wasn't loaded has no loaded time."`; `400 "A not-loaded reason needs a loaded quantity of 0."`; `400 "This pack wasn't loaded."` |
+| Set a group's items | `PUT /deliverable/{id}/items` | `deliverable` update on the group | `403 "Access denied: 'update' not permitted on this deliverable"`; `404 "Deliverable not found"`; `400 "Deliverable is not a group"`; `400 "Deliverable <id> not found"`; `400 "A group cannot be an item in another group"`; `400 "Deliverables of type '<type>' cannot be group items"`; the cargo refusals of **Add a pack** when the group is paired with a delivery; `400 "<name>" and "<other>" can't go on the same delivery: one contains the other, so the same work would be loaded twice.` when the group is a delivery's cargo group (paired with a delivery, or `data.purpose` `delivery`) and the new list holds a pack and one that contains it |
+| Set the groups a pack is in | `PUT /deliverable/{id}/groups` | `deliverable` update on the pack | `403 "Access denied: 'update' not permitted on this deliverable"`; `404 "Deliverable not found"`; `400 "Deliverable <id> is not a group"`; `400 "Deliverable group <id> is archived"`; `400 "A target group was archived or removed. Refresh and try again."`; `400 "A group cannot be an item in another group"`; `400 "Deliverables of type '<type>' cannot be group items"`; `400 "Add this deliverable to one delivery at a time so each trip receives the correct remaining quantity (<identifiers>)."`; the cargo refusals of **Add a pack** when a group is paired with a delivery |
+| Set items on many nodes at once | `PATCH /deliverable/bulk` with `itemIds` in `data` | `deliverable` update | `400 "Group item lists can't be set through a bulk write. Use PUT /api/v2/deliverable/:id/items (or /:id/groups from the member side), which validates the change as a whole."` |
+
+## Related
+
+- [How work is modeled](/concepts/overview): the trees a group sits outside.
+- [Delivery](/resources/delivery): every field on a delivery.
+- [Deliverable](/resources/deliverable): every field on a group node.
+- [Querying](/guides/querying): the filter syntax for `GET /deliverable`.
+
+{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this delivery" -- packages/server/src/features/delivery/router.ts (deliveryCommand) */}
+{/* api-check: code 400 "This delivery is already <status>." -- packages/server/src/features/delivery/cargo-plan.service.ts */}
+{/* api-check: code 400 "Each entry must set loadedAt or unloadedAt." -- packages/shared/src/v2/deliveries/cargo-plan.ts */}
+{/* api-check: code 400 "Each cargo item may appear at most once per progress update." -- packages/server/src/features/delivery/cargo-plan.service.ts */}
+{/* api-check: code 400 "Cargo <id> is not on this delivery." -- packages/server/src/features/delivery/cargo-plan.service.ts */}
+{/* api-check: code 400 "Say why this pack wasn't loaded." -- packages/shared/src/v2/deliveries/cargo-plan.ts */}
+{/* api-check: code 400 "A pack that wasn't loaded has no loaded time." -- packages/shared/src/v2/deliveries/cargo-plan.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this deliverable" -- packages/server/src/features/deliverable/router.ts (setItems and setGroups with checkAuthorization) */}
+{/* api-check: code 400 "Add this deliverable to one delivery at a time so each trip receives the correct remaining quantity (<identifiers>)." -- packages/server/src/features/delivery/hooks/cargo-rules.ts */}
+{/* api-check: code 400 "<name>" overlaps "<other>", which is already cargo on this delivery. The same work can't ride one delivery twice. -- packages/server/src/features/delivery/hooks/cargo-rules.ts */}
+{/* api-check: code 400 "<name>" and "<other>" can't go on the same delivery: one contains the other, so the same work would be loaded twice. -- packages/server/src/features/delivery/hooks/cargo-rules.ts */}
+{/* api-check: code 400 "This delivery has no cargo group." -- packages/server/src/features/delivery/cargo-plan.service.ts */}
+{/* api-check: code 400 "Delivery quantity for " -- packages/server/src/features/delivery/cargo-plan.service.ts (the full message is Delivery quantity for "<name>" must be between 1 and <n>.) */}
+{/* api-check: code 400 "Cargo is locked: delivery <identifier> is already <status>." -- packages/server/src/features/delivery/hooks/cargo-rules.ts */}
+{/* api-check: code 400 "That deliverable is not on this delivery." -- packages/server/src/features/delivery/cargo-plan.service.ts */}
+{/* api-check: skip 400 "Cargo is locked: delivery <identifier> is archived." -- the delivery calls answer 404 "Delivery not found." first; archiving a delivery archives its group with it, so PUT items answers 404 "Deliverable not found" and PUT groups answers 400 "Deliverable group <id> is archived" first; only PATCH /deliverable/{id} reaches the refusal, and the rule above names it */}
+{/* api-check: skip 400 "An archived delivery's cargo cannot be updated." -- findDeliveryOwner leaves out archived deliveries and answers 404 "Delivery not found." first */}
+{/* api-check: skip 409 "Choose how the route is applied to the <n> rows that already have one." -- only a route change meets it, and this row sends itemIds */}
+{/* api-check: skip 409 "This changes the route on <n> rows that already have materials. Confirm that the new routes' materials replace them." -- only a route change meets it, and this row sends itemIds */}

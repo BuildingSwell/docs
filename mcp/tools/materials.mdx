@@ -1,0 +1,194 @@
+---
+title: "Materials tools"
+description: "The MCP tools that find the organization's materials that printed lines may mean, match a phrase to a material and read how much of a material the shop has: their arguments, calls, permissions and refusals."
+---
+
+The Materials group has three tools that read `item` records, the organization's materials: `bswl_find_items`, `bswl_match_items` and `bswl_get_item_stock`. All three read. None binds a line to a material: a candidate or a match is an offer for a person or a client to judge.
+
+A material or part the caller may not read is left out of every answer. For what an order or a route uses, see the [Order materials tool](/mcp/tools/order-materials).
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `item` record | Material | A material or part the organization stocks, with a `sku`, a `name` and a stock unit. |
+| `item.sku` | SKU | The material's own number. |
+| `item.onHand` | On hand | How much the shop has, organization-wide, in the material's stock unit. |
+| `item.allocated`, `reserved` in a tool answer | Reserved | What is held for orders. |
+| `item.available` | Available | On hand less reserved. |
+| `item.onOrder` | On order | What is on purchase orders and not yet received. |
+| `item.isShort`, `short` in a tool answer | Short | Demand from orders and projects that nothing reserves yet is more than available stock (never below 0) plus what is on order. Reserved stock above on hand is `item.overReserved`, not short. |
+| `item.belowMin`, `belowReorderPoint` in a tool answer | Below reorder point | Available stock plus what is on order is below `item.minQuantity`, the reorder point. `false` when the material has no `minQuantity`. |
+| `inventory_stock.quantityOnHand` | On hand at a location | A material's quantity in one location. |
+| `matchedOn` in a candidate | not shown | Why a material is offered: a part number printed on the line, being on that delivery or that order's or route's own, or shared words. |
+| `probability` in a match | not shown | A number from 0 to 1. A pick is sure at 0.9 or more. |
+
+## Rules
+
+### A tool can do only what its caller can do
+
+The three tools read through `/api/v2` with the caller's own key. A material the key may not read is left out, and a section of a stock read the key may not read answers `unavailable`.
+
+### A candidate is an offer, not a match
+
+`bswl_find_items` and `bswl_match_items` bind nothing. Nothing is written to a line or a draft; the client picks, then writes with an import tool or another write tool.
+
+### Failures are results
+
+A failed call is a tool result with `isError: true`. An argument the tool doesn't accept is refused before it runs.
+
+## The tools
+
+### bswl_find_items
+
+Finds the materials that printed lines may mean, or reads one material whole. It reads. Send `lines`, or `id`, or `draftId` alone.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `lines` | array of 1 to 100, optional | Each has `reference` (the printed part number), `description` and `numbers` (other part numbers printed for it). |
+| `id` | UUID, optional | One material to read whole, instead of `lines`. |
+| `draftId` | UUID, optional | The import draft the lines are from. Its destination says which delivery, order or route to search as well. With no `lines`, the tool answers the draft's rows that have no material yet. |
+| `deliveryId` | UUID, optional | Outside an import: a delivery whose lines rank as candidates. |
+| `ownerDeliverableId` | UUID, optional | Outside an import: an order or route whose own materials are candidates too. |
+
+For `lines` it answers, per line in order, `reference`, `description` and up to 10 `candidates`, best first, each with `id`, `sku`, `name` and `matchedOn`. With `id` it answers `items`: the material's description, unit and every vendor part number recorded for it. With `draftId` alone it answers each open row with its `rowId` and the materials the import's matcher ranked for it, and `omittedRows` counts rows past the cap.
+
+Refused with:
+
+```text
+Send lines to find materials, id to read one item, or draftId alone to search the draft's rows that have no material yet.
+```
+
+A failed read comes back as the call's own refusal in `error`.
+
+### bswl_match_items
+
+Finds the materials a phrase or a printed line most likely means. It reads. It searches the shop's catalog and ranks the candidates with a model, as an import matches a document's lines. It binds nothing, and a model answer that does not come in time still answers `answered: false`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `lines` | array of 1 to 20, required | Each has `text` (what is known of the material in words), `reference`, `description` and `numbers`. |
+| `deliveryId` | UUID, optional | A delivery the lines belong to: the materials on it rank as likely. |
+| `ownerDeliverableId` | UUID, optional | An order or route the question is about: its own parts and materials are matched too. |
+
+It answers, per line in order, `asked`, `pick` (the choice with its `probability` and `sure`, or `null` when no candidate is it), `options` (materials with their probabilities, each with an `id` for `bswl_get_item_stock`), `answered` (`false` when the model did not answer in time: the options are then in the search's order, with no probabilities) and `unanswered` `ai_limit` when the user's monthly AI allowance is used up.
+
+The call waits up to 20 seconds for the model to answer, then answers with `answered: false`. Refused with the call's own refusal in `error`, such as `400 "Describe each material: text, a part number or a description."` and `404 "Delivery not found."`.
+
+### bswl_get_item_stock
+
+Reads how much of a material the shop has, reserved and on order. It reads.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `itemIds` | array of 1 to 20 UUIDs, optional | The materials, as `bswl_match_items` or `bswl_find_items` return them. Send this or `list`. |
+| `list` | `short` or `below_reorder_point`, optional | Instead of ids: the materials that are short, or below their reorder point (up to 20). |
+| `include` | array of `reservations`, `incoming`, `movements`, optional | Extra sections: which orders and projects hold the material, the inbound deliveries still to arrive with it, and its latest receipts, uses, moves and counts. |
+
+For each material it answers `id`, `sku`, `name`, `unit`, `onHand`, `reserved`, `available`, `onOrder`, `short`, `reorderPoint`, `belowReorderPoint`, `defaultLocation` and `locations` (its on hand at each location holding any, most first). A section the caller may not read answers `unavailable`. An archived material is left out.
+
+Refused with:
+
+```text
+Send itemIds or list, not both.
+Missing itemIds: send the ids bswl_match_items returned (the id of each option) with the same include, e.g. {"itemIds":["<id>"],"include":["reservations"]}; or list "short" or "below_reorder_point" for those materials.
+```
+
+## Common tasks
+
+### Match what a person said to a material
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_match_items",
+      "arguments": { "lines": [{ "text": "M8 concrete anchor 75 mm" }] }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `lines`, each with `pick`, `options` and `answered`. This answer is unchecked.
+
+### Check stock for a material
+
+`bswl_get_item_stock` reads the material's figures and its quantity at each location. The same figures, read by `GET`:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/item?pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<itemId>",
+      "sku": "ANC-001",
+      "name": "Concrete anchor M8 x 75",
+      "type": "raw_material",
+      "status": "active",
+      "onHand": "3100.0000",
+      "allocated": "0",
+      "available": "3100.0000",
+      "onOrder": "50.0000",
+      "isShort": false,
+      "belowMin": false,
+      "minQuantity": "20.0000"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+Then its quantity at each location:
+
+```bash
+curl "https://app.buildingswell.com/api/v2/inventory-stock?itemId=<itemId>&pageSize=3" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<stockId>",
+      "itemId": "<itemId>",
+      "locationId": "<locationId>",
+      "quantityOnHand": "750.0000"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+The tool reads these with `POST /item/query` and `POST /inventory-stock/query`, and reshapes them: `allocated` becomes `reserved`, `isShort` becomes `short`, `belowMin` becomes `belowReorderPoint`, and each number is a number rather than text. The tool's own answer through `POST /mcp` is unchecked.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. The lookups of units (`POST /unit-measure/query`) and locations (`POST /location/query`) are also refused with `403 "Access denied to unit_measure"` or `403 "Access denied to location"`, and with `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` for a filter they can't hold. The **Materials** module holds `item`, `unit_measure`, `delivery`, `delivery_line`, `location` and `vendor`, and includes the `inventory_stock`, `inventory_transaction` and `inventory_allocation` reads.
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_find_items` | `POST /item/candidates`; for `id`, `POST /item/query`, `POST /item-vendor/query` and `POST /unit-measure/query`; for `draftId`, the draft's read | `item` read (**Materials** module); `item_vendor` and `unit_measure` read for `id`; `delivery` read for `deliveryId` (**Logistics** or **Materials** module); the caller's own import draft for `draftId` | `403 "Action 'read' not allowed on delivery"` and then `404 "Delivery not found."` for `deliveryId`; `403 "Action 'read' not allowed on item"`; the tool's own refusal above |
+| `bswl_match_items` | `POST /item/match` | `item` read (**Materials** module); `delivery` read for `deliveryId` (**Logistics** or **Materials** module) | `400 "Describe each material: text, a part number or a description."`; `403 "Action 'read' not allowed on delivery"` and then `404 "Delivery not found."` for `deliveryId`; `403 "Action 'read' not allowed on item"` |
+| `bswl_get_item_stock` | `POST /item/query`, `POST /inventory-stock/query`, `POST /unit-measure/query`, `POST /location/query`; for `include`, `POST /inventory-allocation/query`, `POST /delivery-line/query`, `POST /delivery/query` and `POST /inventory-transaction/query` | `item` read, `inventory_stock` read, `unit_measure` read, `location` read; `inventory_allocation`, `delivery_line`, `delivery` and `inventory_transaction` read for the sections (**Materials** module) | `403 "Action 'read' not allowed on item"`; the tool's own refusals above |
+
+{/* api-check: skip 404 "No item with that id." -- the tool reads items with POST /item/query, which answers an empty list, not a 404 */}
+{/* api-check: code 403 "Action 'read' not allowed on item" -- packages/server/src/core/model/index.ts (the generic statement refusal, text built there) */}
+{/* api-check: code 403 "Action 'read' not allowed on delivery" -- packages/server/src/features/delivery/delivery-line.model.ts (itemIdsOnDelivery, Delivery.assertCanRead) */}
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Order materials tool](/mcp/tools/order-materials)
+- [Purchase orders tools](/mcp/tools/purchase-orders)

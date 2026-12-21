@@ -61,7 +61,9 @@ GET /project?search=warehouse:name,identifier
 ```
 
 Append `:column1,column2` to search specific columns. Each resource page lists its
-search columns, and searching a resource that has none has no effect.
+search columns. On a resource that has none, a plain `search=<term>` fails with a
+server error, so name text columns to search, or filter instead. A dependency's
+own columns can't be searched at all.
 
 ## Filtering
 
@@ -115,13 +117,12 @@ filter the same way a top-level column does.
 Joins let you resolve names in one request instead of following ids around.
 
 ```http
-GET /deliverable?join:project:id,name=computed.projectId eq relation.id
-GET /deliverable?join:project as p:name=computed.projectId eq p.id
+GET /deliverable?join:projectV2 as p:id,name=computed.projectId eq p.id
 ```
 
-The format is `?join:<table>:<fields>=<condition>`. Use `relation` to refer to the
-joined table when you have not aliased it, or give it an alias with `as` and use
-that.
+The format is `?join:<table> as <alias>:<fields>=<condition>`. `<table>` is the
+table's name in camelCase: projects are `projectV2`. Give the joined table an alias
+with `as` and refer to its columns through that alias in the condition.
 
 Join on the column the resource actually exposes. A deliverable has no top-level
 `projectId`: the project it belongs to is [`computed.projectId`](/resources/deliverable#computed),

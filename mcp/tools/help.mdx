@@ -1,0 +1,71 @@
+---
+title: "Help tools"
+description: "The MCP tool that searches BuildingSwell product help: its arguments, what it answers, the permissions it needs and what it refuses."
+---
+
+The Help group has one tool, `bswl_search_help`. It reads: it searches curated BuildingSwell product help and returns excerpts. It reads no records of your organization and calls no `/api/v2` route, so it needs no permission beyond a valid API key.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `query` argument | not shown | The question to look up, in plain words: a capability, a concept or a how-to. |
+| `results[].excerpt` | not shown | A section of a help article that matches the question. |
+| `results[].sourceUrl` | not shown | A link to the article. Present only when the article has one. |
+| `message` | not shown | Set when nothing matched: `No matching BuildingSwell help section was found. Do not invent an undocumented capability.` |
+
+## Rules
+
+### Help is reference material, not live data
+
+`bswl_search_help` reads no records and answers guidance and help articles. For your organization's own orders, routes or people, use the read tools in [Records](/mcp/tools/records) and [Work](/mcp/tools/work).
+
+### Every result is a tool result
+
+A failed call is a tool result with `isError: true`, not an HTTP error. A `query` that doesn't fit the tool's input is refused before the tool runs and nothing is searched. See [errors and limits](/mcp/errors-and-limits).
+
+## The tool
+
+### bswl_search_help
+
+Searches the help articles and returns up to `limit` excerpts, best match first. It reads. It answers `ok`, `query`, `resultCount`, `results` and, when `resultCount` is `0`, `message`. Each result carries `documentId`, `title`, `sectionId`, `section`, `excerpt`, `audience` (always `customer`), `updatedAt`, `relevance` and, when set, `sourceUrl`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `query` | string, required, 2 to 500 characters after trimming | The question to look up. |
+| `limit` | integer 1 to 5, optional | The most excerpts to return; 3 when left out. |
+
+## Common tasks
+
+### Look up how a feature works
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_search_help",
+      "arguments": { "query": "How do I apply a route to an order?", "limit": 2 }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries `ok`, `query`, `resultCount` and `results`. This answer is unchecked.
+
+## In the API
+
+| Tool | Calls | Permission | Refused with |
+| ---- | ----- | ---------- | ------------ |
+| `bswl_search_help` | none | none | `MCP error -32602: Input validation error: Invalid arguments for tool bswl_search_help: <reason>` for a `query` shorter than 2 or longer than 500 characters, or a `limit` outside 1 to 5 |
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Context tools](/mcp/tools/context)
+- [Errors and limits](/mcp/errors-and-limits)

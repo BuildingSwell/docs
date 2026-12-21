@@ -1,27 +1,231 @@
 ---
 title: "Teams"
-description: "Read-only department teams."
+description: "A team's fields and the calls that read, add, change and archive a team, and read its leads."
 ---
 
-Base path: `/team` (relative to your instance’s `/api/v2`).
+A team (**Team** in the app, resource `team`) is a named group of workers in one [department](/resources/shop) (`shop`), optionally tied to one stage, with leads. A lead (**Leads** in the app, resource `team-lead`) is an organization member who leads a team. A team may have several, and you read them from `/team-lead`.
 
-The standard list, single-record read, query, count, and group-and-count endpoints are available. Generic write routes are not registered.
+Base path: `/team` and `/team-lead` (relative to your instance's `/api/v2`). Every call authenticates with the `X-API-Key` header. A refusal is `{ error: { code, message, requestId } }`. A call without the permission it needs answers `403` and names the action and the subject, for example `403 "Access denied to team_lead"`.
 
 **Search columns:** `name`
 
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `name` | Team | The team's name, trimmed. Unique across the organization. It carries an archive suffix while archived. |
+| `shopId` | Department | The live department the team belongs to. |
+| `stageId` | Stage | The stage the team works. A stage has at most one team. |
+| `expireAt` | Expires | When the team ends, if it does. |
+| `shopName` | Department | The department's name. `GET /team` answers it. |
+| `leadIds` | Leads | On a create or update only: the team's leads. Never read back; read `/team-lead`. |
+
 ## Fields
+
+The properties the API returns for a team.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `id` | uuid | Unique record ID. Read-only. |
-| `organizationId` | uuid | Organization from your API key. Read-only. |
-| `createdAt` | date-time | Read-only. |
-| `updatedAt` | date-time | Read-only. |
-| `isArchived` | boolean | Read-only. |
-| `archivedAt` | date-time \| null | Read-only. |
-| `shopId` | uuid | Read-only. |
-| `name` | string | Read-only. |
-| `expireAt` | date-time \| null | Read-only. |
-| `stageId` | uuid \| null | Read-only. |
+| `id` | UUID | Unique id. Server-managed. |
+| `organizationId` | UUID | Your organization. Read-only. |
+| `shopId` | UUID | The department. **Required on create.** |
+| `name` | string | **Required on create.** Trimmed, at least one character. |
+| `expireAt` | date-time \| null | When the team ends. |
+| `stageId` | UUID \| null | The team's stage. |
+| `shopName` | string | Reads only: the department's name. |
+| `isArchived` | boolean | On update, `true` archives and `false` restores. |
+| `archivedAt` | date-time \| null | When archived. Read-only. |
+| `createdAt`, `updatedAt` | date-time | Server-managed. |
 
-`shopId` identifies the department, and optional `stageId` identifies its station. `expireAt` is an optional expiry time. These v2 endpoints expose reads only; manage teams in the application.
+A create and an update also take `leadIds`, a list of member ids. They are never returned. A team lead row has `organizationId`, `teamId`, `appUserId`, `name` (the lead's name), `createdAt` and `updatedAt`. It has no `id`.
+
+## Rules
+
+### A team belongs to one live department
+
+A team can only be created in, moved to, or restored into a live department.
+
+```text
+400 "Can't add a team to an archived department."
+400 "Can't move a team into an archived department."
+400 "Can't restore a team that belongs to an archived shop."
+```
+
+### A team's name is unique across the organization
+
+Team names are unique in the organization, without regard to capital letters, archived teams included, whichever department they belong to. Renaming a team to its own name is allowed.
+
+```text
+409 "A team with name <name> already exists."
+```
+
+### An archived team is read-only
+
+An archived team refuses every update except one that restores it. Archiving adds ` - (archived <time>)` to the name, with the time as milliseconds since 1970, and detaches every worker from the team. Restoring removes the suffix and uses that name when it is free, otherwise `<name> (1)`, `<name> (2)` and so on. Restoring does not bring the workers back.
+
+```text
+400 "Can't update an archived team."
+```
+
+### A stage has at most one team
+
+Giving a team a `stageId` takes the stage from any other team that holds it, and that team ends with no stage. The team doing the taking is the only one that keeps it.
+
+### Leads are set as a list
+
+`leadIds` left out keeps the leads. An empty list clears them. A list becomes the leads exactly: those no longer named are removed, new ones added, and one that stays is untouched. A person named twice counts once. Every id must belong to a member of the organization, including pending and deactivated members.
+
+```text
+400 "Can't set a lead who is not a member of this organization."
+```
+
+### Teams are written one at a time
+
+`POST /team` takes one team. Bulk updates and upserts are refused, because they would skip the leads, and no call deletes many. Team leads have no write calls: you change them with `leadIds`.
+
+```text
+405 "Teams are written one at a time."
+403 "Not allowed to delete many records."
+405 "Team leads are listed, not read by id."
+```
+
+## Common tasks
+
+### List teams
+
+```bash
+curl "https://app.buildingswell.com/api/v2/team?pageSize=1&select=id,name,shopId,shopName,stageId" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<teamId>",
+      "name": "Assembly 2",
+      "shopId": "<shopId>",
+      "stageId": null,
+      "shopName": "Assembly"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+### Read one team
+
+```bash
+curl "https://app.buildingswell.com/api/v2/team/<teamId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "value": {
+    "id": "<teamId>",
+    "organizationId": "<organizationId>",
+    "shopId": "<shopId>",
+    "name": "Assembly 2",
+    "expireAt": null,
+    "stageId": null,
+    "isArchived": false,
+    "archivedAt": null,
+    "createdAt": "2026-11-05T11:17:19.784Z",
+    "updatedAt": "2026-11-05T12:35:48.450Z"
+  }
+}
+```
+
+`GET /team/<id>` leaves out `shopName`.
+
+### List team leads
+
+```bash
+curl "https://app.buildingswell.com/api/v2/team-lead?filter=teamId%20eq%20'<teamId>'" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+It answers `200` with `{ "values": [...], "hasMore": false }`, one row per lead with `teamId`, `appUserId` and `name`. `GET /team-lead/count`, `POST /team-lead/count`, `POST /team-lead/query` and `POST /team-lead/group-and-count` work as [standard endpoints](/guides/standard-endpoints) do. `GET /team-lead/<id>` is refused, because a team lead has no id.
+
+### Add a team
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/team" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "shopId": "<shopId>", "name": "Assembly 2", "leadIds": ["<appUserId>"] }'
+```
+
+It answers `201` with `{ "value": ... }`, the team as `GET /team/<teamId>` shows it.
+
+### Change a team
+
+Send only the fields you change.
+
+```bash
+curl -X PATCH "https://app.buildingswell.com/api/v2/team/<teamId>" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "stageId": "<stageId>", "leadIds": [] }'
+```
+
+It answers `200` with `{ "value": ... }`, the team as `GET /team/<teamId>` shows it, with its new `stageId` and no leads.
+
+### Archive a team
+
+```bash
+curl -X DELETE "https://app.buildingswell.com/api/v2/team/<teamId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+It answers `204` with no body. To archive with `PATCH` instead, send `{ "isArchived": true }`, which answers `200` with `{ "value": ... }`.
+
+### Restore a team
+
+```bash
+curl -X PATCH "https://app.buildingswell.com/api/v2/team/<teamId>" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "isArchived": false }'
+```
+
+It answers `200` with `{ "value": ... }`, the team as `GET /team/<teamId>` shows it. The workers it had are not put back.
+
+## In the API
+
+Reading teams needs `team` read, which **Teams**, **Build** and **People** grant. Creating, changing and deleting teams needs **Teams**. `/team-lead` needs `team_lead` read, which no permission module grants. Adding or removing a lead also needs `team_lead` create or delete on top of the team permission; a list that changes no lead needs neither. No `/team` or `/team-lead` call is behind a feature switch.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| List, count, query or group teams | `GET /team`, `POST /team/query`, `GET /team/count`, `POST /team/count`, `POST /team/group-and-count` | `team` read (**Teams**, **Build** or **People**) | `403 "Access denied to team"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| Read one team | `GET /team/<id>` | `team` read (**Teams**, **Build** or **People**) | `404 "No team with that id."`, also for an archived team; `403 "Access denied to team"`; `400 "Invalid uuid"` |
+| List, count, query or group team leads | `GET /team-lead`, `POST /team-lead/query`, `GET /team-lead/count`, `POST /team-lead/count`, `POST /team-lead/group-and-count` | `team_lead` read | `403 "Access denied to team_lead"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| Read one team lead | `GET /team-lead/<id>` | Signed in | `405 "Team leads are listed, not read by id."` |
+| Add a team | `POST /team` | **Teams** (`team` create), and `team_lead` create when `leadIds` names anyone | `400 "Can't add a team to an archived department."`; `400 "Can't set a lead who is not a member of this organization."`; `409 "A team with name <name> already exists."`; `403 "Action 'create' not allowed on team"`; `403 "Action 'create' not allowed on team_lead"` when `leadIds` names anyone |
+| Change, archive or restore a team | `PATCH /team/<id>` | **Teams** (`team` update, and `team` delete as well when the body sets `isArchived` true), `team_lead` create to add a lead and `team_lead` delete to remove one | `400 "Can't update an archived team."`; `400 "Can't move a team into an archived department."`; `400 "Can't restore a team that belongs to an archived shop."`; `400 "Can't set a lead who is not a member of this organization."`; `409 "A team with name <name> already exists."`; `404 "Entity with id <id> not found"` when the body has `isArchived`, otherwise `404 "Team with id <id> not found"`; `403 "Action 'create' not allowed on team_lead"` when `leadIds` adds a lead; `403 "Action 'delete' not allowed on team_lead"` when `leadIds` removes one; `403 "Action 'update' not allowed on team"`; `403 "Action 'delete' not allowed on team"`; `403 "Access denied: 'update' not permitted on this team"` and `403 "Access denied: 'delete' not permitted on this team"` when your role reaches only some teams and this one is not among them |
+| Archive a team | `DELETE /team/<id>` | **Teams** (`team` update and `team` delete) | `400 "Can't update an archived team."` for a team already archived; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on team"`; `403 "Action 'delete' not allowed on team"`; `403 "Access denied: 'update' not permitted on this team"` and `403 "Access denied: 'delete' not permitted on this team"` for a team outside your role's teams |
+| Delete many teams | `DELETE /team/bulk` | Signed in | `403 "Not allowed to delete many records."` for every caller |
+| Update, upsert or write many | `PATCH /team/bulk`, `PUT /team/bulk`, `PUT /team/<id>` | Signed in | `405 "Teams are written one at a time."` |
+
+## Related
+
+- [Departments](/resources/shop) hold the teams.
+- [Shifts](/resources/shift) are the weeks of hours inside a department.
+- [Stage](/resources/stage) lists the stations a team can work.
+- [Worker](/resources/worker) lists the people on a team.
+- [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
+- [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.
+
+{/* api-check: skip 403 "Access denied to <subject>" -- the page gives it with the subject filled in: 403 "Access denied to team" and 403 "Access denied to team_lead" */}
+{/* api-check: skip 404 "No <subject> with that id." -- the page gives it with the subject filled in: 404 "No team with that id." */}
+{/* api-check: skip 405 "Worker shifts are listed, not read by id." -- the call is GET /team-lead/<id>, which answers the team lead message; the worker shift message belongs to GET /worker-shift/<id> on the Shifts page */}
+{/* api-check: code 404 "No team with that id." -- packages/server/src/platform/api/factory/index.ts */}
+{/* api-check: code 403 "Access denied to team" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied to team_lead" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this team" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this team" -- packages/server/src/core/model/index.ts */}
+{/* api-check: skip 404 "Item with id <id> not found for update." -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Team with id <id> not found", as the row says */}
+{/* api-check: code 403 "Action 'update' not allowed on team" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'create' not allowed on team_lead" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'delete' not allowed on team_lead" -- packages/server/src/core/model/index.ts */}

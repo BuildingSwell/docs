@@ -1,0 +1,180 @@
+---
+title: "Form follow-up rules"
+description: "The calls that save and read the rules that raise a second form some days after a first is finished."
+---
+
+A follow-up rule (**Follow-up** in the app, type `form-followup-rule`) says that filling one form template raises another against that form some days after it is finished, linked as an effectiveness check or a re-inspection. The calls on this page live under `/form-followup-rules`. The forms a rule raises are [QC inspection sets](/resources/qc-inspection-set) with `triggerKey` `schedule.followup`, linked to their source.
+
+Base path: `/form-followup-rules` (relative to your instance's `/api/v2`). Every call needs a signed-in caller and **Scheduled forms** turned on for your organization. When it is off, every `/form-followup-rules` call answers `403 "Scheduled forms is not enabled for this organization."`, reads included. The setting guards `/form-followup-rules` and `/form-schedules`, never `/qc-inspection-set`. Every call authenticates with the `X-API-Key` header.
+
+A refusal is `{ error: { code, message, requestId } }`. A call without the permission it needs answers `403` with `missingPermissions`. A body of the wrong shape answers `400` with the failed checks' messages.
+
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `sourceTemplateId` | Source template | The template whose finished forms start a follow-up. It needs no live version: a draft-only source has nothing to finish yet, and the rule waits. |
+| `targetTemplateId` | Follow-up form | The template the follow-up is raised from. It needs a live version. |
+| `offsetDays` | Days after | A whole number from 0 to 3650. `0` raises the follow-up as soon as the form is finished. |
+| `relationshipType` | Effectiveness check, Re-inspection | How the raised form is linked to its source: `effectiveness_check` or `reinspection`. A corrective action is raised by a form-decided rule, not here. |
+
+## Fields
+
+The properties the API returns for a follow-up rule.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | UUID | Unique id. Server-managed. |
+| `organizationId` | UUID | Your organization. Taken from the API key. Read-only. |
+| `sourceTemplateId` | UUID | The template the rule sits on. |
+| `targetTemplateId` | UUID | The template the rule raises. |
+| `offsetDays` | number | Days after a form is finished. |
+| `relationshipType` | enum | `effectiveness_check` or `reinspection`. |
+| `createdBy` | UUID \| null | Who saved it. Read-only. |
+| `createdAt` | date-time | When it was created. Server-managed. |
+| `updatedAt` | date-time | When it last changed. Server-managed. |
+
+## How it fits
+
+```text
+source template ──(form finished + offsetDays)──> form raised from target template
+                                                   └─ linked to its source as a child
+```
+
+## Rules
+
+### A rule raises a form some days after a finish
+
+Each time a form on the source template is finished while **Scheduled forms** is on, every rule on that template starts a clock. A form finished while the setting is off starts no follow-up, not even after the setting is turned back on. One follow-up is raised at the finish plus `offsetDays`. A form is finished when it is submitted, given a verdict, or has its approval decided approved or failed. A rule only sees forms finished after the rule was saved, and it never back-fills.
+
+- A form failed, reopened and failed again is finished twice and gets a follow-up each time.
+- A voided source starts nothing.
+- A form that a follow-up rule raised starts no follow-up itself, so a chain of follow-ups is one hop.
+- A queued follow-up keeps the target, link type and offset the rule had when it was queued. Editing the rule changes the next finish only.
+
+### A template is never its own follow-up
+
+`POST /form-followup-rules` and `PUT /form-followup-rules/<id>` both refuse a rule whose source and target template are the same. The body is checked before anything else, so the refusal comes ahead of the template checks.
+
+```text
+400 "A form can't be its own follow-up."
+```
+
+### One rule for each source and target pair
+
+A save that lands on another rule's pair is refused too.
+
+```text
+409 "This template already has a follow-up rule for that target."
+```
+
+### A rule needs two readable templates that aren't archived
+
+Saving a rule needs both templates readable by the saver and neither archived. The target also needs a live version.
+
+```text
+400 "You do not have access to the selected template."
+400 "That template is archived. Restore it, or pick another template."
+400 "Selected QC template must have a live version."
+```
+
+### The follow-up copies the source's filing
+
+The raised form starts on the target's latest live version with `triggerKey` `schedule.followup`, and is linked to its source as a child with the rule's link type. It is filed with the source's deliverable, root, project, stage and phase, assigned to the source's assignees (or, when the source has none and Linked forms and closure is on, to the target version's default assignees), and takes the target's approvers. Its due date is the target's offset in days from the day it is raised.
+
+### A follow-up that can't be raised is dropped
+
+When its time comes, a follow-up is skipped if the rule is gone or no longer names the source's template, the source was voided, the source was itself raised by a follow-up rule, the target is archived or has no live version, or the finish already has its follow-up. A follow-up queued before Scheduled forms was turned off waits an hour and tries again, until the setting is back on.
+
+### Only these calls write a rule
+
+The standard write routes aren't registered here. Create, replace and delete go through the calls below, so both templates are checked on every write.
+
+## Common tasks
+
+### List the rules
+
+```bash
+curl "https://app.buildingswell.com/api/v2/form-followup-rules?pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{ "values": [], "hasMore": false }
+```
+
+An organization with no rules gets an empty page. Each rule in `values` has the properties listed under [Fields](#fields).
+
+### Save a rule
+
+This raises an effectiveness check 14 days after each form on the source template is finished.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/form-followup-rules" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "sourceTemplateId": "<sourceTemplateId>",
+    "targetTemplateId": "<targetTemplateId>",
+    "offsetDays": 14,
+    "relationshipType": "effectiveness_check"
+  }'
+```
+
+It answers `201` with `{ "value": ... }`, the rule.
+
+### Replace a rule
+
+`PUT` takes the same body as the save and replaces the rule.
+
+```bash
+curl -X PUT "https://app.buildingswell.com/api/v2/form-followup-rules/<ruleId>" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "sourceTemplateId": "<sourceTemplateId>",
+    "targetTemplateId": "<targetTemplateId>",
+    "offsetDays": 30,
+    "relationshipType": "reinspection"
+  }'
+```
+
+It answers `200` with `{ "value": ... }`, the rule.
+
+### Delete a rule
+
+```bash
+curl -X DELETE "https://app.buildingswell.com/api/v2/form-followup-rules/<ruleId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+It answers `200` with `{ "value": ... }`, the deleted rule. A follow-up queued before the delete is dropped when its time comes.
+
+## In the API
+
+Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is not enabled for this organization."`. **Form Follow-ups** includes read on templates and their versions.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| List, read, count, query or group rules | `GET /form-followup-rules`, `GET /form-followup-rules/<id>`, `GET /form-followup-rules/count`, `POST /form-followup-rules/count`, `POST /form-followup-rules/query`, `POST /form-followup-rules/group-and-count` | **Form Follow-ups** (`form_followup_rule` read) | `403 "Scheduled forms is not enabled for this organization."`; `403 "Access denied to form_followup_rule"`; `404 "No form_followup_rule with that id."` for an id that doesn't exist or the caller can't read |
+| Save a rule | `POST /form-followup-rules` | **Form Follow-ups** (`form_followup_rule` create) | `400 "A form can't be its own follow-up."`, `409 "This template already has a follow-up rule for that target."`, `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "Selected QC template must have a live version."`, `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'create' not allowed on form_followup_rule"` with no create, `403 "Cannot create: data does not satisfy create permissions for form_followup_rule"` for a row your role's create filter doesn't allow |
+| Replace a rule | `PUT /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` update, and `form_followup_rule` read, because the call reads the rule first) | `404 "Follow-up rule not found."` for an id that doesn't exist or that your role's read rows don't reach, `403 "Access denied to form_followup_rule"` for a role with no read, `403 "Action 'update' not allowed on form_followup_rule"` with no update, `403 "Access denied: 'update' not permitted on this form_followup_rule"` for a rule your role's row filters don't reach, `400 "A form can't be its own follow-up."`, `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "Selected QC template must have a live version."` and `409 "This template already has a follow-up rule for that target."` when another rule has the same source and target |
+| Delete a rule | `DELETE /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` delete) | `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'delete' not allowed on form_followup_rule"` with no delete, `403 "Access denied: 'delete' not permitted on this form_followup_rule"` for a rule your role's row filters don't reach, `404 "Resource not found."` for an id that doesn't exist, only when your role's delete has no row filter (with one, an id outside the rows, missing or not, answers the delete 403 above) |
+
+{/* api-check: code 404 "No form_followup_rule with that id." -- packages/server/src/platform/api/factory/index.ts */}
+{/* api-check: code 403 "Access denied to form_followup_rule" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'create' not allowed on form_followup_rule" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Cannot create: data does not satisfy create permissions for form_followup_rule" -- packages/server/src/core/model/index.ts */}
+
+{/* api-check: code 403 "Action 'delete' not allowed on form_followup_rule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
+{/* api-check: code 403 "Access denied: 'delete' not permitted on this form_followup_rule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
+
+## Related
+
+- [Form schedules](/resources/form-schedule) raise a form on a cadence.
+- [QC inspection set](/resources/qc-inspection-set) lists the forms and their links.
+- [QC template](/resources/qc-template) lists the templates a rule names.
+- [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
+
+{/* api-check: code 403 "Action 'update' not allowed on form_followup_rule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}
+{/* api-check: code 403 "Access denied: 'update' not permitted on this form_followup_rule" -- packages/server/src/core/model/index.ts checkEntityAuthorized */}

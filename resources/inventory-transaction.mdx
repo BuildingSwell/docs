@@ -5,7 +5,7 @@ description: "The inventory ledger and its posting rules."
 
 Base path: `/inventory-transaction` (relative to your instance’s `/api/v2`).
 
-The standard list, single-record read, query, count, and group-and-count endpoints are available. A restricted single-object POST is also available; other generic writes are not registered.
+The standard list, single-record read, query, count, and group-and-count endpoints are available. A restricted single-object POST and stock counts, one material or many, are also available; other generic writes are not registered.
 
 **Search columns:** `reason`
 
@@ -20,9 +20,9 @@ The standard list, single-record read, query, count, and group-and-count endpoin
 | `itemId` | uuid | Immutable after posting. |
 | `shopId` | uuid | Immutable after posting. |
 | `type` | string | `receipt`, `consume`, `transfer`, `adjust`, `produce`, `ship`, `return`. Immutable after posting. |
-| `quantity` | number | Immutable after posting. |
+| `quantity` | decimal string | Immutable after posting. |
 | `unitMeasureId` | uuid \| null | Immutable after posting. |
-| `unitCost` | number \| null | Immutable after posting. |
+| `unitCost` | decimal string \| null | Immutable after posting. |
 | `fromLocationId` | uuid \| null | Immutable after posting. |
 | `toLocationId` | uuid \| null | Immutable after posting. |
 | `deliverableId` | uuid \| null | Immutable after posting. |
@@ -39,9 +39,53 @@ Quantities use the item’s base unit. `adjust` is a signed delta at the destina
 
 `POST /inventory-transaction` accepts **one object**, with `itemId`, `type`, and `quantity` required. Only `adjust`, `transfer`, and `return` are accepted here. Supply the relevant source/destination location; the posting service resolves and validates the department and updates stock atomically. Transactions cannot be patched, upserted, or deleted through this API.
 
+Any other `type` is refused with `400 "This endpoint only accepts adjust / transfer / return transactions."`, followed for `receipt`, `consume`, `produce` and `ship` by where to post it, such as ` Post a receipt through POST /delivery/:id/receive instead.` A `quantity` of 0 is refused with `400 "The quantity can't be 0."`.
+
 ```json
 { "itemId": "<uuid>", "type": "transfer", "quantity": 10,
   "fromLocationId": "<uuid>", "toLocationId": "<uuid>", "source": "integration" }
 ```
+
+## Count stock at a location
+
+`POST /inventory-transaction/stock-count` takes `{ "itemId", "locationId", "countedQuantity", "note"? }`, with `countedQuantity` zero or more. It sets on hand at that location to what was counted: the server reads on hand under the item lock and posts the difference as an `adjust` row with `source` `count`, so a use that landed after the sheet was read is not lost. It answers `200` with `{ "value": ... }`, the `adjust` row posted, or `{ "value": null }` when the count matched. It needs item update.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/inventory-transaction/stock-count" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "itemId": "<itemId>", "locationId": "<locationId>", "countedQuantity": 120 }'
+```
+
+```text
+400 "A count can't be more than 1,000,000,000."
+404 "Material not found."
+```
+
+A count below what is reserved posts anyway. The item then shows `overReserved`. `POST /inventory-transaction` with `source` `count` is refused: `400 "Post a count through POST /inventory-transaction/stock-count, which sets on hand to what was counted."`
+
+### Count many materials at once
+
+`POST /inventory-transaction/stock-count/bulk` takes one location's counts in one request: `{ "locationId", "note"?, "counts": [{ "itemId", "countedQuantity" }] }`, 1 to 1,000 counts, each material once, each `countedQuantity` zero or more. Each count does what `POST /inventory-transaction/stock-count` does, and `note` goes on every row it posts. It is all or none: one refused count refuses the request, and nothing posts. It answers `200` with `{ "value": [{ "itemId", "transactionId" }] }` in the order of `counts`, where `transactionId` is the id of the `adjust` row posted, or `null` when that count matched. It needs item update, and each material is checked against the caller's item update permission.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/inventory-transaction/stock-count/bulk" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "locationId": "<locationId>", "counts": [ { "itemId": "<itemId>", "countedQuantity": 120 }, { "itemId": "<itemId2>", "countedQuantity": 0 } ] }'
+```
+
+```text
+400 "Send at least one count."
+400 "A count can apply at most 1,000 materials at once."
+400 "Each material can be counted once per request."
+400 "That location no longer exists."
+400 "That location is archived. Restore it or pick another."
+400 "{line}: A count can't be more than 1,000,000,000."
+404 "Line {n}: Material not found."
+403 "{line}: Access denied: 'update' not permitted on this item"
+```
+
+A refusal for one count names it: `{line}` is the material's SKU, or `Line {n}` counting from 1 when the caller can't read the material.
 
 `receipt` goes through `POST /delivery/{id}/receive`; `consume` and `produce` go through the [production actions](/resources/production-output); `ship` is posted by outbound delivery completion. Posting a ledger row directly would skip those workflows. Inventory posting requires item update permission.

@@ -24,13 +24,14 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `itemId` | uuid | Required on create. |
 | `routeDeliverableId` | uuid \| null | Optional on create; see constraints below. |
 | `orderDeliverableId` | uuid \| null | Optional on create; see constraints below. |
-| `producedPerUnit` | number \| null | Optional on create; see constraints below. |
-| `quantity` | number \| null | Optional on create; see constraints below. |
-| `quantityActual` | number | Optional on create; see constraints below. |
+| `scaling` | string | `per_unit`, `per_order`. Defaults to `per_unit`. A route's output must be `per_unit`: `400 "A part a route makes is per unit of an order made from it, so its Scaling is Per unit."` Optional on create. |
+| `producedPerUnit` | decimal string \| null | Optional on create; see constraints below. |
+| `quantity` | decimal string \| null | Optional on create; see constraints below. |
+| `quantityActual` | decimal string | What has been made. Written by production, not by create or edit: a call that sets it to anything but its current value (0 on a new row) is refused `400 "Made can't be set directly. Record it from production (complete the stage, or record a count for parts that aren't stocked)."` |
 | `locationId` | uuid \| null | Optional on create; see constraints below. |
 | `unitMeasureId` | uuid \| null | Optional on create; see constraints below. |
 | `source` | string | `manual`, `route_template`, `adhoc`. Optional on create; see constraints below. |
-| `sortOrder` | number | Optional on create; see constraints below. |
+| `sortOrder` | decimal string | Optional on create; see constraints below. |
 | `notes` | string \| null | Optional on create; see constraints below. |
 | `metadata` | object | Optional on create; see constraints below. |
 
@@ -63,12 +64,47 @@ is rejected.
 
 For consumption, `lines` provides per-item quantity overrides for the node's own
 BOM lines. Items outside that BOM are ignored. Omit `lines` to draw the full
-recipe; an empty array is rejected. Pass `fromLocationId`, or make sure each
-stock-drawing item has a default location, so the ledger knows where to draw.
+recipe; an empty array is rejected.
 
-Correct a recorded actual with `POST /production/adjust-actual`: `{ "stampDeliverableId": "<uuid>", "kind": "consume", "itemId": "<uuid>", "delta": -2 }`. `kind` is `consume` or `produce`; the nonzero signed delta adds or reverses usage/output. These actions return `{ "value": ... }` and require item update permission.
+Each line may name its own `fromLocationId`; the request-level `fromLocationId`
+applies to lines that don't, and a chosen location wins over the rules. Without
+either, the company's Location rules decide, in order: this order's own staging
+(where an earlier stage's part landed or a pick staged it, the item's default
+location first, then the most on hand), the stage's location, the item's default
+location, the location with the most on hand. With no stock on hand, the no-stock
+rules run, then the department's fallback location. A use never draws from
+another order's staging. Every department has a catch-all location, so only an organization with no department can have nowhere to draw from, and the call then answers:
 
-`GET /production/order/{id}/status` and `GET /production/order/{id}/entries` read an order's production status and trace. Use the order deliverable ID.
+```text
+400 "{sku} has nowhere to draw from. Pick a location, or set a default in Company settings."
+```
+
+Pass a `fromLocationId` for that line to record the draw.
+
+A produce of a stocked item rarely has no destination: it lands at the `outputLocationId` you send, else where the Location rules put it (the stage's location comes first), else the department's catch-all location. Only an organization with no department has nowhere to land, and the call answers:
+
+```text
+400 "{sku} has nowhere to land. Set a location on the stage, or a default in Company settings."
+```
+
+{/* api-check: code 400 "{sku} has nowhere to land. Set a location on the stage, or a default in Company settings." -- packages/server/src/features/production/production.service.ts */}
+
+`POST /production/node/{id}/record-remaining` reaches it as well.
+
+Correct a recorded actual with `POST /production/adjust-actual`: `{ "stampDeliverableId": "<uuid>", "kind": "consume", "itemId": "<uuid>", "delta": -2 }`. `kind` is `consume` or `produce`; the nonzero signed delta adds or reverses usage/output. `fromLocationId` names where the stock moves. Send `"via": "mark"` when the change comes from the Mark consumed or Mark produced action; it is the only value accepted. `POST /production/adjust-actual` answers `200` with `{ "value": { "ok": true } }`. A reversal is refused when less was recorded than you take back: `400 "Can't reverse {n}. Only {n} recorded as used here."` for a consume and `400 "Can't reverse {n}. Only {n} recorded as made here."` for a produce. A produce reversal also needs the stock back: `400 "Can't reverse {n} produced. Only {n} on hand at that location."` when less than that is on hand where the part landed. These actions require item update permission.
+
+`GET /production/order/{id}/status` and `GET /production/order/{id}/entries` read an order's production status and trace. Use the order deliverable ID. Each status line includes `defaultLocationId`, the location a consume without a `fromLocationId` would draw from, resolved for that line by this order's staging, the Location rules and the department's fallback (`null` when none applies), and `locationChoices`, the department's locations (`locationId`, `name`, `onHand`) to pick from when it has none.
+
+## Record what is still owed
+
+`POST /production/node/{id}/record-remaining` takes `{ "fraction"?, "locationByItem"?, "itemIds"? }` and records what is still owed under the node in one transaction. `locationByItem` maps an item id to the location it was drawn from. A material with nowhere to draw from is skipped and returned in `needsLocation` instead of refusing; post it again with `itemIds` and `locationByItem`. It needs item update and answers `200` with `{ "value": { "used", "made", "processed", "needsLocation", "deliverableId", "label" } }`. It is refused with the consume and produce refusals above. A finished order needs nothing: it records nothing.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/production/node/<nodeId>/record-remaining" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "locationByItem": { "<itemId>": "<locationId>" } }'
+```
 
 ## Archive and restore
 

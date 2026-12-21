@@ -1,0 +1,226 @@
+---
+title: "Orders from routes tools"
+description: "The MCP tools that start an order from a route, preview and apply a route to an order, phase or component, and read an order's standing."
+---
+
+The Orders from routes group has four tools: `bswl_instantiate_order_from_route`, `bswl_preview_route_apply`, `bswl_apply_route_to_node` and `bswl_get_order_context`. They work on `deliverable` records: an `order` made from a route (`type` `route`), and the order, `phase` or `component` a route is applied under. Two read and two write, and each write has the read that precedes it.
+
+## Words we use
+
+| In the API | In the app | Means |
+| ---------- | ---------- | ----- |
+| `routeId` argument | **Route** | The route to build from or apply. |
+| `deliverableId` argument | not shown | The order, phase or component a route is applied under. |
+| `mode` argument: `replace`, `append`, `merge` | **Replace**, **Append**, **Merge** | How an apply treats what is already under the node. `merge` leaves started work alone, `replace` makes the node match the route, `append` only adds. |
+| `stateToken` argument and answer | not shown | A token `bswl_preview_route_apply` answers. An apply that sends it is refused when the order changed since. |
+| `hasRoute`, `defaultMode`, `byMode`, `archivedNames` | not shown | What `bswl_preview_route_apply` answers: whether the node already has a route, the company's default mode, the counts per mode (`added`, `updated`, `archived`, `kept`) and the names `replace` and `merge` would archive. |
+| `order.risk`, `order.status` | late and at-risk badge, status | In `bswl_get_order_context`: the order's risk and status. |
+
+## How it fits
+
+```text
+bswl_search_routes
+  then bswl_instantiate_order_from_route   makes the order
+    then bswl_get_order_context   reads where it stands
+
+bswl_preview_route_apply   counts per mode
+  then bswl_apply_route_to_node   applies in the mode a person chose
+```
+
+## Rules
+
+### Preview before you apply
+
+When the node already has a route, call `bswl_preview_route_apply` first and send `bswl_apply_route_to_node` the `mode` a person chose and the `stateToken` the preview answered. Never pick the mode for them. On a first apply, where the preview answers `hasRoute` `false`, leave `mode` out.
+
+### An order changed since the preview is refused
+
+An apply with a `mode` and a `stateToken` for an order that changed since the preview is refused with `409 "This changed after the preview. Preview it again before applying."`. Call the preview again.
+
+### A route applies only under an order, phase or component
+
+```text
+400 "A route can only be applied to an order, phase, or component (got <type>)."
+```
+
+### Applying asks nothing and writes at once
+
+`bswl_apply_route_to_node` runs the moment it is called. It keeps the materials already on the order, and without a `mode` it applies only when the route changes. With `mode` `replace` or `merge` it archives what the route doesn't have, so show the person `archivedNames` from the preview first. `bswl_instantiate_order_from_route` also runs at once.
+
+### A new order's identifier is unique
+
+Leave `identifier` out for automatic numbering. A taken `identifier` is refused with `409 "A resource with these values already exists."`.
+
+## The tools
+
+### bswl_instantiate_order_from_route
+
+Creates one order in a project and builds the route's structure under it: phases, stages, steps and QC steps, and linked routes recursively. It writes. It calls `POST /concepts/orders/from-route` and answers the new order's context, in the shape `bswl_get_order_context` answers. It is read the moment the order is made, so its `dueDate` can be `null`, the order can lack `project`, `risk` can be `no-risk` and the rollup's counts can be `0`: call `bswl_get_order_context` a moment later for those values. The order keeps the route as `originTemplateId`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `routeId` | string, required | The route to build from. |
+| `projectId` | string, required | The project the order goes in. |
+| `name` | string, required | The order's name. |
+| `identifier` | string, optional | The order number, such as `ORD-00012`, never its name. Leave out for automatic numbering. |
+| `quantity` | positive integer, required | How many to build. |
+| `dueDate` | string or `null`, optional | The order's due date. A day such as `2026-04-15` is midnight of that day in the route's department. A process route has no department, so there the day is kept as given. A full timestamp is kept as given. `null` sets none. An order with no due date is scheduled to end today, so its steps show late. |
+
+Refused with `400 "Route \"<id>\" not found."`, `400 "Deliverable \"<id>\" is not a route."`, `400 "Due date \"<value>\" is not a valid date."` and `409 "A resource with these values already exists."` for a taken `identifier`.
+
+### bswl_preview_route_apply
+
+Shows what applying a route to an existing order, phase or component would do, without writing. It reads. It calls `GET /concepts/deliverables/{deliverableId}/apply-route/plan`, with `routeId` in the query when you send one. It answers `deliverableId`, `routeId`, `stateToken`, `hasRoute`, `modesEnabled`, `defaultMode`, `byMode`, `archivedNames` and `archivedMore`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `deliverableId` | string, required | The order, phase or component the route would be applied to. |
+| `routeId` | string, optional | The route to apply. Defaults to the node's current route. |
+
+Refused with `400 "Deliverable \"<id>\" not found."` and `400 "Deliverable \"<id>\" has no route to apply."` when the node has no route and you send no `routeId`. When the node has no route, the preview answers `hasRoute` `false` at once and checks nothing about the `routeId` you sent. When the node has a route, a `routeId` that is not a route is refused with `400 "\"<routeId>\" is not a route."` and one that doesn't exist with `404 "Deliverable not found"`.
+
+### bswl_apply_route_to_node
+
+Applies a route's structure under an existing order, phase or component, recursively and protected against cycles. It writes, and with `replace` or `merge` it archives. It calls `POST /concepts/deliverables/{deliverableId}/apply-route` and answers the node's compact record. Find the target node with `bswl_get_order_context` or `bswl_get_order_tree` first.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `deliverableId` | string, required | The order, phase or component to apply the route under. |
+| `routeId` | string, required | The route to apply. |
+| `mode` | `replace`, `append` or `merge`, optional | How to apply onto what is already there, as the person chose. Leave out on a first apply. |
+| `stateToken` | string, optional | The `stateToken` the preview answered. |
+
+Refused with `400 "Deliverable \"<id>\" not found."`, `400 "A route can only be applied to an order, phase, or component (got <type>)."`, `400 "Route \"<id>\" not found."`, `409 "This changed after the preview. Preview it again before applying."` and `400 "This route link would create a circular dependency"`.
+
+### bswl_get_order_context
+
+Reads one order: the order itself, a rollup of its tree and the nodes under it that are late, on hold or overdue. It reads. It calls `GET /concepts/orders/{orderId}/context`.
+
+| Argument | Type | Means |
+| -------- | ---- | ----- |
+| `orderId` | string, required | The order's id. |
+| `blockedLimit` | integer 1 to 100, optional | The most blocked nodes to list. 25 when left out. |
+
+Refused with `404 "Deliverable not found"`.
+
+## Common tasks
+
+### Start an order from a route
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/mcp" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "bswl_instantiate_order_from_route",
+      "arguments": {
+        "routeId": "<routeId>",
+        "projectId": "<projectId>",
+        "name": "Warehouse A, run 3",
+        "quantity": 4,
+        "dueDate": "2026-04-15"
+      }
+    }
+  }'
+```
+
+It answers `200`, an event stream whose result carries the new order's context, in the shape below. The call itself is not run here, so this answer is unchecked.
+
+### Read where an order stands
+
+```bash
+curl "https://app.buildingswell.com/api/v2/concepts/orders/<orderId>/context?blockedLimit=2" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+`bswl_get_order_context` answers this call's body, with a `bswlPath` link added to the `order` and each `blocked` node. The body:
+
+```json
+{
+  "orderId": "<orderId>",
+  "order": {
+    "id": "<orderId>",
+    "type": "order",
+    "name": "Harbor Point - Pipework manifold 06",
+    "identifier": "ORD-00480",
+    "quantity": 4,
+    "rootParentId": "<orderId>",
+    "risk": "no-risk",
+    "status": "closed",
+    "progressPercent": 100,
+    "departmentId": "<departmentId>",
+    "dueDate": "2026-11-23T00:00:00.000Z",
+    "scheduledEndDate": "2026-10-29T16:00:00.000Z",
+    "project": { "id": "<projectId>", "name": "Harbor Point Offices" }
+  },
+  "rollup": {
+    "nodeCount": 13,
+    "byType": { "step": 6, "stage": 3, "phase": 3, "order": 1 },
+    "byStatus": { "done": 12, "closed": 1 },
+    "late": 0,
+    "atRisk": 0,
+    "onHold": 0,
+    "overdue": 0,
+    "currentPhases": [],
+    "currentStages": []
+  },
+  "blocked": []
+}
+```
+
+The order also lists `assignedWorkers` by id and name; this answer leaves them out.
+
+### Preview, then apply a route to an order
+
+Call `bswl_preview_route_apply` with `deliverableId` and `routeId`. It answers the counts per mode. Show them to a person, then call `bswl_apply_route_to_node` with the `mode` they chose and the `stateToken`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "bswl_apply_route_to_node",
+    "arguments": {
+      "deliverableId": "<orderId>",
+      "routeId": "<routeId>",
+      "mode": "merge",
+      "stateToken": "<stateToken>"
+    }
+  }
+}
+```
+
+Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It answers `200` with the node's compact record: among them `id`, `type`, `name`, `identifier`, `quantity` and `risk`. The preview's answer and this one are unchecked: the key used to check examples can't update a deliverable, and the call writes.
+
+## In the API
+
+Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both. The **Routes** module doesn't include **Projects** read.
+
+An id the caller can't reach is answered by each call in its own way: the order context answers `404 "Deliverable not found"`, the preview answers `403 "Access denied: 'update' not permitted on this deliverable"`, and the other concepts calls answer `400 "Deliverable \"<id>\" not found."`.
+
+| Tool | Call | Permission | Refused with |
+| ---- | ---- | ---------- | ------------ |
+| `bswl_instantiate_order_from_route` | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` |
+| `bswl_preview_route_apply` | `GET /concepts/deliverables/{id}/apply-route/plan` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) | `403 "Action 'update' not allowed on deliverable"`; `403 "Access denied: 'update' not permitted on this deliverable"`, which a caller whose update is limited to some rows also gets for an id that doesn't exist; `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."`; `400 "\"<routeId>\" is not a route."` and `404 "Deliverable not found"` for a `routeId` on a node that has a route |
+| `bswl_apply_route_to_node` | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) and on the route (**Routes** read); **Projects** read | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
+| `bswl_get_order_context` | `GET /concepts/orders/{id}/context` | `deliverable` read (**Orders** read) | `404 "Deliverable not found"` |
+
+{/* api-check: code 404 "Deliverable not found" -- packages/server/src/features/deliverable/methods/load-hierarchy.ts */}
+{/* api-check: code 400 "This route link would create a circular dependency" -- packages/server/src/features/deliverable/methods/validate-no-circular-linked-routes.ts */}
+{/* api-check: skip 404 "Order \"<id>\" not found." -- the read loads the order's tree first, which answers `404 "Deliverable not found"` for an id it can't find, so this later check is never reached */}
+
+A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+
+## Related
+
+- [MCP endpoint](/mcp/overview)
+- [MCP tool index](/mcp/tools)
+- [Routes tools](/mcp/tools/routes)
+- [Order](/concepts/order)
+- [Route](/concepts/route)

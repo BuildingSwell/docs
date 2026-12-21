@@ -1,0 +1,205 @@
+---
+title: "Build with AI"
+description: "Give an AI tool these docs as text, connect it to the docs MCP server, and connect an agent to BuildingSwell through the MCP endpoint."
+---
+
+AI tools can read these docs as plain text, and the BuildingSwell MCP endpoint lets an
+agent act in your shop's data. There are two different servers, and you can use one
+or both: the docs server at `https://api.buildingswell.com/mcp` searches and reads
+this documentation, takes feedback on it, needs no key and has no access to your
+BuildingSwell records, and the BuildingSwell server at
+`https://app.buildingswell.com/api/v2/mcp` reads and writes your records with an API key.
+
+## Give your AI tool the docs as text
+
+Every page is also served as Markdown, and two index files list the site:
+
+| What | URL |
+| ---- | --- |
+| Index of every page, one line each | `https://api.buildingswell.com/llms.txt` |
+| The whole site in one file | `https://api.buildingswell.com/llms-full.txt` |
+| One page as Markdown | the page's URL with `.md` added, such as `https://api.buildingswell.com/resources/stage.md` |
+
+```bash
+curl https://api.buildingswell.com/llms.txt
+curl https://api.buildingswell.com/resources/stage.md
+```
+
+Both answer `200`. Paste a page's `.md` URL into your tool's chat, or point the tool at
+`llms.txt` and let it pick the pages it needs.
+
+## Connect to the docs MCP server
+
+The docs MCP server is at `https://api.buildingswell.com/mcp`. It needs no API key
+and has no access to your BuildingSwell records: it searches and reads this
+documentation and takes feedback on it. It has three tools:
+
+| Tool | Input | What it does |
+| ---- | ----- | ------------ |
+| `search_building_swell_api` | `query` | Searches the docs and answers the matching pages with their paths. |
+| `query_docs_filesystem_building_swell_api` | `command` | Runs a read-only command such as `head -80 /resources/stage.mdx` against a copy of the docs. |
+| `submit_feedback` | `path`, `feedback` | Sends a report about a docs page to the docs team. `path` is the page's URL path without `.mdx`, and `feedback` says what is wrong or missing. |
+
+The steps below follow each vendor's current setup, which can change: check the
+vendor's own documentation if a command or file below doesn't match your version.
+
+### Claude Code
+
+```bash
+claude mcp add --transport http buildingswell-docs https://api.buildingswell.com/mcp
+```
+
+### Cursor
+
+Add the server to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "buildingswell-docs": {
+      "url": "https://api.buildingswell.com/mcp"
+    }
+  }
+}
+```
+
+### GitHub Copilot in VS Code
+
+Add the server to `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "buildingswell-docs": {
+      "type": "http",
+      "url": "https://api.buildingswell.com/mcp"
+    }
+  }
+}
+```
+
+### Find and read the Stage page
+
+An agent searches first, then reads the page the search points to. You can run the
+same two calls yourself. Both are `POST` requests with a JSON-RPC body, and the
+`Accept` header must list `application/json` and `text/event-stream`.
+
+Search for the page:
+
+```bash
+curl -X POST "https://api.buildingswell.com/mcp" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "search_building_swell_api",
+      "arguments": { "query": "stage" }
+    }
+  }'
+```
+
+It answers `200` as an event stream. Each result in `result.content` has a title, a
+link and the page's path. The first result, trimmed:
+
+```text
+event: message
+data: {"result":{"content":[{"type":"text","text":"Title: Stage\nLink: https://api.buildingswell.com/resources/stage\nPage: resources/stage\nContent: A stage is a shop station you reuse across jobs, such as Welding or Paint. It\nbelongs to one department (`shopId`).\n..."}, ...]}}
+```
+
+The path is `resources/stage`. Add `.mdx` to read it with the second tool:
+
+```bash
+curl -X POST "https://api.buildingswell.com/mcp" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "tools/call",
+    "params": {
+      "name": "query_docs_filesystem_building_swell_api",
+      "arguments": { "command": "head -20 /resources/stage.mdx" }
+    }
+  }'
+```
+
+It answers `200`, and the page's text is in `result.content[0].text`, trimmed here:
+
+```text
+exit: 0
+--- stdout ---
+# Stage
+
+> Reusable shop stations, scoped to a department.
+
+A stage is a shop station you reuse across jobs, such as Welding or Paint. It
+belongs to one department (`shopId`).
+...
+```
+
+## Connect an agent to BuildingSwell
+
+The BuildingSwell MCP endpoint is `https://app.buildingswell.com/api/v2/mcp`. A client
+sends an API key in the `X-API-Key` header on every request, and each tool runs as
+that key, so it can do only what the key's permissions allow. The endpoint offers no
+OAuth sign-in.
+
+Start with a key that can only read. A write tool changes records the moment the
+agent calls it: the endpoint shows no approval and asks no question. Add write
+permissions one area at a time, and see [Connect an MCP client](/mcp/connect) for
+making the key and connecting Claude Code, Claude Desktop or GitHub Copilot in VS
+Code. Other clients, such as Cursor, use the same URL and the `X-API-Key` header.
+
+- [MCP endpoint](/mcp/overview): what the endpoint is and its rules.
+- [Connect an MCP client](/mcp/connect): make a read-only key and connect a client.
+- [Tool index](/mcp/tools): every tool and what it needs.
+
+## Add an agent skill
+
+If your agent calls the REST API directly instead of using the MCP endpoint, give it
+a skill: a short file of instructions it loads when the work needs it. This one
+covers the calls every resource shares.
+
+````markdown
+---
+name: buildingswell-api
+description: Read and change BuildingSwell records through its REST API. Use when a task needs data from, or changes to, a BuildingSwell shop.
+---
+
+# BuildingSwell API
+
+- Base URL: `https://app.buildingswell.com/api/v2`
+- Send the key in an `X-API-Key` header on every request. Never use
+  `Authorization: Bearer`: `/api/v2` doesn't take it. Only SCIM provisioning at
+  `/api/scim/v2` takes a Bearer token, a SCIM token rather than an API key.
+- Start with a read-only key. Add write permissions one area at a time.
+
+Most resources, such as `/project`, `/deliverable` and `/stage`, answer the same calls (a few are read-only or refuse deletes):
+
+- `GET /<resource>`: list and filter records
+- `GET /<resource>/{id}`: get one record
+- `POST /<resource>/query`: list, with the query in the body
+- `GET /<resource>/count`: count matching records
+
+Look up fields, rules and refusals in the docs before you write:
+
+- Page index: https://api.buildingswell.com/llms.txt
+- Any page as Markdown: add `.md` to its URL
+- Docs MCP server, no key needed: https://api.buildingswell.com/mcp
+- Concepts: https://api.buildingswell.com/concepts/overview
+````
+
+Save it as `.claude/skills/buildingswell-api/SKILL.md` in your project for Claude Code.
+For Cursor, save it as `.cursor/skills/buildingswell-api/SKILL.md`.
+
+## Related
+
+- [Authentication](/getting-started/authentication)
+- [Standard endpoints](/guides/standard-endpoints)
+- [Querying](/guides/querying)
+- [MCP endpoint](/mcp/overview)
+- [Connect an MCP client](/mcp/connect)
+- [Tool index](/mcp/tools)

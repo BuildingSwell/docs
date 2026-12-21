@@ -16,12 +16,15 @@ arrive under a nested `appUser` object.
 **Search columns:** `appUser.name`, `appUser.email`
 
 <Info>
-  Requires admin access, or the `User.Read` and `User.Update` permissions.
+  Reading users needs `app_user` read (**Users** read) or `team` read (**Teams**
+  read, or another module that grants it). Every write needs `app_user` create,
+  update or delete (**Users** create, update or delete): any one of the three is
+  enough. A read never needs a write permission.
 </Info>
 
 ## Fields
 
-Every property the API returns for a user.
+The properties the API returns for a user.
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
@@ -32,6 +35,8 @@ Every property the API returns for a user.
 | `roleType` | enum | `admin` grants everything. `custom` follows `roleId`. One of `admin` \| `custom`. Defaults to `custom`. |
 | `status` | enum | Whether the user can sign in. One of `active` \| `deactivated`. Defaults to `active`. |
 | `appUser` | object | Fields joined from the user account. Read-only here, and searchable as `appUser.name` and `appUser.email`. |
+| `appUserWorker` | object \| null | The crew link: `{ workerId }` for the [person](/resources/worker) this login is linked to, or `null`. |
+| `worker` | object \| null | The linked person, read-only: `{ name, isArchived, status }`. A link to an archived or terminated person counts as no link in the Users filters. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
 | `updatedAt` | date-time | When the record last changed. Server-managed. |
 
@@ -53,13 +58,50 @@ POST /organization-member
 Pass `name` as well to set the display name on a brand-new account.
 
 If no account exists for that email, one is created. Either way an invitation goes
-out and `appUser.status` stays `pending` until the person accepts.
+out and `appUser.status` stays `pending` until the person accepts. It answers `201`
+with `{ "value": <member> }`.
 
 Resend it if the first one was missed:
 
 ```http
 POST /organization-member/<id>/invite/resend
 ```
+
+The email goes out from a background task, so the call answers `202` with `{ "jobActivityId": "<id>" }`, the id of that task. An id that is not a member of your organization is refused with `404 "Member not found in organization."`, and a user with no invitation with `404 "User invitation not found."`. A deactivated user is refused with `400 "This user is deactivated. Reactivate them to resend the invitation."`.
+
+## Crew link
+
+A user's crew link joins their login to one [person](/resources/worker). A login holds at most one person, and a person is held by at most one active login. The member read answers it as `appUserWorker` and `worker`. Link or unlink with `workerId` on `PATCH /organization-member/<id>`, or use the [crew link](/resources/crew-link) calls. A `PATCH /organization-member/bulk` that sets a `workerId` for more than one member is refused with `400 "A crew member can be linked to one user only."`; unlinking with `workerId: null` works for any number.
+
+## Email
+
+`email` on an invite must be a valid address: an address that isn't one is refused with `400` and the detail message `Invalid email`. A read only returns `appUser.email`; it is never validated.
+
+## Upsert users
+
+`PUT /organization-member/<id>?update=<field>` and `PUT /organization-member/bulk?update=<field>` take `{ id, appUserId, roleId?, roleType?, status? }`. The `update` query is required: it names the columns an existing row may change, and a request without it is refused with a validation `400`. `PUT /organization-member/<id>` takes the `id` from the path. Every row of a `PUT /organization-member/bulk` needs its own `id`. A field the body leaves out keeps the existing row's value; these calls apply no defaults. A new row takes `roleType` `custom` and `status` `active`. `?update=` can name only `roleId`, `roleType` and `status`.
+
+`PUT /organization-member/<id>` answers `200` with `{ "value": { ... } }`, the membership. `PUT /organization-member/bulk` takes an array and answers `200` with `{ "values": [ ... ] }`, one membership per row.
+
+Both calls refuse, and a refusal rolls the whole request back:
+
+```text
+400 "An upsert can only update roleId, roleType, status, not <field>."
+400 "A membership's account cannot change."
+400 "User already exists in the organization."
+400 "A new membership starts active. Add the member, then deactivate them."
+404 "Account not found: <appUserId>"
+```
+
+Only `PUT /organization-member/bulk` gives these three, since each takes more than one row:
+
+```text
+400 "Each membership needs an id."
+400 "PUT /bulk takes an array of memberships."
+400 "Each membership and each account can appear only once."
+```
+
+An `appUserId` that is an API key answers the same `404`.
 
 ## Update a membership
 
@@ -109,12 +151,13 @@ Everything else in the table above is set by BuildingSwell.
 
 | Field | On create | On update |
 | ----- | --------- | --------- |
-| `appUserId` | Required | No |
-| `name` | Optional, new accounts only | Yes |
+| `email` | Required on `POST`, the invite | No |
+| `appUserId` | Not taken by `POST`; required on `PUT /organization-member/{id}` and `PUT /organization-member/bulk` | No |
+| `name` | Optional on `POST`, new accounts only | Yes |
 | `roleId` | Optional | Yes |
 | `roleType` | Optional | Yes |
 | `workerId` | No | Yes |
-| `status` | Optional | No |
+| `status` | No: a new membership is `active`, and an upsert that sends `deactivated` for a new row is refused | Only through `PUT ... ?update=status`, or `PATCH .../deactivate` and `.../reactivate` |
 
 `name` and `workerId` are not membership columns: `name` is written to the linked
 user account and read back as `appUser.name`, and `workerId` links the
@@ -127,6 +170,8 @@ user account and read back as `appUser.name`, and `workerId` links the
   **`DELETE /organization-member/{id}` is destructive.**
 
   Permanently removes the membership, which cuts the user's access to your organization. This cannot be undone.
+
+  `DELETE /organization-member/{id}` is for BuildingSwell staff only. A call with a customer API key answers `403 "Forbidden"`. `DELETE /organization-member/bulk` is refused for everyone: a customer API key answers `403 "Forbidden"`, and staff answer `403 "Not allowed to delete many records."`.
 
   To take access away reversibly, use `PATCH /organization-member/{id}/deactivate` instead. That keeps the membership and its history, and it can be reversed with `/reactivate`.
 </Warning>

@@ -9,3 +9,9 @@
 # Draft content
 drafts/
 *.draft.mdx
+
+# Instructions for writers and agents, not site content (its examples contain braces and angle brackets MDX cannot parse).
+AGENTS.md
+
+# The docs agent's synced commit (BSWL Pre-release), not site content.
+.bswl/

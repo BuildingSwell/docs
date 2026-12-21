@@ -17,7 +17,8 @@ The standard list, single-record read, query, count, and group-and-count endpoin
 | `updatedAt` | date-time | Read-only. |
 | `itemId` | uuid | Read-only. |
 | `locationId` | uuid | Read-only. |
-| `quantityOnHand` | number | Read-only. |
+| `quantityOnHand` | decimal string | Read-only. |
+| `isLocal` | boolean | True when the item is a part an order or route owns (`ownerDeliverableId` on [items](/resources/item) is set). It stays on its order and out of storage and location totals. Read-only. |
 
 ## Change stock through transactions
 

@@ -26,12 +26,24 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `title` | string \| null | Optional on create; see constraints below. |
 | `companyName` | string \| null | Optional on create; see constraints below. |
 | `vendorId` | uuid \| null | Optional on create; see constraints below. |
-| `role` | string \| null | Optional on create; see constraints below. |
-| `isPrimary` | boolean | Optional on create; see constraints below. |
+| `role` | string \| null | The contact's role at its vendor. Optional; stored as `null` when the contact has no `vendorId`. |
+| `isPrimary` | boolean | Whether this is its vendor's primary contact. Optional; stored as `false` when the contact has no `vendorId`, whatever you send. See [Vendor contacts](#vendor-contacts). |
 | `notes` | string \| null | Optional on create; see constraints below. |
 | `metadata` | object | Optional on create; see constraints below. |
 
 Only `name` is required. Use `vendorId` for supplier contacts and [project contacts](/resources/project-contact) for project relationships. Deliveries use `driverContactId` and `receiverContactId`; these are contact IDs, not worker IDs. DELETE archives the contact.
+
+## Vendor contacts
+
+`role` and `isPrimary` belong to a contact's link to a vendor. A contact with no `vendorId` is stored with `role` `null` and `isPrimary` `false`, on a create and on a `PATCH`, whatever the body sends. So `POST /contact` with `{ "name": "Dana", "isPrimary": true }` answers `201` with `isPrimary` `false`. Link the contact to a vendor with `vendorId` to make it primary.
+
+Each vendor has one primary contact among its active contacts:
+
+- Sending `isPrimary: true` with a `vendorId` makes the contact primary, and the vendor's other primary stops being one.
+- The first active contact linked to a vendor becomes its primary, even when the write leaves `isPrimary` out or sends `false`.
+- When the primary is archived, unlinked or set to `false`, the vendor's oldest other active contact becomes primary. A vendor's only active contact stays primary when set to `false`.
+
+A contact linked to one vendor can't be linked to another in one step. Unlink it first, or the `PATCH` is refused with `409 "Unlink this contact from its current vendor before linking another."`.
 
 ## Archive and restore
 

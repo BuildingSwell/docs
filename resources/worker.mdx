@@ -20,13 +20,14 @@ Standard CRUD applies, with one exception: people are never hard-deleted. See
 <Info>
   **Permissions.** `read` on `worker` covers the `GET` endpoints, and
   `create`/`update` cover the writes. Admins have full access. In the role editor,
-  the **People** composite grants create and update, while Build, Planning,
-  Attendance, Timesheets, and Teams each grant read.
+  the **People** and **Staff Overview** modules grant read, create and update on
+  `worker`. Other modules grant read only, among them **Build**, **Planning**,
+  **Attendance**, **Timesheets**, **Teams**, **Template Phases** and **Build Plan**.
 </Info>
 
 ## Fields
 
-Every property the API returns for a person.
+The properties the API returns for a person.
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
@@ -35,14 +36,17 @@ Every property the API returns for a person.
 | `name` | string | Display name. **Required on create.** |
 | `customerIdentifier` | string | Your own identifier for this person, for example an employee number. Defaults to an empty string. Defaults to `""`. |
 | `teamId` | UUID \| null | Team the person belongs to. |
-| `status` | enum | Employment status. One of `active` \| `inactive` \| `terminated`. Defaults to `active`. |
+| `status` | enum | Employment status. One of `active` \| `inactive` \| `terminated`. Defaults to `active`. Not the same as archived. |
+| `workerClass` | enum | How payroll counts the person (**Worker class** in the app): `hourly`, `salary` or `temporary`. Defaults to `hourly`. It only changes which people are included in payroll exports. |
 | `archivedAt` | date-time \| null | Archive time, cleared on restore. Server-managed. |
 | `isArchived` | boolean | Archived people are hidden from list results unless you ask for them. They are never deleted, so historical ids still resolve. Defaults to `false`. |
-| `exemptFromAssignments` | boolean | `true` to leave the person out of assignment planning. Defaults to `false`. |
+| `exemptFromAssignments` | boolean | **Optional assignment** in the app: `true` when the person is not required to be assigned to orders. Defaults to `false`. |
 | `unionCode` | string \| null | Labor or union classification code. Stored as a plain string and not validated against the [union code list](/resources/codes). |
 | `qbBadgeLink` | string \| null | QuickBase badge link, used by that integration. |
 | `createdAt` | date-time | When the record was created. Server-managed. |
 | `updatedAt` | date-time | When the record last changed. Server-managed. |
+
+`skillIds` and `shiftIds` are not on a person. You write them on a create or an update and read them from [`/worker-relations`](#read-people-with-their-skills-and-shifts).
 
 <Note>
   People carry no `identifier`. They use the free-form
@@ -60,10 +64,33 @@ Everything else in the table above is set by BuildingSwell.
 | `customerIdentifier` | Optional | Yes |
 | `teamId` | Optional | Yes |
 | `status` | Optional | Yes |
+| `workerClass` | Optional | Yes |
+| `skillIds` | Optional | Yes |
+| `shiftIds` | Optional | Yes |
 | `isArchived` | Optional | Yes |
 | `exemptFromAssignments` | Optional | Yes |
 | `unionCode` | Optional | Yes |
 | `qbBadgeLink` | Optional | Yes |
+
+## Skills and shifts
+
+`skillIds` and `shiftIds` are whole lists. A list you send replaces the stored one, `[]` clears it, and a list you leave out is left alone.
+
+- Every id in `skillIds` must be a skill of your organization. A repeated id counts once.
+- `shiftIds` holds at most one shift per department, takes no newly added archived shift, and may keep a shift the person holds already.
+- A write that sends either list is checked whole before anything is saved: a refusal leaves the person unchanged.
+- A role whose rules lock `skillIds` or `shiftIds` has that list dropped from the write. The rest of the write succeeds.
+
+```text
+400 "Skill not found."
+400 "Shift not found."
+400 "Can't assign a worker to an archived shift."
+400 "A worker can have only one shift per department."
+400 "skillIds and shiftIds are written by create or update, not upsert."
+400 "Archive or restore a worker on its own, without skills or shifts."
+```
+
+`PUT /worker/<id>` and `PUT /worker/bulk` refuse a body that sends either list, with the upsert message above. `PATCH /worker/bulk` that sends a list writes it person by person, each judged on their own row. A caller confined to some departments adds shifts only there and keeps the shifts they can't see.
 
 ## Archive and restore
 
@@ -116,12 +143,141 @@ GET /worker?isArchived=true&isArchived=false
 ## Deleting
 
 <Info>
-  People are never deleted. Both `DELETE /worker/{id}` and `DELETE /worker/bulk` return `403`, so a historical `workerId` on a timesheet or QC entry never dangles. It still has to be read the way the warning above describes once the person is archived.
+  People are never deleted. `DELETE /worker/{id}` and `DELETE /worker/bulk` return `403`, so a historical `workerId` on a timesheet or QC entry never dangles. It still has to be read the way the warning above describes once the person is archived.
 
   Archive instead: `PATCH /worker/{id}` with `{ "isArchived": true }`.
 </Info>
 
 See [archiving and deleting](/guides/archiving-and-deleting) for how this compares with the rest of the API.
+
+## Read people with their skills and shifts
+
+`GET /worker-relations` lists people with their relations. A row has every field of a person and also `skillIds`, `shiftIds`, `shopIds` (the departments the person's shifts are in), `teamName`, `skillNames` and `shiftNames`. The names are sorted by name and are not aligned with the ids. It reads only: a write to `/worker-relations` is refused because the route doesn't exist.
+
+`skillIds`, `shiftIds` and `shopIds` filter with "includes one of". Archived people are hidden unless the filter names `isArchived`. A role reads here exactly the people it reads at `GET /worker`; a name follows its id's rules, so a role that can't read `teamId`, `skillIds` or `shiftIds` has the matching name hidden too. `GET /worker-relations/count`, `POST /worker-relations/count`, `POST /worker-relations/query`, `POST /worker-relations/group-and-count` and `GET /worker-relations/<id>` work as the matching `/worker` calls do. `GET /worker-relations/<id>` on an archived person answers `404`.
+
+```bash
+curl "https://app.buildingswell.com/api/v2/worker-relations?pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<workerId>",
+      "organizationId": "<organizationId>",
+      "name": "Robert",
+      "teamId": "<teamId>",
+      "isArchived": false,
+      "customerIdentifier": "RBT",
+      "qbBadgeLink": null,
+      "exemptFromAssignments": false,
+      "unionCode": null,
+      "status": "active",
+      "archivedAt": null,
+      "workerClass": "hourly",
+      "skillIds": ["<skillId>"],
+      "shiftIds": [],
+      "shopIds": [],
+      "teamName": "Dream Team",
+      "skillNames": ["carpenter"],
+      "shiftNames": [],
+      "createdAt": "2026-05-05T21:05:56.542Z",
+      "updatedAt": "2026-05-05T21:05:56.542Z"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+## Read history
+
+`GET /worker/<id>/history` lists who changed a person, their skills or their shifts, newest first, one entry per request. It answers `{ values, hasMore }`. Each entry has `requestId`, `createdAt`, `userId`, `userName` and `changes`. A change is `{ type, entityTable, fields }`: `type` is `create`, `update` or `delete`, `entityTable` is `worker`, `worker_skill` or `worker_shift`, and `fields` is `{ old, new }` for each field.
+
+- For `worker` the fields shown are `name`, `customerIdentifier`, `teamId`, `status`, `workerClass`, `exemptFromAssignments` and `isArchived`. For `worker_skill`: `skillId`. For `worker_shift`: `shiftId` and `shopId`.
+- An update shows only the listed fields it changed, and a request with nothing to show doesn't count toward a page. A create or delete always shows.
+- `page` (from 1) and `pageSize` (1 to 100, 25 when not sent) page it. `hasMore` is `true` when an older entry exists.
+- An archived person's history reads too.
+- A field your role can't read on the person is left out of history, and so are the skill entries when `skillIds` is hidden and the shift entries when `shiftIds` is hidden.
+- Only changes made through the current API are listed.
+
+```bash
+curl "https://app.buildingswell.com/api/v2/worker/<workerId>/history?pageSize=2" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "requestId": "<requestId>",
+      "createdAt": "2026-11-05T12:35:49.923Z",
+      "userId": "<userId>",
+      "userName": "<userName>",
+      "changes": [
+        {
+          "type": "update",
+          "entityTable": "worker",
+          "fields": {
+            "name": { "old": "Taylor Inactive", "new": "Grace Mitchell" }
+          }
+        }
+      ]
+    },
+    {
+      "requestId": "<requestId>",
+      "createdAt": "2026-11-05T11:17:20.642Z",
+      "userId": "<userId>",
+      "userName": "<userName>",
+      "changes": [
+        {
+          "type": "create",
+          "entityTable": "worker",
+          "fields": {
+            "name": { "old": null, "new": "Taylor Inactive" },
+            "status": { "old": null, "new": "inactive" },
+            "workerClass": { "old": null, "new": "hourly" },
+            "isArchived": { "old": null, "new": false }
+          }
+        }
+      ]
+    }
+  ],
+  "hasMore": false
+}
+```
+
+## Read presence
+
+`POST /worker/presence` answers what a check-in screen needs in one call: one row per person with the team, skills, attendance, open work sessions, plan and shifts you ask for. It is a read and changes nothing. It answers `200` with `{ values }`.
+
+The body is `{ shopId | orgWide, include, workerIds?, includeWithoutShift?, isArchived?, fields? }`. Any other key is refused. Send exactly one of `shopId` or `orgWide` (`true`). `include` is required and lists any of `team`, `skills`, `attendance`, `sessions`, `plan`, `shifts`.
+
+- `shopId` keeps the people with a shift in that department, archived shifts counted. `includeWithoutShift` `true` keeps everyone instead. `orgWide` keeps everyone. `workerIds` narrows either.
+- A body with no `isArchived` reads live and archived people. `true` reads archived only and `false` live only. The list at `GET /worker` hides archived people unless you ask; presence shows both unless you ask.
+- Every row has the person's fields (or only the `fields` you name, plus `id`) and `shiftIds`.
+- It carries no presence status: the device works out who is in.
+
+| `include` | Adds to each row |
+| --- | --- |
+| `team` | `team`, the person's live team with `leadIds`. Absent when the person has no live team. |
+| `skills` | `workerSkills`, the person's skills. |
+| `attendance` | `latestOpenAttendance` and `latestClosedAttendance`, each `null` when there is none. |
+| `sessions` | `openWorkSessions`, the person's open work sessions, `[]` when none. |
+| `plan` | `workerPlan`, the person's daily plan, `null` when none. |
+| `shifts` | `shifts`, the shifts named by `shiftIds`, archived ones included. |
+
+The person rows are read under your `worker` permission. The rows an include adds are read without your own permissions, so a role that reads people sees their team, attendance and sessions here. A `skillIds` or `shiftIds` your role can't read leaves `workerSkills` and `shifts` empty.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/worker/presence" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "shopId": "<shopId>", "include": ["team", "shifts"], "fields": ["name"] }'
+```
+
+It answers `200` with `{ "values": [...] }`, one row per person with `id`, `shiftIds`, the fields you named and what `include` adds, as the table shows.
 
 ## Common requests
 
@@ -147,3 +303,40 @@ POST /worker/group-and-count
 POST /worker
 { "name": "Jane Doe", "customerIdentifier": "E12345" }
 ```
+
+```bash
+# Skills and shifts are written with the person, as whole lists
+PATCH /worker/<id>
+{ "skillIds": ["<skillId>"], "shiftIds": ["<shiftId>"] }
+```
+
+`POST /worker` answers `201` with `{ "value": ... }` for the person (`{ "values": [...] }` for an array). `PATCH /worker/<id>` and `PUT /worker/<id>` answer `200` with `{ "value": ... }`. Each answers the person as `GET /worker/<id>` does, without `skillIds` or `shiftIds`.
+
+## In the API
+
+Reading people needs `worker` read, which **People**, **Staff Overview**, **Build**, **Planning**, **Attendance**, **Timesheets**, **Teams**, **Template Phases** and **Build Plan** grant, among others. Creating and changing people needs `worker` create or update, which **People** and **Staff Overview** grant. No `/worker` or `/worker-relations` call is behind a feature switch.
+
+{/* api-check: code 403 "Access denied: 'update' not permitted on this worker" -- packages/server/src/core/model/index.ts */}
+{/* api-check: code 403 "Action 'read' not allowed on worker" -- packages/server/src/core/model/index.ts */}
+{/* api-check: skip 403 "Access denied to worker" -- history and presence check the read action first and answer the "Action 'read' not allowed" text; the list filter's text comes from the other reads */}
+{/* api-check: skip 404 "Item with id <id> not found for update." -- Worker.preUpdate finds the person first and answers "Worker with id <id> not found" */}
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| List, query, count or group people | `GET /worker`, `POST /worker/query`, `GET /worker/count`, `POST /worker/count`, `POST /worker/group-and-count` | `worker` read | `403 "Access denied to worker"`; `400 "groupByField is required and must contain only safe identifier tokens (letters, digits, underscores, dots)"` for a group; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| List, count, query or group people with their relations | `GET /worker-relations`, `POST /worker-relations/query`, `GET /worker-relations/count`, `POST /worker-relations/count`, `POST /worker-relations/group-and-count` | `worker` read | `403 "Access denied to worker"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| Read one person with relations | `GET /worker-relations/<id>` | `worker` read | `404 "No worker with that id."`, also for an archived person; `403 "Access denied to worker"`; `400 "Invalid uuid"` |
+| Read a person's history | `GET /worker/<id>/history` | `worker` read | `404 "Worker with id <id> not found"`; `403 "Action 'read' not allowed on worker"`; `400 "Invalid uuid"`; `400` for a `page` below 1 or a `pageSize` outside 1 to 100 |
+| Read presence | `POST /worker/presence` | `worker` read, checked before the body | `403 "Action 'read' not allowed on worker"`; `400 "Pass exactly one of shopId or orgWide."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `400` for a missing `include`, an unknown include or field, or any other key |
+| Read one person | `GET /worker/<id>` | `worker` read | `404 "No worker with that id."`, also for an archived person; `403 "Access denied to worker"`; `400 "Invalid uuid"` |
+| Add people | `POST /worker` | `worker` create | `400 "Skill not found."`; `400 "Shift not found."`; `400 "Can't assign a worker to an archived shift."`; `400 "A worker can have only one shift per department."`; `400 "Cannot create more than <n> items at once."` past the batch limit when a person carries a list; `404 "Team not found."`; `400 "Can't add a worker to an archived team."`; `409 "A resource with these values already exists."`; `403 "Forbidden"` for a shift outside your departments; `403 "Action 'create' not allowed on worker"` |
+| Change, archive or restore a person | `PATCH /worker/<id>` | `worker` update | `400 "Can't update an archived worker."`; `400 "Archive or restore a worker on its own, without skills or shifts."`; `400 "Skill not found."`; `400 "Shift not found."`; `400 "Can't assign a worker to an archived shift."`; `400 "A worker can have only one shift per department."` when the body sets `skillIds` or `shiftIds`; `403 "Forbidden"` for a shift outside your departments; `404 "Worker with id <id> not found"`; `404 "Team not found."`; `400 "Can't add a worker to an archived team."` when the body sets `teamId`; `403 "Action 'update' not allowed on worker"` for a role with no `worker` update; `403 "Access denied: 'update' not permitted on this worker"` for a role whose `worker` update is limited to some departments, when the person is outside them |
+| Delete people | `DELETE /worker/<id>`, `DELETE /worker/bulk` | Signed in | `403 "Workers cannot be deleted; archive them with PATCH /:id { isArchived: true } instead."` |
+| Upsert people | `PUT /worker/<id>?update=<field>`, `PUT /worker/bulk?update=<field>` | `worker` create for a new id, `worker` update for an existing one | `400 "skillIds and shiftIds are written by create or update, not upsert."` |
+
+## Related
+
+- [Crew link](/resources/crew-link) joins a person to a login.
+- [Teams](/resources/team) and [shifts](/resources/shift) hold the people.
+- [Standard endpoints](/guides/standard-endpoints) covers list, count and query.
+- [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.

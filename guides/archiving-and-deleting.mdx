@@ -76,7 +76,7 @@ GET /project?isArchived=true&isArchived=false
 ### Archiving in bulk
 
 `PATCH /<resource>/bulk` archives everything matching a filter, which is the safe
-counterpart to the bulk delete that does not exist:
+counterpart to deleting many records, which the API does not offer:
 
 ```http
 PATCH /project/bulk?costCode=WH-A
@@ -97,7 +97,7 @@ POST /deliverable/restore/batch
 ```
 
 <Note>
-  Not every resource is archivable. Work sessions and QC records have no `isArchived` field. Documents do support archive and restore through `isArchived`; the Hub archived view uses `archived=true`.
+  Not every resource is archivable. Work sessions have no `isArchived` field. A QC inspection set carries `isArchived` to mean voided, which only a delete or a patch with `isArchived` true sets, and only with Form entry numbering on. Documents do support archive and restore through `isArchived`; the Hub archived view uses `archived=true`.
 </Note>
 
 ## What each delete actually does
@@ -107,17 +107,18 @@ first, some are refused outright.
 
 | Resource | `DELETE /<resource>/{id}` does this |
 | -------- | ----------------------------------- |
-| [Project](/resources/project) | Fails with `409` in practice. Every project owns a Jobsite, and that link is `ON DELETE RESTRICT`. Archive instead. |
+| [Project](/resources/project) | Archives the project, exactly as `PATCH` with `isArchived` true does, and answers `204`. No call deletes a project for good. |
 | [Deliverable](/resources/deliverable) | Removes the node **and its whole subtree**. Relinks work sessions and QC entries onto the nearest surviving ancestor first. Refused with `400` when there is no ancestor and the subtree has time or QC on it. |
-| [Stage](/resources/stage) | Fails with `409` whenever a team or a route step is still assigned to the station. When it does go through, deliverable stage nodes keep a `data.stageId` that no longer resolves, since that link is JSON rather than a foreign key. |
+| [Stage](/resources/stage) | Archives the stage; no call deletes one. The name takes an archive suffix, every team holding the stage lets go of it, and its steps, routes and orders stay. |
+| [Stage step](/resources/stage-step) | Archives the step and closes the gap in the stage's chain. No call deletes a step. |
 | [Work session](/resources/deliverable-work-sessions) | Removes the session and its hours. No archive exists for sessions. |
 | [Dependency](/resources/deliverable-dependencies) | Removes the link and re-rolls the successor's dates. Both deliverables stay. |
 | [Document](/resources/document) | Permanently removes the document. PATCH `isArchived` to retain it instead. |
-| [QC inspection set](/resources/qc-inspection-set) | Removes the set and the inspections under it, which is your QC record for that work. |
-| [QC template](/resources/qc-template) | Fails with `409` while any inspection set still references the version. |
+| [QC inspection set](/resources/qc-inspection-set) | With Form entry numbering on, voids the set: it keeps its number and reads as voided. Without it, removes the set and the inspections under it for good, and refuses with `409` an approved set and one that carries approval signatures. With numbering on, an approved or signed set is voided too: the call answers `204`. |
+| [QC template](/resources/qc-template) | No delete call. Read only. |
 | [Person](/resources/worker) | Always fails with `403`. People are archived, never deleted. |
-| [Role](/resources/role) | Removes the role. Users assigned to it are left without permissions. |
-| [User](/resources/organization-member) | Removes the membership and cuts the person's access. Deactivate instead. |
+| [Role](/resources/role) | Removes the role. Refused with `409 "This role is assigned to <n> users. Move those users to another role in Settings > Users before deleting it."` while users hold it (the text reads `1 user. Move that user` for one). |
+| [User](/resources/organization-member) | Removes the membership and cuts the person's access. Only BuildingSwell staff can delete: a call with a customer API key answers `403 "Forbidden"`, so deactivate instead. |
 
 ### Resources added with materials and delivery
 
@@ -125,10 +126,10 @@ first, some are refused outright.
 | --- | --- |
 | Items, BOM lines, production outputs, units of measure, vendors, trucks, contacts, custom properties, delivery lines | DELETE archives; PATCH `isArchived: false` restores, subject to resource constraints. |
 | Locations | DELETE archives the location and active descendants. PATCH only accepts `isArchived: false` for restoration. |
-| Deliveries | Use POST `/delivery/{id}/archive` or `/restore`; generic PATCH rejects archive fields. |
+| Deliveries | Archive with POST `/delivery/{id}/archive` and restore with `/restore`; generic PATCH rejects archive fields. `DELETE /delivery/{id}` is not an archive: it removes the delivery for good, with its manifest lines, stops, legs and cargo spans, and leaves the paired group. See [Deliveries](/resources/delivery). |
 | Inventory stock and allocations | Generic delete/write routes are not registered. Stock has empty-row cleanup actions. |
 | Inventory transactions | Append-only posting; no PATCH, upsert, or DELETE. |
-| Teams, shifts, departments | Read-only v2 endpoints; manage in the application. |
+| Teams, shifts, departments | `DELETE` archives, as `PATCH` with `isArchived` true does. A department needs its teams and stages archived first, or it answers `400 "Archive all teams and stages from the shop first."`, and the default shift of a live department can't be archived. The name takes an archive suffix, and restoring picks a free name. See [Departments](/resources/shop), [Shifts](/resources/shift) and [Teams](/resources/team). |
 | Item vendors and project contacts | DELETE removes the relationship, preserving the linked entities. |
 
 ### Deleting a deliverable relinks before it removes
@@ -158,16 +159,16 @@ if the subtree has any work sessions or QC entries:
 
 Archive the order instead.
 
-## Bulk delete does not exist
+## Deleting many records
 
-On writable factory resources, `DELETE /<resource>/bulk` returns `403`. Read-only resources do not register that route. A broad filter can never
-wipe out a table in one call, by design. Archive them in bulk instead, or delete
+The API has no call that deletes many records at once, so a broad filter can never
+wipe out a table in one call. Archive them in bulk instead, or delete
 them one at a time on the resources where a single delete is allowed at all. People
-are not one of them: `DELETE /worker/{id}` returns `403` too.
+are not one of them: `DELETE /worker/{id}` returns `403`.
 
 ## Why a delete comes back as 409
 
-A `409` with `code: "FK_VIOLATION"` means another record still points at the one
+A foreign-key `409` with `code: "FK_VIOLATION"` means another record still points at the one
 you are deleting, and the database is protecting it:
 
 ```json
@@ -179,10 +180,7 @@ you are deleting, and the database is protecting it:
 }
 ```
 
-The three you will actually hit are projects, which always own a Jobsite, stations
-that a team or route step is still assigned to, and QC template versions that
-inspection sets still reference. In every case the answer is to archive, or to
-remove the referencing records first.
+The answer is to archive, or to remove the referencing records first. Other `409`s carry their own message: archiving a shift that is a department's default shift answers `409 "This shift is set as the default shift for a department and cannot be archived."`, and deleting an approved QC inspection set answers `409 "This form was approved, so it can't be deleted."` (a set with approval signatures: `409 "This form carries approval signatures, so it can't be deleted."`).
 
 ## Picking between them
 
@@ -192,7 +190,7 @@ remove the referencing records first.
     only want it out of the way. This is nearly always the right answer.
   </Card>
   <Card title="Delete when" icon="trash">
-    The record was a mistake: a duplicate order, a test project, a node created with
+    The record was a mistake: a duplicate order, a node created with
     the wrong type. Nothing real depends on it yet.
   </Card>
 </Columns>

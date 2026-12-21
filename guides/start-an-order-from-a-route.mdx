@@ -1,0 +1,201 @@
+---
+title: "Start an order from a route"
+description: "Pick a route and a project, make an order from them with one call, and apply the route again later."
+---
+
+You start an order from a route with `POST /concepts/orders/from-route`. It makes a new
+`deliverable` of `type` `order` (**Order** in the app) that carries a copy of the route's
+phases, components, stages and steps, and it answers with the order's context. This guide
+takes you from finding the route to reading the new order.
+
+You need an API key whose role can create orders and read routes, orders and
+projects: every `deliverable` read also needs **Projects** read, which the **Routes**
+module doesn't grant. The
+[Route](/concepts/route) page explains what a route is and what an apply writes.
+
+## Step 1: find a route
+
+The route catalog lists live routes by name. A member's normal `GET /deliverable` read
+returns no routes, so use the catalog to pick one.
+
+```bash
+curl "https://app.buildingswell.com/api/v2/deliverable/routes/catalog" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    { "id": "<routeId>", "name": "Bathroom service pod", "shopId": "<departmentId>" },
+    { "id": "<routeId>", "name": "Design to installation", "shopId": null }
+  ],
+  "hasMore": false
+}
+```
+
+A `shopId` of `null` is a process route. Keep the `id` of the route you want as
+`<routeId>`. To read what a route holds before you use it, send
+`GET /concepts/routes/<routeId>`; [Route](/concepts/route) shows
+its answer.
+
+## Step 2: find a project
+
+An order belongs to a project, so the call needs a `projectId`.
+
+```bash
+curl "https://app.buildingswell.com/api/v2/project?pageSize=1" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```json
+{
+  "values": [
+    {
+      "id": "<projectId>",
+      "identifier": "PROJ-00052",
+      "isArchived": false,
+      "name": "Oakridge Community Centre",
+      "scheduledStartDate": "2026-10-15T00:00:00.000Z",
+      "scheduledEndDate": "2026-12-31T00:00:00.000Z",
+      "actualEndDate": null,
+      "costCode": "P26-304"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+## Step 3: make the order
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/orders/from-route" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
+  -d '{ "routeId": "<routeId>", "projectId": "<projectId>",
+        "name": "Warehouse A, run 3", "identifier": "ORD-WH-A3",
+        "quantity": 2, "dueDate": "2026-04-15" }'
+```
+
+| Field | Needed | What it does |
+| --- | --- | --- |
+| `routeId` | yes | The route to copy, as a uuid. |
+| `projectId` | yes | The project the order is for, as a uuid. It's stored on the order as `data.projectId`. |
+| `name` | yes | The order's name. It can't be empty. |
+| `identifier` | no | The order's identifier. Left out, the server takes the next `ORD-` number. A taken one is refused. |
+| `quantity` | no | A whole number above 0. Each added node's quantity is its parent's quantity times the route's ratio between the two, rounded, at least 1. |
+| `dueDate` | no | A day such as `2026-04-15` is midnight of that day in the route's department. A process route has no department, so there the day is kept as given. A full timestamp is kept as given. `null` sets none. |
+
+What the order gets:
+
+- The route's phases, components, stages and steps, copied. Editing the route later
+  reaches no order until you apply a route again.
+- The route's material lines, copied, and its documents, added as each document's sharing mode says.
+- A link back to the route in `originTemplateId`, which a later apply uses.
+
+The call answers `201` with the order's context, in the shape
+`GET /concepts/orders/<orderId>/context` answers. The 201 body is read the moment the
+order is made, usually before BuildingSwell has worked out the values that come from
+the order's computed fields. So in it `dueDate` can be `null` even when you sent one,
+the order can lack `project`, `departmentId` and `assignedWorkers`, `risk` can be
+`no-risk`, and the rollup's `late`, `atRisk`, `overdue`, `currentPhases` and
+`currentStages`, and `blocked`, can be empty. Read `GET /concepts/orders/<orderId>/context` a moment later for those
+values.
+This is what that read answers for an order started from the route "Electrical rack"
+on main, shortened:
+
+```json
+{
+  "orderId": "<orderId>",
+  "order": {
+    "id": "<orderId>",
+    "type": "order",
+    "name": "Riverside - East wing corridor racks",
+    "identifier": "ORD-00063",
+    "quantity": 2,
+    "rootParentId": "<orderId>",
+    "risk": "late",
+    "status": "wip",
+    "progressPercent": 8,
+    "departmentId": "<departmentId>",
+    "dueDate": "2026-11-08T00:00:00.000Z",
+    "scheduledEndDate": "2026-11-04T15:30:00.000Z",
+    "project": { "id": "<projectId>", "name": "Riverside School" },
+    "assignedWorkers": [{ "id": "<workerId>", "name": "<name>" }]
+  },
+  "rollup": {
+    "nodeCount": 12,
+    "byType": { "step": 6, "order": 1, "stage": 3, "phase": 2 },
+    "byStatus": { "waiting": 7, "wip": 3, "todo": 1, "done": 1 },
+    "late": 11,
+    "atRisk": 0,
+    "onHold": 0,
+    "overdue": 11,
+    "currentPhases": ["Electrical fabrication"],
+    "currentStages": [{ "id": "<stageId>", "name": "Cut", "stageMasterId": "<stageMasterId>" }]
+  },
+  "blocked": []
+}
+```
+
+Your new order has not started, so once the context is worked out its `status`,
+`progressPercent` and `risk` read as a fresh order's. That example is an older order with work on it, so `blocked` is left empty
+there. [Order](/concepts/order#read-where-an-order-stands) explains every field.
+
+<Warning>
+  The order is made before the context is read. If your key can create orders but can't
+  read them, the order exists and the call answers `404 "Deliverable not found"`. Don't
+  send the call again: that makes a second order. Find the new one with
+  `GET /deliverable` instead.
+</Warning>
+
+## Step 4: apply the route again later
+
+The order remembers its route. When the route changes, preview what applying it again
+would do, then apply it in a mode (**Replace**, **Append** or **Merge**):
+
+```bash
+curl "https://app.buildingswell.com/api/v2/concepts/deliverables/<orderId>/apply-route/plan?routeId=<routeId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/concepts/deliverables/<orderId>/apply-route" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
+  -d '{ "routeId": "<routeId>", "mode": "merge", "stateToken": "<stateToken>" }'
+```
+
+Send the `mode` and the plan's `stateToken`: without a `mode`, this call applies only
+when the route changes, so the route the order already has isn't applied again. It
+asks nothing and keeps the materials already on the order. An order that changed
+since the plan is refused with
+`409 "This changed after the preview. Preview it again before applying."`.
+
+[Route](/concepts/route#applying-a-route-again-runs-in-a-mode) says what each mode
+does and what an apply keeps. [Route](/concepts/route#apply-a-route-again-in-a-mode)
+shows the answers.
+
+## Permissions and refusals
+
+| Call | Permission | Refused with |
+| --- | --- | --- |
+| `GET /deliverable/routes/catalog` | `deliverable` read, any module | none of its own |
+| `GET /project` | `project_v2` read (**Projects** read) | none of its own |
+| `GET /concepts/routes/{id}` | `deliverable` read on the route (**Routes** read); **Projects** read | `404 "Deliverable not found"` |
+| `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` for a taken `identifier` |
+| `GET /concepts/orders/{id}/context` | `deliverable` read (**Orders** read) | `404 "Deliverable not found"` |
+| `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the order (**Orders** update) and read on it (**Orders** read) | `403 "Action 'update' not allowed on deliverable"`; `403 "Access denied: 'update' not permitted on this deliverable"` for a node outside the caller's update permission, and for an id that doesn't exist when that permission is limited to some rows; `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."`; `400 "\"<routeId>\" is not a route."` and `404 "Deliverable not found"` for a `routeId` on a node that has a route |
+| `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the order (**Orders** update); `deliverable` read on the order (**Orders** read) and on the route (**Routes** read); **Projects** read | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
+
+A body that fails its types, such as a `projectId` that isn't a uuid or a `quantity` of 0,
+is refused with `400`. Every `deliverable` read also needs **Projects** read and
+**Departments** read: without them the call answers `403 "No project access"` or
+`403 "No shop access"`. A route the caller can't read answers
+`400 "Route \"<id>\" not found."`. The plan checks update on the order first, so an
+order outside the caller's scope answers
+`403 "Access denied: 'update' not permitted on this deliverable"` there.
+
+## Related
+
+- [Route](/concepts/route): what a route is, the apply modes and what an apply keeps.
+- [Order](/concepts/order): the order the call makes and its context.
+- [Phase](/concepts/phase) and [component](/concepts/component): what the route copies into the order.
+- [Phase template](/concepts/phase-template): the phase settings an apply reads.

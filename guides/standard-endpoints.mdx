@@ -1,6 +1,6 @@
 ---
 title: "Standard endpoints"
-description: "The CRUD and query endpoints every v2 resource shares."
+description: "The CRUD and query endpoints every resource shares."
 ---
 
 Learn these once and every resource follows the same rules. The examples use
@@ -23,7 +23,7 @@ the rest.
 | `PUT` | `/project/bulk?update=<columns>` | Insert or update many records |
 
 Not every resource offers all of them. `timesheet` is read-only, `worker` refuses
-hard deletes, and `qc-template` is read and delete only. Each
+hard deletes, and `qc-template` is read only. Each
 [resource page](/resources/project) says what it supports, and the
 [API reference](/api-reference/overview) lists the concrete paths.
 
@@ -32,30 +32,48 @@ hard deletes, and `qc-template` is read and delete only. Each
 ### `PUT` needs `?update=`
 
 Both `PUT /{id}` and `PUT /bulk` require an `update` query parameter naming which
-columns to overwrite when a row with a conflicting unique key already exists.
-Without it the request is rejected with `400`.
+columns to overwrite when a row with that `id` already exists. Without it the
+request is rejected with `400`. Rows are matched by `id` only, never by
+`identifier` or another unique field.
 
-Pass it as a repeated parameter. A single comma-separated value is not accepted:
+Pass it as a repeated parameter. A single comma-separated value is not accepted.
+
+The body is a create body even when the row exists, so it must hold every field the
+record can't be stored without. On projects and deliverables, BuildingSwell fills
+in a missing `identifier` only for a new record: on an existing one, send its stored
+`identifier` too, or the call answers `500`.
 
 ```http
 PUT /project/<id>?update=name&update=costCode
 Content-Type: application/json
 
-{ "name": "Warehouse A", "costCode": "WH-A" }
+{ "name": "Warehouse A", "identifier": "<identifier>", "costCode": "WH-A" }
 ```
 
+Give every row of a `PUT /bulk` its `id`. On a row whose `id` exists, the fields
+the row leaves out keep their stored values. A project row with no `id` is refused
+with `400 "Exactly one of shopId or projectId is required."`.
+
 ```http
-PUT /project/bulk?update=identifier&update=name
+PUT /project/bulk?update=name
 Content-Type: application/json
 
-[{ "identifier": "PRJ-1", "name": "Warehouse A" }]
+[{ "id": "<id>", "name": "Warehouse A" }]
 ```
 
 ### `PATCH /bulk` needs its filter in the query string
 
-A filter in the request body is ignored. Without a filter in the query string the
-request fails with `400` and `"No filter provided for updateMany"`, which is
-deliberate: it stops you updating an entire table by accident.
+A filter in the request body is not read. Most resources drop it, and
+`PATCH /project/bulk`, `PATCH /location/bulk` and `PATCH /document/bulk` refuse it
+with `400 "Unrecognized key(s) in object: 'filter'"`.
+Without a filter in the query string the request fails with `400` and the body
+`{ "error": "No filter provided for updateMany" }`, which is deliberate: it stops you
+updating an entire table by accident. In that one answer `error` is a string, not an
+object with `message`.
+
+A `PATCH /bulk` that would give a record a value another record already holds in a
+unique field, such as a stage's name, fails with `500` and changes nothing. A
+single-record `PATCH /{id}` answers `409` for the same clash.
 
 ```http
 PATCH /project/bulk?isArchived=false
@@ -64,9 +82,9 @@ Content-Type: application/json
 { "costCode": "WH-A" }
 ```
 
-### Bulk delete does not exist
+### Deleting many records
 
-On writable factory resources, `DELETE /{resource}/bulk` returns `403`; read-only resources do not register it. To remove many records,
+No call deletes many records at once. `DELETE /<resource>/bulk` on a writable resource answers `403 "Not allowed to delete many records."`, except on a resource whose page gives its own refusal text. To remove many records,
 archive them with `PATCH /bulk`. See
 [archiving and deleting](/guides/archiving-and-deleting).
 
@@ -94,20 +112,46 @@ whether it is archived or not. See
 
 ## Creating one record or many
 
-`POST` takes either an object or an array. An object comes back as `value`, an
+`POST` takes either an object or an array and answers `201`. An object comes back as `value`, an
 array as `values`:
 
 ```bash
 # One
 curl -X POST "https://app.buildingswell.com/api/v2/project" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "name": "Warehouse A" }'
 
 # Many
 curl -X POST "https://app.buildingswell.com/api/v2/project" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '[{ "name": "Warehouse A" }, { "name": "Warehouse B" }]'
 ```
+
+## Decimal numbers come back as strings
+
+Quantities, costs, prices and measurements that can hold a fraction come back as
+strings, such as `"6.0000"` or `"12.5"`, so no precision is lost on the way. The
+resource pages mark them as a decimal string. Parse them before you do arithmetic.
+Writes take a number or the same kind of string.
+
+Whole numbers, such as counts and seconds, come back as numbers. Each resource page says which type a field has.
+
+## Fields BuildingSwell sets
+
+The resource pages mark some fields read only or server-managed. BuildingSwell sets
+them, so leave them out of a write. Most writes don't refuse them, though, and a
+value you send can be stored or can break the call:
+
+- A create that sends `createdAt` or `updatedAt` stores the value as sent, on most
+  resources.
+- A `PATCH` that sends `createdAt` or `archivedAt` stores the value as sent, on
+  most resources.
+- A `PATCH` that sends `id` or `updatedAt` fails with `500` on resources whose
+  `PATCH` takes them, such as projects and trucks.
+- Work sessions refuse `createdAt` and `updatedAt`, on a create and on a `PATCH`,
+  with `400 "Invalid input"`.
+
+To archive or restore a record, set `isArchived`, never `archivedAt`.
 
 ## When your filter is too long for a URL
 
@@ -122,7 +166,7 @@ same options in the body:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/project/query" \
-  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
   -d '{ "id": ["<uuid>", "<uuid>"], "select": ["id", "name"], "pageSize": 200 }'
 ```
 
@@ -131,9 +175,11 @@ See [querying](/guides/querying) for the filter, sort, and join syntax these sha
 ## Resource-specific write rules
 
 The standard shape does not mean every resource supports every method.
-[Stock](/resources/inventory-stock), [allocations](/resources/inventory-allocation),
-[teams](/resources/team), [shifts](/resources/shift), and
-[departments](/resources/shop) expose reads. [Transactions](/resources/inventory-transaction)
+[Stock](/resources/inventory-stock) is read-only apart from two housekeeping commands,
+`POST /inventory-stock/{id}/remove` and `POST /inventory-stock/remove-empty`.
+[Allocations](/resources/inventory-allocation) expose reads only. [Teams](/resources/team), [shifts](/resources/shift) and
+[departments](/resources/shop) take `POST`, and a single-record `PATCH` and `DELETE`
+(which archives), and refuse `PATCH /bulk`, `PUT /bulk` and `PUT /{id}` with `405`. [Transactions](/resources/inventory-transaction)
 accept a restricted single-object POST. [Documents](/resources/document) disable
 generic POST and PUT and restrict PATCH to `isArchived`. DELETE archives items, BOM lines,
 production outputs, units of measure, vendors, locations, trucks, contacts,

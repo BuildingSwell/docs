@@ -11,12 +11,14 @@ A role is a named set of permissions. Users carry a role through their
 Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints).
 
 <Info>
-  Requires admin access, or the `Role.Read` and `Role.Update` permissions.
+  Reading roles needs `role` read (**Roles** read). Every write, including
+  `POST /role/{id}/duplicate`, needs `role` create, update or delete (**Roles**
+  create, update or delete): any one of the three is enough.
 </Info>
 
 ## Fields
 
-Every property the API returns for a role.
+The properties the API returns for a role.
 
 | Field | Type | Notes |
 | ----- | ---- | ----- |
@@ -27,8 +29,8 @@ Every property the API returns for a role.
 | `permissions` | string[] | Legacy flat permission strings. Defaults to empty. |
 | `permissionsV2` | object[] | Fine-grained permission statements. This is the form the app writes today. |
 | `isApiKey` | boolean | `true` for the synthetic role behind an API key. Leave it alone on roles you create. Defaults to `false`. |
-| `createdAt` | date-time | When the record was created. Server-managed. |
-| `updatedAt` | date-time | When the record last changed. Server-managed. |
+
+A role has no `createdAt` or `updatedAt`.
 
 ## Two permission fields
 
@@ -36,6 +38,14 @@ Every property the API returns for a role.
 naming a subject, the actions it allows, and optional row and field limits.
 `permissions` is the older flat list of strings, kept so existing integrations keep
 working. Read both, and write `permissionsV2`.
+
+A statement may not name the subjects `user_notification` or `scim_configuration`, either in `subject` or in a `tableName` that resolves to one. Only an admin holds them. A create or an update that sends one is refused:
+
+```text
+400 "Only an admin can hold this permission."
+```
+
+The refusal's detail points at `permissionsV2.<n>.subject`. A statement already stored on one of those subjects never counts.
 
 ### Statement shape
 
@@ -45,7 +55,7 @@ working. Read both, and write `permissionsV2`.
 | `actions` | enum[] | Actions the statement grants. |
 | `tableName` | string | Table the statement resolves against, when it differs from `subject`. |
 | `filters` | object | Row filter limiting which records the statement covers. |
-| `fields` | object | Per-field limits, as a map from field name to the actions allowed on it (`read`, `update`). |
+| `properties` | object | Per-field limits, as a map from field name to the actions allowed on it (`read`, `update`). |
 
 ## Duplicate a role
 
@@ -56,7 +66,7 @@ scratch:
 POST /role/<id>/duplicate
 ```
 
-You get back a new role with the same permissions under a unique name.
+It answers `201` with `{ "value": <role> }`: a new role with the same permissions under a unique name.
 
 <Note>
   `isApiKey` marks the synthetic role behind an API key. Leave it alone on roles
@@ -82,7 +92,7 @@ Everything else in the table above is set by BuildingSwell.
 
   Permanently removes the role. This cannot be undone and there is no archive for roles.
 
-  Users assigned to the role keep pointing at an id that no longer resolves, which leaves them without permissions. Move them to another role first with `PATCH /organization-member/{id}`.
+  A role that users still hold is not deleted. The call answers `409 "This role is assigned to <n> users. Move those users to another role in Settings > Users before deleting it."`, or `409 "This role is assigned to 1 user. Move that user to another role in Settings > Users before deleting it."` for one user. Move them first with `PATCH /organization-member/{id}`.
 </Warning>
 
 See [archiving and deleting](/guides/archiving-and-deleting) for the full picture across resources.

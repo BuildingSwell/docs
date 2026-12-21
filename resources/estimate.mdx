@@ -1,0 +1,183 @@
+---
+title: "Estimates"
+description: "The calls that create an estimate, move it through its pipeline, mark it won and work its budget."
+---
+
+An estimate (**Estimate** in the app, `type` `estimate`) is work being priced, waiting to be won. It is a root held out of production, with an identifier like `EST-00012`, a pipeline status and an estimator. The calls on this page live under `/estimate`. They create an estimate, move it through its pipeline, change its estimator, mark it won and work its budget of lines and links. The concept is on [Estimate](/concepts/estimate). You read the estimate record itself with `GET /deliverable`.
+
+Base path: `/estimate` (relative to your instance's `/api/v2`). Every call needs a signed-in caller and **Planning: Estimates** turned on for your organization. When it is off, every `/estimate` call answers `403 "Estimates is not enabled for this organization."`. The setting guards `/estimate` only, never `/deliverable`. Every call authenticates with the `X-API-Key` header.
+
+Reads answer the data bare. Writes answer `{ value }`. A refusal is `{ error: { code, message, requestId } }`, with `missingPermissions` when a permission is missing. An id that isn't a UUID answers `400 "Invalid uuid"`.
+
+<Note>
+An estimate becomes an `order` when it is won: the same record keeps its id, its tree, its budget and its `EST-` identifier, and `type` changes. A list of `GET /deliverable` by `type` `estimate` then drops it. Filter on `computed.intakeOrigin` equal to `estimate` to still find it.
+</Note>
+
+## Words we use
+
+| API name | Label in the app | What it means |
+| --- | --- | --- |
+| `data.estimate.status` | Lead, Qualified, Estimating, Proposal submitted, Negotiation, Won, Closed | Where the bid stands: `lead`, `qualified`, `estimating`, `proposal_submitted`, `negotiation`, `won`, `closed`. |
+| `data.estimate.estimatorId`, `estimator` on `GET /estimate/<id>/summary` | Estimator | The member who owns the estimate's pipeline, by their user id: the membership's `appUserId`, not its own `id`. |
+| `data.estimate.decision` | Won by | `{ outcome: "won", at, byUserId }` once marked won, otherwise `null`. It doesn't name the estimator. |
+| `data.estimate.closedAt` | not shown | When the estimate was closed. `null` once reopened. |
+| `computed.intakeOrigin` | not shown | `estimate` on an estimate and on the order it became. |
+| `lines` on `GET /estimate/<id>/budget` | Budget lines | One thing priced: a `description`, with scope, cost code, quantity, material, labor and amount figures. A figure left out is `null`, unknown. |
+| `links` on `GET /estimate/<id>/budget` | Linked work | A link gives hours, material or an amount from a line or a group to one deliverable in the estimate's live tree. |
+| `baseline`, `drift` on `GET /estimate/<id>/budget` | Baseline, Drift | The budget's totals when the estimate was won, and the current totals minus them. Both `null` until Won. |
+| `canEdit` on `GET /estimate/<id>/budget` | not shown | The caller is a budget editor of this estimate. |
+
+## How it fits
+
+```text
+estimate  (type estimate, one estimator)
+  ├─ budget lines
+  │    └─ links ──> deliverables in the estimate's tree
+  └─ won ──> the same record, type order
+```
+
+## Rules
+
+### The estimator owns the pipeline
+
+An estimate moves through Lead, Qualified, Estimating, Proposal submitted, Negotiation and Closed by one call, run by its estimator or by anyone with **Manage estimates**. There is no approval step. Any open status moves to any other, in any order, or to Closed. A closed estimate reopens to any open status. Only someone with **Manage estimates** changes the estimator, and only to an active member. A plain write to the estimate's record can't change the status. `POST /deliverable`, `PATCH /deliverable/{id}`, `PUT /deliverable/{id}`, `PATCH /deliverable/bulk` and `PUT /deliverable/bulk` refuse a body whose `data.estimate` differs from the stored one, or that names one on create, and answer only:
+
+```text
+400 "Requests and estimates change status through their own actions, not by editing the record."
+```
+
+The `403` and `409` come from the `/estimate` calls, not from these writes. `POST /estimate/<id>/status` and `POST /estimate/<id>/won` answer `403 "Only this estimate's estimator or someone who manages estimates can do that."`. `POST /estimate/<id>/status` and `PUT /estimate/<id>/estimator` answer `409 "This estimate is already won, so it can't change."`.
+
+A write that sends the stored `data.estimate` back unchanged changes nothing and passes. Creating one through the plain create is refused too: `POST /deliverable` with `type` `estimate` answers `400 "Create estimates from the Estimates hub."`. Use `POST /estimate`.
+
+### Won is its own call, never a status
+
+`won` is not a status you can pick. Mark won needs an open estimate with at least one live deliverable directly under its root, releases it as an `order` in one step and writes the budget baseline in the same step. It is one-way. A closed estimate is refused until it is reopened.
+
+```text
+400 "Won isn't a status you can pick. Use Mark won on the estimate."
+409 "This estimate is closed. Reopen it before marking it won."
+400 "Add at least one deliverable to this estimate before marking it won."
+409 "This estimate is already won."
+```
+
+### Who reads and who edits the budget
+
+A budget reader sees the whole budget, money included, before and after Won. A budget reader holds **View budgets** or **Manage estimates**, or is the estimator the estimate names, and their role also reads the estimate's root. Anyone else who can read a deliverable under an estimate sees only the hours linked to it. Before Won the estimator or someone with **Manage estimates** edits the budget. After Won only **Manage estimates** does.
+
+```text
+403 "Only someone who can view budgets, this estimate's estimator or someone who manages estimates can see its budget."
+403 "Only this estimate's estimator or someone who manages estimates can change its budget."
+403 "This estimate is won, so only someone who manages estimates can change its budget."
+```
+
+Every route that names an estimate in its path under `/estimate/<id>/budget` also answers `404 "Estimate not found."` for an id that is no estimate and no order an estimate became, and for an estimate the caller's role can't read, and `403 "Access denied to deliverable"` for a caller whose role can't read deliverables at all. Each read of a deliverable also needs **Projects** read and **Departments** read, which **Manage estimates** and **View budgets** include.
+
+### The budget is a soft ceiling
+
+Going over a budget needs no approval and nothing stops it. A group's linked figure counts the links on the group and the links on its lines. A link counts only while its deliverable is in the estimate's live tree. Material and amount are separate budgets and are never added into one figure.
+
+### Won keeps the budget
+
+The budget stays on the order. Its lines and links stay editable, by **Manage estimates** only. The baseline is written once and never changed.
+
+## Common tasks
+
+### Create an estimate
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/estimate" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Lobby build-out", "projectId": "<projectId>", "estimatorId": "<userId>" }'
+```
+
+It answers `201` with `{ "value": <root> }`: the estimate's root, the record `GET /deliverable/<estimateId>` answers (among them `id`, `type`, `identifier`, `name`, `data`, `computed`), with `data.estimate.status` at `lead`. `firstDeliverable` is optional: `{ "name": "Phase 1", "type": "phase" }`, where `type` is `phase` or `component`.
+
+### Move an estimate to a pipeline status
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/estimate/<estimateId>/status" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "status": "proposal_submitted" }'
+```
+
+It answers `200` with `{ "value": <root> }`: the estimate's root, the record `GET /deliverable/<estimateId>` answers (among them `id`, `type`, `identifier`, `name`, `data`, `computed`), with the new `data.estimate.status`. Sending its current status writes nothing and answers the root as it is.
+
+### Mark an estimate won
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/estimate/<estimateId>/won" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+It answers `200` with `{ "value": <root> }`: the estimate's root, the record `GET /deliverable/<estimateId>` answers (among them `id`, `type`, `identifier`, `name`, `data`, `computed`), now with `type` `order`.
+
+### Add budget lines
+
+Send 1 to 5,000 lines. Only `description` is required, 1 to 500 characters. A field left out is `null`.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/estimate/<estimateId>/budget/lines" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "lines": [{ "description": "Drywall, 5/8 in", "scope": "Lobby", "costCode": "09 29 00", "quantity": 120, "unit": "SHT", "materialUnitCost": 18.5, "laborHours": 6 }] }'
+```
+
+It answers `201` with `{ "value": <budget> }`, the budget `GET /estimate/<estimateId>/budget` answers: `estimateId`, `estimate`, `released`, `lines`, `links`, `summary`, `staleLinks`, `baseline`, `drift`, `project` and `canEdit`.
+
+### Link budget to a deliverable
+
+A link's `target` is `{ "lineId": "<lineId>" }` or `{ "group": { "scope": "Lobby", "costCode": "09 29 00" } }`. Give at least one of `hours`, `material` and `amount`.
+
+```bash
+curl -X POST "https://app.buildingswell.com/api/v2/estimate/<estimateId>/budget/links" \
+  -H "X-API-Key: <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{ "target": { "lineId": "<lineId>" }, "deliverableId": "<deliverableId>", "hours": 6 }'
+```
+
+It answers `201` with `{ "value": <link> }`. The link has `id`, `estimateId`, `lineId`, `groupScope`, `groupCostCode`, `deliverableId`, `hours`, `material`, `amount`, `createdAt` and `updatedAt`; a figure you left out is `null`. A group target is stored trimmed and lower-cased, so the group `Lobby` comes back as `groupScope` `lobby`.
+
+### Read budget totals for several estimates
+
+```bash
+curl "https://app.buildingswell.com/api/v2/estimate/budget/totals?ids=<estimateId>" \
+  -H "X-API-Key: <your-api-key>"
+```
+
+It answers an object keyed by estimate id, each with the totals and `lineCount`. An id that is no estimate, that your role can't read, or whose budget you may not read has no key, so on a company with no such estimate the answer is `{}`.
+
+## In the API
+
+Every call needs a signed-in caller and **Planning: Estimates** on, and so refuses `403 "Estimates is not enabled for this organization."`. In the rows below, "estimate access" means `404 "Estimate not found."`, `403 "Access denied to deliverable"` and the budget refusals above.
+
+| You want to | Call | Permission | Refused with |
+| --- | --- | --- | --- |
+| Create an estimate | `POST /estimate` | **Manage estimates** (`manage_estimates` create) | `403 "Forbidden"` with `missingPermissions`, `404 "Project not found."`, `400 "This project is archived. Pick an active project for the estimate."`, `400 "The estimator has to be an active member of your organization."`, `400` for an empty `name` |
+| Read an estimate's pipeline | `GET /estimate/<id>/summary` | `deliverable` read, which **Manage estimates** and **View budgets** grant (**Orders** too once the estimate is won) | `403 "Access denied to deliverable"` without it, `404 "Estimate not found."` |
+| Move an estimate to a status | `POST /estimate/<id>/status` | the estimate's estimator, or **Manage estimates** (`manage_estimates` update); and `deliverable` read, which **Manage estimates** and **View budgets** grant (**Orders** too once the estimate is won) | `400 "Won isn't a status you can pick. Use Mark won on the estimate."`, `403 "Only this estimate's estimator or someone who manages estimates can do that."`, `403 "Access denied to deliverable"` without the read, `404 "Estimate not found."`, `409 "This estimate is already won, so it can't change."` |
+| Change the estimator | `PUT /estimate/<id>/estimator` | **Manage estimates** (`manage_estimates` update); and `deliverable` read, which **Manage estimates** and **View budgets** grant (**Orders** too once the estimate is won) | `403 "Forbidden"` with `missingPermissions`, `403 "Access denied to deliverable"` without the read, `400 "The estimator has to be an active member of your organization."`, `404 "Estimate not found."`, `409 "This estimate is already won, so it can't change."` |
+| Mark an estimate won | `POST /estimate/<id>/won` | as a status move | `403 "Access denied to deliverable"` without the read, `403 "Only this estimate's estimator or someone who manages estimates can do that."`, `404 "Estimate not found."`, `409 "This estimate is already won."`, `409 "This estimate is closed. Reopen it before marking it won."`, `400 "Add at least one deliverable to this estimate before marking it won."` |
+| Read the budget | `GET /estimate/<id>/budget` | a budget reader: **View budgets** (`view_budgets` read), **Manage estimates** (`manage_estimates` update), or the estimator | estimate access, `403 "Only someone who can view budgets, this estimate's estimator or someone who manages estimates can see its budget."` |
+| Read the live tree for linking | `GET /estimate/<id>/budget/work` | a budget reader | as the budget read |
+| Add lines | `POST /estimate/<id>/budget/lines` | a budget editor: the estimator or **Manage estimates** (`manage_estimates` update); after Won, **Manage estimates** (`manage_estimates` update) | `409 "An estimate's budget holds at most 5,000 lines. This one has <n>, so there is room for <m> more."`, `400` for a line that doesn't parse, such as `"String must contain at least 1 character(s)"`, `"String must contain at most 500 character(s)"` or `"Must be smaller than 100 trillion in size"`, `403 "Only this estimate's estimator or someone who manages estimates can change its budget."`, `403 "This estimate is won, so only someone who manages estimates can change its budget."`, estimate access |
+| Change a line, or mark it reviewed | `PATCH /estimate/<id>/budget/lines/<lineId>` | a budget editor | `404 "Line not found."`, `400 "Invalid literal value, expected false"` for any other `needsReview`, `400` for a field that doesn't parse, `403` and estimate access as adding lines |
+| Delete lines | `POST /estimate/<id>/budget/lines/delete` | a budget editor | `400 "Array must contain at least 1 element(s)"`, `403` and estimate access as adding lines |
+| Add a link | `POST /estimate/<id>/budget/links` | a budget editor | `400 "Give hours, material or an amount"`, `400 "Invalid input"` for a target that names neither a line nor a group, `400 "Unrecognized key(s) in object: 'group'"` for one that names both, `400 "Pick the estimate or a deliverable under it to give this budget to."`, `404 "Line not found."`, `409 "That deliverable already has a link to this budget. Change that one instead."`, `403` and estimate access as adding lines |
+| Change a link | `PATCH /estimate/<id>/budget/links/<linkId>` | a budget editor | `400 "Give hours, material or an amount"`, `404 "Link not found."`, `403` and estimate access as adding lines |
+| Remove a link | `DELETE /estimate/<id>/budget/links/<linkId>` | a budget editor | `404 "Link not found."`, `403` and estimate access as adding lines |
+| Read totals for several estimates | `GET /estimate/budget/totals?ids=` | `deliverable` read, which **Manage estimates** and **View budgets** grant (**Orders** too once the estimate is won), with **Projects** read and **Departments** read; without a `deliverable` read the call is refused, unless you hold **Manage estimates**. Each estimate has a key only for a budget reader of it | `400 "Invalid input"` without `ids`, `400 "Invalid uuid"`, `400 "Array must contain at least 1 element(s)"`, `400 "Array must contain at most 200 element(s)"`, `403 "Access denied to deliverable"` |
+| Read what the budget gives one deliverable | `GET /estimate/budget/deliverable/<deliverableId>` | a read of the deliverable | `404 "Deliverable not found."`, `403 "Access denied to deliverable"`, `400 "Invalid uuid"` |
+| Read linked hours for several deliverables | `GET /estimate/budget/deliverables?ids=` | a read of each deliverable; answers `{ "<id>": { "own": { "hours" }, "subtree": { "hours" } } }` (hours only), with no key for an id you can't read or that isn't under an estimate | `400 "Invalid input"` without `ids`, `400 "Invalid uuid"`, `400 "Array must contain at least 1 element(s)"`, `400 "Array must contain at most 200 element(s)"`, `403 "Access denied to deliverable"` |
+
+## Not in this API
+
+Importing a sheet's rows into a budget is left out of this reference.
+
+## Related
+
+- [Estimate](/concepts/estimate) explains the concept.
+- [Field requests](/resources/field-request) covers the other intake record.
+- [Deliverables](/resources/deliverable) lists the estimate record itself.
