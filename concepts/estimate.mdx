@@ -20,7 +20,7 @@ calls under `/estimate`.
 | `deliverable` with `type` `estimate` | **Estimate**, `EST-00012` | Work being priced, waiting to be won. Its `identifier` keeps the `EST-` number after Won. |
 | `data.estimate` | not shown | The estimate block on the root: `{ status, estimatorId, decision, closedAt }`. Every `deliverable` read of the root returns it, only the `/estimate` commands write it, and it stays on the order after Won. |
 | `data.estimate.status` | **Lead**, **Qualified**, **Estimating**, **Proposal submitted**, **Negotiation**, **Won**, **Closed** | Where the bid stands. The values are `lead` (where every estimate starts), `qualified`, `estimating`, `proposal_submitted`, `negotiation`, `won` (the root is now an `order`, set only by Mark won) and `closed` (the bid ended without a release). `GET /estimate/{id}/summary` answers it as `status`. |
-| `data.estimate.estimatorId` | **Estimator** | The member who owns the estimate's pipeline. The summary answers `estimator` as `{ id, name }`. |
+| `data.estimate.estimatorId` | **Estimator** | The member who owns the estimate's pipeline, by their user id: the membership's `appUserId`, not its own `id`. The summary answers `estimator` as `{ id, name }` with that user id. |
 | `data.estimate.decision` | "Won by `<name>` on `<date>` at `<time>`" on the order's Overview | `null` until won. Then `{ outcome: "won", at, byUserId }`, naming who marked it won. The summary adds `byName`. |
 | `data.estimate.closedAt` | not shown | When the estimate was closed, `null` while it is open. Reopening clears it. The summary answers it as `closedAt`. |
 | `POST /estimate/{id}/won` | **Mark won** | The command that releases the estimate as an order. |
@@ -208,7 +208,7 @@ are shortened to the fields that matter.
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/estimate" \
   -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
-  -d '{ "name": "Warehouse A, bid", "projectId": "<projectId>", "estimatorId": "<memberId>", "firstDeliverable": { "name": "Frames", "type": "phase" } }'
+  -d '{ "name": "Warehouse A, bid", "projectId": "<projectId>", "estimatorId": "<userId>", "firstDeliverable": { "name": "Frames", "type": "phase" } }'
 ```
 
 `firstDeliverable` is optional, and its `type` is `phase` or `component`.
@@ -255,7 +255,7 @@ curl "https://app.buildingswell.com/api/v2/estimate/<estimateId>/summary" \
 ```json
 {
   "status": "lead",
-  "estimator": { "id": "<memberId>", "name": "<name>" },
+  "estimator": { "id": "<userId>", "name": "<name>" },
   "decision": null,
   "closedAt": null,
   "canMove": false,
@@ -287,7 +287,7 @@ it already has writes nothing.
 ```bash
 curl -X PUT "https://app.buildingswell.com/api/v2/estimate/<estimateId>/estimator" \
   -H "X-API-Key: <your-api-key>" -H "Content-Type: application/json" \
-  -d '{ "estimatorId": "<memberId>" }'
+  -d '{ "estimatorId": "<userId>" }'
 ```
 
 It answers `200` with `{ value }`: the root `deliverable` record, the same shape as

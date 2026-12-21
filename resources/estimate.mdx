@@ -18,7 +18,7 @@ An estimate becomes an `order` when it is won: the same record keeps its id, its
 | API name | Label in the app | What it means |
 | --- | --- | --- |
 | `data.estimate.status` | Lead, Qualified, Estimating, Proposal submitted, Negotiation, Won, Closed | Where the bid stands: `lead`, `qualified`, `estimating`, `proposal_submitted`, `negotiation`, `won`, `closed`. |
-| `data.estimate.estimatorId`, `estimator` on `GET /estimate/<id>/summary` | Estimator | The member who owns the estimate's pipeline. |
+| `data.estimate.estimatorId`, `estimator` on `GET /estimate/<id>/summary` | Estimator | The member who owns the estimate's pipeline, by their user id: the membership's `appUserId`, not its own `id`. |
 | `data.estimate.decision` | Won by | `{ outcome: "won", at, byUserId }` once marked won, otherwise `null`. It doesn't name the estimator. |
 | `data.estimate.closedAt` | not shown | When the estimate was closed. `null` once reopened. |
 | `computed.intakeOrigin` | not shown | `estimate` on an estimate and on the order it became. |

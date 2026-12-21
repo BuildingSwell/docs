@@ -360,7 +360,7 @@ X-API-Key: <your-api-key>
 
 Send `dryRun: true` first. It writes nothing and answers `200` with `valid`, `stateToken`, `source`, `destination`, `crossOrder`, `movedNodeCount`, `inBranchDependencyCount`, `boundaryDependencies`, `errors` and `warnings`, among them. What the hierarchy's rules forbid comes back in `errors`. To commit, send the same body with `dryRun: false` and the `stateToken`; a hierarchy that changed since is refused. The commit answers `200` with the same fields and `applied: true`.
 
-Send `extractToRootOrder: true` in place of `newParentId` to make a component its own order, or `demoteToComponent: true` with `newParentId` to file an order under a parent as a component. An order sent with `newParentId` and no `demoteToComponent` is refused. Send `confirmDependencyRemoval: true` on the commit when the move removes dependencies that cross the moved branch's boundary.
+Send `extractToRootOrder: true` in place of `newParentId` to make a component its own order, or `demoteToComponent: true` with `newParentId` to file an order under a parent as a component. An order sent with `newParentId` and no `demoteToComponent` is refused. Send `confirmDependencyRemoval: true` on the commit when the move archives dependencies that cross the moved branch's boundary.
 
 Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract. Refusals:
 
