@@ -68,9 +68,14 @@ Two departments in an organization can't share a name, and a shift's name is uni
 Include at least one working day. at week
 ```
 
-A time must be `HH:mm`, 24-hour. An `endTime` earlier than the `startTime` is an overnight day that ends the next day. Breaks must fall inside the working hours and not overlap; each has a `startTime` and `durationMinutes` from 1 to 720, at most 10 to a day. The tools refuse a week that breaks these rules before any call, with `400` and the issue `message`:
+A time must be `HH:mm`, 24-hour, and the tool's input refuses any other time as an input validation result whose reason is:
 
-- `Times must be 24-hour HH:mm, from 00:00 to 23:59.`
+```text
+Use a 24-hour HH:mm time.
+```
+
+An `endTime` earlier than the `startTime` is an overnight day that ends the next day. Breaks must fall inside the working hours and not overlap; each has a `startTime` and `durationMinutes` from 1 to 720, at most 10 to a day. The server's setup command refuses a week that breaks these rules with `400` and the issue `message`:
+
 - `A working day cannot start and end at the same time.`
 - `Breaks must start and end within the working hours.`
 - `Breaks cannot overlap.`
