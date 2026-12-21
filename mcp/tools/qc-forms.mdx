@@ -131,7 +131,7 @@ Each item of `questions` is either `{ "id": "<questionId>", "keep": true }`, whi
 | `type` | string, required | `text`, `radio-button`, `checkbox`, `table`, `photo` or `signature`. |
 | `title` | string 1 to 300, required | The question. |
 | `description` | string up to 1000, optional | Help text. |
-| `options` | array of up to 20, required | Each `{ id (optional), title (up to 200) }`. `radio-button` needs at least 2, `checkbox` and `table` at least 1, `text` may have none or an empty label, `photo` and `signature` none. |
+| `options` | array of up to 20, required | Each `{ id (optional), title (up to 200) }`. `radio-button` needs at least 2, `checkbox` and `table` at least 1, `text` at least 1, whose label may be empty, `photo` and `signature` none. |
 | `required` | boolean, optional | Whether the question must be answered. |
 | `minPhotos` | integer 1 to 20, optional | Only on a `photo` question. |
 

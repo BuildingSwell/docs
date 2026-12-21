@@ -14,7 +14,7 @@ Base paths: `/purchase-order`, `/purchase-order-line` and `/purchase-order-line-
 | API name | Label in the app | What it means |
 | --- | --- | --- |
 | `purchase_order` | Purchase order | The buyer's order to one vendor, for example "PO 4410 · Acme Supply". |
-| `number` on `/purchase-order` | PO number | The shop's one identifier for a PO, typed or minted as `PO-00012`. The system's own `identifier` is never shown in the app. |
+| `number` on `/purchase-order` | PO number | The organization's one identifier for a PO, typed or minted as `PO-00012`. The system's own `identifier` is never shown in the app. |
 | `purchase_order_line` | Line | One thing ordered on a PO, in the vendor's unit. |
 | `sourceLineNumber` on `/purchase-order-line` | Line | The number the vendor's paper gives a line, unique within its PO. |
 | `lifecycleStatus` on `/purchase-order` | Draft, Ordered, Canceled | The part of a PO's state a person sets: `draft`, `ordered` or `cancelled`. |
@@ -108,14 +108,14 @@ A scheduled line becomes a line on an inbound [delivery](/resources/delivery). O
 
 ### A PO number names one live PO
 
-A PO's `number` is unique among the shop's live POs, whatever the vendor. Numbers are compared trimmed and in any case, so `4410` and `4410 ` clash and `po-7` and `PO-7` clash. Creating or editing a PO with a taken number refuses with:
+A PO's `number` is unique among the organization's live POs, across every department, whatever the vendor. Numbers are compared trimmed and in any case, so `4410` and `4410 ` clash and `po-7` and `PO-7` clash. Creating or editing a PO with a taken number refuses with:
 
 `400 "Another purchase order already has the number {number}."`
 
 A PO made with no number takes the minted `PO-00012` style number. Clearing the number on an edit falls back to the minted one. Archived POs don't hold a number: restoring one refuses with the same message when a live PO has taken its number.
 
 <Note>
-  Most ERP systems scope a PO number to the vendor. Here it is one list per shop.
+  Most ERP systems scope a PO number to the vendor. Here it is one list for the whole organization.
 </Note>
 
 ### A person moves a PO between draft, ordered and canceled

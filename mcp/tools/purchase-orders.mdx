@@ -19,7 +19,7 @@ Every tool needs **Purchasing** on the organization. A shop without it is refuse
 | In the API | In the app | Means |
 | ---------- | ---------- | ----- |
 | `purchase_order` record | Purchase order | The buyer's order to one vendor: a number, a vendor, an optional order or project it is for, and lines. |
-| `purchase_order.number` | PO number | The shop's one identifier for a PO. |
+| `purchase_order.number` | PO number | The organization's one identifier for a PO. |
 | `purchase_order.lifecycleStatus` | Draft, Ordered, Canceled | The part of a PO's state a person sets: `draft`, `ordered` or `cancelled`. |
 | `purchase_order.status` | PO status | What a PO shows: its lifecycle status, with Partially received and Received worked out from receipts. |
 | `purchase_order_line` record | Line | One thing ordered on a PO, in the vendor's unit. |

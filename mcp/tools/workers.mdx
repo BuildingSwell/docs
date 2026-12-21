@@ -29,7 +29,7 @@ When a worker read is denied or fails, `bswl_resolve_people` fails the whole cal
 
 ### Archived workers are left out
 
-`bswl_search_workers` leaves archived workers out unless you send `includeArchived: true`. `bswl_resolve_people` searches without archived workers, and an archived worker's id resolves as `not-found`. `bswl_get_worker` answers `404` for an archived worker's id too.
+`bswl_search_workers` never answers archived workers: `includeArchived: true` is accepted, but it currently gets the same rows as leaving it out. `bswl_resolve_people` searches without archived workers, and an archived worker's id resolves as `not-found`. `bswl_get_worker` answers `404` for an archived worker's id too.
 
 ### A tool reads only what its key can read
 
@@ -44,7 +44,7 @@ Finds workers by free text over name and identifier, sorted by name. It reads. I
 | Argument | Type | Means |
 | -------- | ---- | ----- |
 | `search` | string, optional | Free text over name and identifier. |
-| `includeArchived` | boolean, optional | Include archived workers. |
+| `includeArchived` | boolean, optional | Accepted, but currently has no effect: archived workers are left out either way. |
 | `pageSize` | integer 1 to 100, optional | 25 when left out. |
 
 ### bswl_get_worker
