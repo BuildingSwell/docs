@@ -86,4 +86,6 @@ node "$BTS_CONNECTION_HELPER" exec docs-qa-api-read -- \
 
 It sends only GET, prints the answer's status and shape, and `--out` keeps the whole answer. Take an id for a `<placeholder>` from the list it comes from first (`/api/v2/stage?pageSize=1`). A GET that answers 403 because the key lacks a permission, or a list that is empty on main, is not a reason to guess: say in the PR description which response you couldn't check.
 
+An MCP tool page's answers come from calling the tool, read-only tools only, with the same key: `node "$BTS_CONNECTION_HELPER" exec docs-qa-api-read -- node .claude/skills/docs-qa/scripts/mcp-call.mjs <tool> --args '<json object>' --out ../mcp-<n>.json` (`list` names the read-only tools). It refuses a tool that writes, so a write tool's page is checked against the code.
+
 A PR gets a preview on the BTS project "BSWL Docs", built from `Dockerfile.preview` and started by hand.
