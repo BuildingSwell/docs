@@ -252,9 +252,9 @@ curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
   -d '{ "id": "<phaseId>", "newParentId": "<newParentId>", "dryRun": true }'
 ```
 
-It answers `200` with the plan: what moves, which links it removes, whether it is
+It answers `200` with the plan: what moves, which links it archives, whether it is
 valid, and a `stateToken`. Then send the same call with `dryRun` set to `false`,
-the token, and `confirmDependencyRemoval: true` when the plan removes links:
+the token, and `confirmDependencyRemoval: true` when the plan archives links:
 
 ```bash
 curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \

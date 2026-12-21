@@ -203,7 +203,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/deliverable/move" \
 
 It answers `200` with the plan: among them `valid`, `stateToken`, `source`,
 `destination`, `crossOrder`, `movedNodeCount`, `boundaryDependencies` (the links it
-removes), `errors` and `warnings`. Then send the same call with `dryRun` set to
+archives), `errors` and `warnings`. Then send the same call with `dryRun` set to
 `false`, the token, and `confirmDependencyRemoval: true` when
 `boundaryDependencies` isn't empty:
 
