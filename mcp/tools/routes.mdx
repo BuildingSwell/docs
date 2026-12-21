@@ -68,7 +68,7 @@ A phase states `phaseTemplateId`, the id of the phase template it is made from, 
 - `The id is not a phase template (…). No route was created.`
 - `The phase template is archived (…). No route was created.`
 
-A lookup that failed for another reason answers `Couldn't look up the phase template (…): <error>.`
+A lookup that failed for another reason answers `Couldn't look up the phase template (phaseTemplateId "<id>" on <path>): <error>. No route was created.`
 
 `bswl_apply_route_update` changes a phase's template only when the plan states one that differs from the stored one. `null` clears the link and leaving it out keeps it. A new template on a phase that already has stages is refused by both `bswl_plan_route_update` and `bswl_apply_route_update` before any write, because applying the template would remove the stages:
 
@@ -102,12 +102,12 @@ A route with no department leaves its stages unlinked until it is applied to one
 
 ### bswl_search_routes
 
-Finds routes by name or search text, and optionally by department. It reads, and returns each route compact (`id`, `name`, `identifier`, `type`, `status`, `bswlPath`) unless you send `compact: false`.
+Finds routes by name or search text, and optionally by department. It reads, and returns each route compact unless you send `compact: false`. A compact item always has `id`, `name` and `risk`, and has these when the route has them: `riskNote`, `identifier`, `type`, `quantity`, `rootParentId`, `bswlPath`, `bswlUrl`, `project`, `status`, `progressPercent`, `dueDate`, `scheduledEndDate`, `daysOverdue`, `currentPhases`, `currentStageMasterIds`, `assignedWorkers` and `updatedAt`. It finds routes that aren't archived, newest first. Send `shopId` as `null` to find process routes, the routes with no department; leave `shopId` out to find every route.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
 | `search` | string, optional | Name or search text. |
-| `shopId` | string or `null`, optional | Only routes in this department. |
+| `shopId` | string or `null`, optional | A department's id: only routes in that department. `null`: only process routes, the routes with no department. Left out: every route. |
 | `pageSize` | integer 1 to 100, optional | How many to return; 25 when left out. |
 | `compact` | boolean, optional | `true` by default; `false` returns the raw response. |
 
