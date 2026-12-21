@@ -27,7 +27,7 @@ A node's risk is the first of these that applies. **On Hold**: its status is On 
 
 ### Work is orders unless you say otherwise
 
-With no `type`, both tools return orders, not done and not archived. Send `includeDone: true` for done work and `includeArchived: true` for archived work. Any `type` other than `order` returns only work inside orders: nodes under a request or an estimate are left out until it becomes an order.
+With no `type`, both tools return orders, not done and not archived. Send `includeDone: true` for done work. Archived work is never returned: `includeArchived: true` is accepted, but it currently gets the same rows as leaving it out. Read archived records with [`bswl_query_deliverables`](/mcp/tools/records) and `query: { "isArchived": true }`. Any `type` other than `order` returns only work inside orders: nodes under a request or an estimate are left out until it becomes an order.
 
 ### A request or an estimate becomes an order
 
@@ -55,7 +55,8 @@ Finds work as compact rows. It reads. Each item carries `id`, `name`, `identifie
 | `unassigned` | boolean, optional | Only work with no assigned worker. |
 | `dueBefore`, `dueAfter` | string (an ISO date), optional | The effective due date is strictly before or after this date. |
 | `overdueOnly` | boolean, optional | Only work past a due date set on it or a parent, never past its scheduled end. |
-| `includeDone`, `includeArchived` | boolean, optional | Include done or archived work. |
+| `includeDone` | boolean, optional | Include done work. |
+| `includeArchived` | boolean, optional | Accepted, but currently has no effect: archived work is left out either way. |
 | `search` | string, optional | Free text over name, identifier and tags. |
 | `sort` | string, optional | `computed.effectiveDueDate:asc` when left out. |
 | `limit` | integer 1 to 100, optional | Rows per page; 25 when left out. |
