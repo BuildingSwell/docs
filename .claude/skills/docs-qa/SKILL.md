@@ -1,6 +1,6 @@
 ---
 name: docs-qa
-description: How to QA a BuildingSwell/docs pull request on its BTS preview (docs-pr-N on the "BSWL Docs" project) - deploy the PR's head yourself (the project has no GitHub webhook), the one role (a reader, no sign-in), what to check on each changed page (it renders, the page format AGENTS.md sets, rules and refusals against the spec files the BUFI names, fields against openapi.yaml and the server, links, the writing rules), running every GET example against main's BTS environment with a read-only key (get-example.mjs, the docs-qa-api-read connection), the bug bar, what to capture, and the brief. The BTS "QA PR Preview" template's agents follow it; use it too when checking a docs preview by hand.
+description: How to QA a BuildingSwell/docs pull request on its BTS preview (docs-pr-N on the "BSWL Docs" project) - deploy the PR's head yourself (the project has no GitHub webhook), the one role (a reader, no sign-in), what to check on each changed page (it renders, the page format AGENTS.md sets, rules and refusals against the spec files the BUFI names, fields against openapi.yaml and the server, links, the writing rules), running every GET example against main's BTS environment with a read-only key (get-example.mjs, the docs-qa-api-read connection), calling the MCP tool pages' read-only tools with the same key (mcp-call.mjs), the bug bar, what to capture, and the brief. The BTS "QA PR Preview" template's agents follow it; use it too when checking a docs preview by hand.
 ---
 
 # QA on a docs preview
@@ -138,8 +138,43 @@ data. `--out` keeps the whole answer in a file for the brief. `{"ok":false,"code
 `no_key` means the connection is missing: the examples are then `needs_tooling` ("the
 docs-qa-api-read connection"), not a bug of the PR.
 
+**How the key is set up.** The key belongs to the org on main's environment, on a key role
+named `docs-qa-read`: every read the docs cover and no write, 93 statements. Its last three,
+`qc_inspection`, `team_lead` and `worker_shift` read, aren't in the role editor's list, so only
+staff can type them in. If main's environment is reseeded or moves, make the role again with
+staff access, copying the old role's statements, make a key on it, and put the key in the
+`docs-qa-api-read` connection (its one variable, `DOCS_QA_API_KEY`). A role change on a key can
+take up to 12 hours to reach it, unless the role's cached copy is cleared.
+
+**What a read-only key can't run.** Three documented GETs check update access, so the key
+answers `403`, and that is the right answer: `GET /deliverable/routes/{id}/usages`,
+`GET /concepts/deliverables/{id}/apply-route/plan` and `GET /field-request/links`. Check those
+pages against `openapi.yaml`, like a write. There is no `GET /field-request` list: requests are
+`GET /deliverable` rows with `type eq 'field_request'`.
+
+**Data the examples need.** Besides the seed, main's environment holds what some pages' examples
+read: two purchase orders numbered `DOCS-QA-1`, one archived and one live (with one line), for
+the organization-wide number rule; a contact linked to the project Oakridge Community Centre;
+and an archived project, "Docs QA archived", so `isArchived` filters return a different count.
+Never change or archive them. If the environment is reseeded, add them again as an org admin.
+
 **Placeholders.** An example with `<stageId>` and the like needs a real id: GET the list it
 comes from first (`/api/v2/stage?pageSize=1`) and put that id in. Say which ids you used.
+
+**MCP tools.** A page under `mcp/tools/` is checked by calling the tool, read-only tools only,
+with the same key:
+
+```bash
+node "$BTS_CONNECTION_HELPER" exec docs-qa-api-read -- node "$QA/scripts/mcp-call.mjs" list
+node "$BTS_CONNECTION_HELPER" exec docs-qa-api-read -- \
+  node "$QA/scripts/mcp-call.mjs" <tool> --args '<json object>' [--out "$W/mcp-<n>.json"]
+```
+
+`list` names the read-only tools. A call prints `{"ok","tool","isError","shape","bytes"}`:
+`isError` is the tool's own refusal (the call still worked), and `shape` is its answer's fields
+and types. The script refuses a tool whose `readOnlyHint` isn't true before sending anything: a
+write tool's page is checked against the code, never called. Compare what an argument changes by
+calling twice, with and without it (`includeArchived`, `query: { "isArchived": true }`).
 
 **Never** send anything but GET there, never print the key or a header holding it, and never run a
 write example, not even "to see the refusal".
