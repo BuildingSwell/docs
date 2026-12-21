@@ -115,7 +115,7 @@ step goes last. Archiving a step closes the gap, and restoring it puts it last.
 
 ### A step's name is unique in its Stage Master
 
-No two steps of a Stage Master share a name, ignoring capital letters:
+No two steps of a Stage Master share a name, ignoring capital letters, and an archived step still holds its name:
 `409 "A step with that name already exists."`. A name of only spaces is refused with
 `400 "Please enter a Step Name."`. A scalar comes with its value:
 `400 "Parameter value must be provided."`. `POST /stage-step` and

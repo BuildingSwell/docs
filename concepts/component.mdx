@@ -115,7 +115,7 @@ be live, and not be the component itself or inside it.
 
 - The component keeps its `id` and `identifier`, so progress, logged time, documents and QC history go with it.
 - The branch's path, inherited department, project and phase follow its new place, archived nodes under it included.
-- Links inside the moved branch go with it. On a move to another order, and on an extract, links between the branch and the rest of its old order are removed once you confirm: send `confirmDependencyRemoval: true`. Within one order they stay.
+- Links inside the moved branch go with it. On a move to another order, and on an extract, links between the branch and the rest of its old order are archived (not deleted) once you confirm: send `confirmDependencyRemoval: true`. Within one order they stay.
 - Work never crosses between an order and an unreleased request or estimate.
 - A move is previewed first, and one whose orders changed since the preview is refused with `409 "The hierarchy changed since this move was previewed. Refresh and try again."`.
 

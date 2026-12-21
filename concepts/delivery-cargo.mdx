@@ -47,8 +47,9 @@ group has no parent and no children. A pack knows the groups it is in.
 
 ### A trip is made with its cargo group
 
-`POST /delivery/outbound` and `POST /delivery/planned` make an outbound or transfer
-delivery and one cargo group with it. The group's name is the trip's, and renaming the trip renames the
+`POST /delivery/outbound` makes an outbound or transfer delivery and one cargo group with it,
+and so does `POST /delivery/planned` for direction `outbound` or `transfer`. `POST /delivery/planned`
+with direction `inbound` makes a planned inbound delivery with no cargo group. The group's name is the trip's, and renaming the trip renames the
 group. Its status follows the trip's. The group's schedule is a projection of the
 itinerary, so moving or resizing the group on the schedule moves the whole itinerary.
 

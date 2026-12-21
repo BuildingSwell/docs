@@ -12,7 +12,7 @@ The Context group has one tool, `bswl_get_context`. It reads: it answers Buildin
 | `topic` argument | not shown | One page of guidance, by id. |
 | `workflowId` argument | not shown | A named way of working. Its answer gives the workflow's description, when to use it, the tools it suggests and the guidance topics it needs. |
 | `includeWorkflowCatalog` argument | not shown | `true` adds the list of workflows to the catalog answer. |
-| `topics[]` | not shown | Each topic's `id`, `title`, `description`, `uri` and `priority`. The `uri` is a `bswl://docs/<topic>` address the endpoint also offers as a knowledge resource. |
+| `topics[]` | not shown | Each topic's `id`, `title`, `description`, `uri` and `priority`. The `uri` is the address the endpoint also offers as a knowledge resource: `bswl://docs/<topic>`, except `wall-panel-example`, whose `uri` is `bswl://examples/wall-panel-route`. Use the `uri` as it comes; don't build it from the `id`. |
 
 The topic ids are `domain-model`, `route-planning-playbook`, `route-building`, `stages-steps-qc`, `route-dependencies`, `shop-setup-interview`, `workflow-selection`, `wall-panel-example`, `department-setup`, `crew-and-teams`, `setup-readiness` and `projects-and-qc-forms`.
 

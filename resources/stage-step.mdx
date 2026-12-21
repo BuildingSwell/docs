@@ -100,7 +100,7 @@ A step is created in one stage. The update body has no `stageId`, so a step neve
 
 ### A step's name is unique in its stage
 
-No two steps of a stage share a name, compared without regard to capital letters. A name of only spaces is refused; an empty string is refused by the schema before that.
+No two steps of a stage share a name, compared without regard to capital letters. An archived step keeps its name, so a new step named like it, or restoring it after a live step took its name, is refused too. A name of only spaces is refused; an empty string is refused by the schema before that.
 
 ```text
 409 "A step with that name already exists."

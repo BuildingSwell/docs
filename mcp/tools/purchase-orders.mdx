@@ -54,6 +54,8 @@ A backorder quantity replaces the line's backorder, and `0` clears it. A backord
 400 "At most {n} of line {no} can be backordered. The rest has arrived, is closed short, or is on a truck that is moving or being counted."
 ```
 
+When the line has no number, `line {no}` reads `this line`.
+
 ### A dated backorder is offered, never scheduled
 
 A backorder with a date comes back in `backorderOffers`. Nothing is created. Schedule it with `bswl_schedule_po_delivery`.
@@ -135,7 +137,7 @@ Shows what is on order for one order or one project, and where it stands. It rea
 | `orderId` | UUID, optional | The order, a `deliverable` of `type` `order`. |
 | `projectId` | UUID, optional | The project. |
 
-Send exactly one. Refused with `Give exactly one of orderId or projectId.`, with `The purchasing coverage came back empty.` and with the call's own refusal.
+Send exactly one. Both or neither is refused inside the tool, not by input validation: `error` is a JSON list of issues whose message is `Give exactly one of orderId or projectId.`. It is also refused with `The purchasing coverage came back empty.` and with the call's own refusal.
 
 ### bswl_preview_po_acknowledgment
 
@@ -177,7 +179,7 @@ Puts purchase order lines on an inbound delivery, as **Schedule delivery** does 
 | `lines` | array of 1 to 200, required | The lines to schedule. |
 | `lines[].line` | string 1 to 200, required | The line number or the material's SKU. |
 | `lines[].quantity` | number above 0, required | How much, in the stock unit: at most the line's `unscheduledOutstanding`. |
-| `lines[].for` | string 1 to 200, optional | Whose share, when the line lists `owners`. Required then. |
+| `lines[].for` | string 1 to 200, optional | Whose share, when the line lists `owners`. Required when more than one owner of the line still has quantity left; otherwise the tool takes the share that is left. |
 | `expectedDate` | `YYYY-MM-DD`, optional | The expected day. Required for a new delivery. |
 | `receivingLocation` | string 1 to 200, optional | Where a new delivery is received: a location's name, code or id. The PO's receiving default when left out. |
 | `deliveryId` | UUID, optional | Add the lines to this Expected delivery instead of making one. |
