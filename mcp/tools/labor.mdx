@@ -273,7 +273,7 @@ The tool rounds the numbers to two places and turns `progressPercentage` into `p
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Reading time entries needs the **Timesheets** module, which requires read on orders, projects, workers, stages and departments. The two figure reads need **Dashboards** read, or read on that one insight. The names in the answer come from best-effort reads of workers and deliverables: a name the key can't read is left out, not refused. A read of a `deliverable` there needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`.
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Reading time entries needs the **Timesheets** module. A role holds that module only with read on every one of these as well: **Orders** (`order`), **Projects** (`project_v2`), **People** or **Staff Overview** (`worker`), **Stages** (`stage`), **Departments** (`shop`), **Overhead** (`overhead`), **Codes** (`catalog_entry`) and `worker_availability_exception`. The last two are required although no labor tool reads them. The two figure reads need **Dashboards** read, or read on that one insight. The names in the answer come from best-effort reads of workers and deliverables: a name the key can't read is left out, not refused. A read of a `deliverable` there needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
