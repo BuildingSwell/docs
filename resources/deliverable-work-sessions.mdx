@@ -13,7 +13,7 @@ For a single read across both work sessions and attendance, use
 
 ## Processed and original clock times
 
-`startDate` and `endDate` are the effective times used by BuildingSwell reporting. The hours-rounding job can rewrite these boundaries after a session closes. Do not assume they are the original clock times or that a closed record will never change.
+`startDate` and `endDate` are the effective times used by BuildingSwell reporting. The hours-rounding job can rewrite these boundaries after a session closes. On a day that was already rounded, a session someone edited or entered by hand keeps its start and end on every later round. Do not assume they are the original clock times or that a closed record will never change.
 
 `rawStart` and `rawEnd` preserve the original boundary when that side is processed. They are independent: one can be populated while the other is null. A non-null raw value means that boundary was processed, even if its value equals the effective time. There is no separate rounded flag.
 
