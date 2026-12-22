@@ -319,7 +319,7 @@ paths:
       - Projects
       summary: Upsert many projects
       description: |-
-        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`. A row without an `id` is refused with `400 "Exactly one of shopId or projectId is required"`.
+        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`. A bulk with a row without an `id` is refused with `400 "Every project in a bulk upsert needs its id"` and writes nothing.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -413,7 +413,7 @@ paths:
       - Projects
       summary: Upsert a project
       description: |-
-        Insert the project, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a project that exists, send its stored `identifier` with `name`: without it the call answers `500`.
+        Insert the project, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a project that exists, the call keeps its stored `identifier` when the body leaves it out.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -1488,7 +1488,7 @@ paths:
       - Deliverables
       summary: Upsert a deliverable
       description: |-
-        Insert the deliverable, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a deliverable that exists, send its stored `identifier`: without it the call answers `500`.
+        Insert the deliverable, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a deliverable that exists, the call keeps its stored `identifier` when the body leaves it out.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
