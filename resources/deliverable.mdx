@@ -517,6 +517,7 @@ GET /deliverable?isArchived=true
 
   Before the rows go, BuildingSwell relinks what pointed at them so you do not silently lose time or QC history:
 
+  - The deleted node and everything beneath it leave every list, count and group at once.
   - Work sessions and QC entries on any deleted node are moved onto the nearest surviving ancestor.
 - Dependency links touching any deleted node are removed with it.
 - When there is no surviving ancestor, which is the case when you delete a root order, the call is rejected with `400` if the subtree has work sessions or QC entries. Archive it instead.

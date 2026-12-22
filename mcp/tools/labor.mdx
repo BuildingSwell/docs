@@ -21,9 +21,9 @@ Pick the tool by the question:
 | `items[].type` | **Check-in**, **Session** | `attendance` for a check-in, `deliverable_work_session` for a work session. |
 | `items[].active` | **Checked in** | `true` when the entry has no end yet. Its `hours` are the hours so far. |
 | `items[].hours` | not shown | The entry's decimal hours, rounded to two places, net of the shift break. |
-| `plannedMh` | **Planned** | Planned man-hours: the sum of the planned man-hours of every live step under the node. |
-| `earnedMh` | "expected by today" | The planned man-hours of the live steps under the node whose scheduled end is now or earlier. A step with no schedule counts nothing. |
-| `completedMh` | "done" | For each live step, its progress percent over 100 times its planned man-hours, added up. |
+| `plannedMh` | **Planned** | Planned man-hours: the sum of the planned man-hours of every live step under the node, plus each live stage under it, the node itself included, that has no live work step: such a stage plans its own crew times cycle time. Form steps are not work steps. |
+| `earnedMh` | "expected by today" | The planned man-hours of the live steps, or stages that plan their own hours, under the node whose scheduled end is now or earlier. A step or stage with no schedule counts nothing. |
+| `completedMh` | "done" | For each live step, or stage that plans its own hours, its progress percent over 100 times its planned man-hours, added up. |
 | `actualHours` | **Spent** | The finished work sessions on the node and everything under it, each net of its break time and never below zero. A node with no sessions reads 0. |
 | `expectedProgressPct`, `actualProgressPct` | not shown | `earnedMh` over `plannedMh` times 100, and `completedMh` over `plannedMh` times 100. Both are left out when the node plans no man-hours. |
 | `hoursVariance` | **MH left**, **MH over** | `plannedMh` minus `actualHours`. Positive means under budget. |
