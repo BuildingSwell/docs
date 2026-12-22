@@ -114,10 +114,10 @@ test("a page may quote a refusal with or without its error code", () => {
 });
 
 test("a refusal from the code passes once declared with the file that raises it", () => {
-  const row = ['| Read | `GET /estimate/{id}/summary` | a read | `404 "Estimate not found."`; `403 "No project access"` |'];
-  assert.deepEqual(errors(page(row)), ['403 "No project access" is in no spec: quote the Contract exactly, or declare it with api-check: code and the file that raises it']);
-  const declared = '{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}\n';
-  assert.deepEqual(codeRefusals(declared), ['403 "No project access"']);
+  const row = ['| Read | `GET /estimate/{id}/summary` | a read | `404 "Estimate not found."`; `403 "No shop access"` |'];
+  assert.deepEqual(errors(page(row)), ['403 "No shop access" is in no spec: quote the Contract exactly, or declare it with api-check: code and the file that raises it']);
+  const declared = '{/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}\n';
+  assert.deepEqual(codeRefusals(declared), ['403 "No shop access"']);
   assert.deepEqual(errors(page(row, declared)), []);
-  assert.deepEqual(codeRefusals('{/* api-check: code 403 "No project access" -- trust me */}'), []);
+  assert.deepEqual(codeRefusals('{/* api-check: code 403 "No shop access" -- trust me */}'), []);
 });
