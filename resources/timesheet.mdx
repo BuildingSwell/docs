@@ -358,7 +358,7 @@ approve.
 ```text
 400 "This person was not found, or you don't have access to them. Refresh the page and try again."
 400 "A department in this approval was not found, or you don't have access to it. Refresh the page and try again."
-403 "You can approve a day only where you can edit this person's time, in every department the day covers."
+403 "You can approve a day only where you can edit this person's time, in every department the day covers"
 ```
 
 A `date` that isn't a real day in the form `YYYY-MM-DD` answers `400` with one message:
@@ -401,8 +401,8 @@ take time. Remove-task skips those checks, so it still clears time logged on an
 archived task or one under a route template.
 
 ```text
-400 "This task was not found, or you don't have access to it."
-400 "This person was not found, or you don't have access to them."
+400 "This task was not found, or you don't have access to it"
+400 "This person was not found, or you don't have access to them"
 400 "<task> is a <type>. Time can only be logged on stages and overheads."
 400 "<task> is archived. Pick an active task."
 400 "<task> belongs to a route template. Time can only be logged on an order's stages."
@@ -509,12 +509,12 @@ It answers `200` with `deletedSessions`, `skippedOpenSessions`,
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | Read time entries | `GET /timesheet`, `GET /timesheet/count`, `POST /timesheet/query`, `POST /timesheet/count`, `POST /timesheet/group-and-count` | `timesheet_record` read, which only the **Timesheets** module grants: a role with only **Attendance** can check people in but can't read the check-ins here | `403 "Access denied to timesheet_record"`; `400 "groupByField is required and must contain only safe identifier tokens"` |
-| Read one time entry | `GET /timesheet/{id}` | `timesheet_record` read, which only the **Timesheets** module grants | `403 "Access denied to timesheet_record"`; `404 "Time entry not found."` |
+| Read one time entry | `GET /timesheet/{id}` | `timesheet_record` read, which only the **Timesheets** module grants | `403 "Access denied to timesheet_record"`; `404 "Time entry not found"` |
 | Read one person's days | `POST /timesheet/day` | `attendance`, `deliverable_work_session` or `timesheets` read (the **Timesheets** module grants all three) | `403 "Forbidden"`, for a role with none of them; `400 "Period must be at most 31 days"`; `400 "from must not be after to"`. A department the caller can't reach is dropped from the request; the call answers `200` with an empty list only when none of the departments remain or the worker isn't visible to the caller |
-| Approve a day | `POST /timesheet/approve-day` | `timesheets` update (the **Timesheets** module), and edit rights on the person | `403 "Forbidden"`, for a role without `timesheets` update; `400 "This person was not found, or you don't have access to them. Refresh the page and try again."`; `400 "A department in this approval was not found, or you don't have access to it. Refresh the page and try again."`; `403 "You can approve a day only where you can edit this person's time, in every department the day covers."`; `400 "Not a date on the calendar"` or `400 "Expected YYYY-MM-DD"` for a `date` that isn't a real day |
+| Approve a day | `POST /timesheet/approve-day` | `timesheets` update (the **Timesheets** module), and edit rights on the person | `403 "Forbidden"`, for a role without `timesheets` update; `400 "This person was not found, or you don't have access to them. Refresh the page and try again."`; `400 "A department in this approval was not found, or you don't have access to it. Refresh the page and try again."`; `403 "You can approve a day only where you can edit this person's time, in every department the day covers"`; `400 "Not a date on the calendar"` or `400 "Expected YYYY-MM-DD"` for a `date` that isn't a real day |
 | Set a day's check-in hours | `POST /timesheet/check-in-day-total` | `timesheets` update (the **Timesheets** module), and `attendance` create, update or delete for the check-ins it writes: a day total of zero removes the check-in | `403 "Forbidden"`, for a role without `timesheets` update; `403 "Action '<action>' not allowed on attendance"` and `403 "Access denied: '<action>' not permitted on this attendance"`, for the create, update or delete the call needs; `400 "Edit this day's check-ins in the day details."`; `400 "These hours run into another check-in. Edit this day's check-ins in the day details."`; `400 "This person has no department to check in to. Add the check-in in the day details."`; `400 "A person in this save was not found, or you don't have access to them. Refresh the page and try again."`; `400 "A department in this save was not found, or you don't have access to it. Refresh the page and try again."` |
-| Add a task to a person's list | `POST /timesheet/assign-task` | `timesheets` update (the **Timesheets** module), and `deliverable_work_session` update | `403 "Forbidden"`, for a role without `timesheets` update; `400 "This task was not found, or you don't have access to it."`; `400 "This person was not found, or you don't have access to them."`; the four loggable-task `400`s above; `403 "Action 'update' not allowed on deliverable_work_session"`; `403 "Access denied: 'update' not permitted on this deliverable_work_session"` |
-| Remove a task's sessions | `POST /timesheet/remove-task` | `timesheets` update, `deliverable_work_session` update (both in the **Timesheets** module) | `403 "Forbidden"`, for a role without `timesheets` update; `400 "This task was not found, or you don't have access to it."`; `400 "This person was not found, or you don't have access to them."`; `400 "Period must be at most 31 days"`; `400 "startDate must not be after endDate"`; `403 "Action 'update' not allowed on deliverable_work_session"`; `403 "Access denied: 'update' not permitted on this deliverable_work_session"`; `403 "Access denied: this session's hours may not be changed"` |
+| Add a task to a person's list | `POST /timesheet/assign-task` | `timesheets` update (the **Timesheets** module), and `deliverable_work_session` update | `403 "Forbidden"`, for a role without `timesheets` update; `400 "This task was not found, or you don't have access to it"`; `400 "This person was not found, or you don't have access to them"`; the four loggable-task `400`s above; `403 "Action 'update' not allowed on deliverable_work_session"`; `403 "Access denied: 'update' not permitted on this deliverable_work_session"` |
+| Remove a task's sessions | `POST /timesheet/remove-task` | `timesheets` update, `deliverable_work_session` update (both in the **Timesheets** module) | `403 "Forbidden"`, for a role without `timesheets` update; `400 "This task was not found, or you don't have access to it"`; `400 "This person was not found, or you don't have access to them"`; `400 "Period must be at most 31 days"`; `400 "startDate must not be after endDate"`; `403 "Action 'update' not allowed on deliverable_work_session"`; `403 "Access denied: 'update' not permitted on this deliverable_work_session"`; `403 "Access denied: this session's hours may not be changed"` |
 
 ### Related
 

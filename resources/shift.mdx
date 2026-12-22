@@ -48,7 +48,7 @@ A shift has a name, a department and a week of hours with at least one working d
 400 "At least one work day must be defined"
 400 "Start time must be in HH:mm format"
 400 "End time must be in HH:mm format"
-409 "A resource with these values already exists."
+409 "A resource with these values already exists"
 ```
 
 ### A shift stays in its department
@@ -56,7 +56,7 @@ A shift has a name, a department and a week of hours with at least one working d
 An update that names a different `shopId` than the shift's own is refused. The shift, and the default shift of the department it belongs to, stay as they were. An update that names the shift's own department is allowed.
 
 ```text
-400 "Can't move a shift to another department."
+400 "Can't move a shift to another department"
 ```
 
 ### A shift's hours are replaced, not merged
@@ -68,7 +68,7 @@ An update that sends `weekDayWorkHours` replaces the whole week. A weekday left 
 Archiving a shift that is the default of a live department is refused. Change the department's default shift first. A shift that is the default of an archived department only can be archived.
 
 ```text
-409 "This shift is set as the default shift for a department and cannot be archived."
+409 "This shift is set as the default shift for a department and cannot be archived"
 ```
 
 ### Archiving a shift takes its workers off it
@@ -76,7 +76,7 @@ Archiving a shift that is the default of a live department is refused. Change th
 Archiving a shift removes every worker's link to it, so their department has them on no shift. The name takes an archive suffix, and restoring picks a free name among the department's shifts. An archived shift refuses every update except the one that restores it, and the department's weekly hours save (`POST /shop/<id>/hours`), which still writes an archived hours shift.
 
 ```text
-400 "Can't update an archived shift."
+400 "Can't update an archived shift"
 ```
 
 ### Assigning moves workers onto a shift
@@ -90,9 +90,9 @@ Archiving a shift removes every worker's link to it, so their department has the
 
 ```text
 404 "Shift not found"
-404 "Workers not found or not accessible: <ids>."
+404 "Workers not found or not accessible: <ids>"
 400 "Archived workers cannot be assigned: <names>."
-400 "Can't update an archived shift."
+400 "Can't update an archived shift"
 403 "Forbidden"
 ```
 
@@ -238,14 +238,14 @@ Reading shifts needs `shift` read, which **Departments** and **Teams** both incl
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| List, count, query or group shifts | `GET /shift`, `POST /shift/query`, `GET /shift/count`, `POST /shift/count`, `POST /shift/group-and-count` | `shift` read | `403 "Access denied to shift"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| List, count, query or group shifts | `GET /shift`, `POST /shift/query`, `GET /shift/count`, `POST /shift/count`, `POST /shift/group-and-count` | `shift` read | `403 "Access denied to shift"`; `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` |
 | Read one shift | `GET /shift/<id>` | `shift` read | `404 "No shift with that id."`, also for an archived shift; `403 "Access denied to shift"`; `400 "Invalid uuid"` |
-| List, count, query or group worker shifts | `GET /worker-shift`, `POST /worker-shift/query`, `GET /worker-shift/count`, `POST /worker-shift/count`, `POST /worker-shift/group-and-count` | **Worker Shifts** read (`worker_shift`) | `403 "Access denied to worker_shift"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| List, count, query or group worker shifts | `GET /worker-shift`, `POST /worker-shift/query`, `GET /worker-shift/count`, `POST /worker-shift/count`, `POST /worker-shift/group-and-count` | **Worker Shifts** read (`worker_shift`) | `403 "Access denied to worker_shift"`; `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` |
 | Read one worker shift | `GET /worker-shift/<id>` | Signed in | `405 "Worker shifts are listed, not read by id."` |
-| Add a shift | `POST /shift` | `shift` create | `400 "At least one work day must be defined"`; `400 "Start time must be in HH:mm format"`; `409 "A resource with these values already exists."`; `403 "Action 'create' not allowed on shift"` |
-| Change, archive or restore a shift | `PATCH /shift/<id>` | `shift` update, and `shift` delete as well when the body sets `isArchived` true | `400 "At least one work day must be defined"`; `400 "Can't update an archived shift."`; `400 "Can't move a shift to another department."`; `409 "This shift is set as the default shift for a department and cannot be archived."`; `409 "A resource with these values already exists."`; `404 "Entity with id <id> not found"` when the body has `isArchived`, otherwise `404 "Shift with id <id> not found"`; `403 "Action 'update' not allowed on shift"`; `403 "Action 'delete' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shift"` and `403 "Access denied: 'delete' not permitted on this shift"` when your role reaches only some shifts and this one is not among them |
-| Archive a shift | `DELETE /shift/<id>` | `shift` update and `shift` delete: the call archives with an update | `400 "Can't update an archived shift."` for a shift already archived; `409 "This shift is set as the default shift for a department and cannot be archived."`; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on shift"`; `403 "Action 'delete' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shift"` and `403 "Access denied: 'delete' not permitted on this shift"` for a shift outside your role's shifts |
-| Move workers onto or off a shift | `POST /shift/<id>/assign` | `shift` update, `worker_shift` delete when `assignWorkerIds` or `unassignWorkerIds` names anyone, `worker_shift` create when `assignWorkerIds` names anyone, and `worker` read when `assignWorkerIds` names anyone (**People** and the other modules that grant it) | `404 "Shift not found"`, for a shift id that doesn't exist when your role reaches every shift; `404 "Workers not found or not accessible: <ids>."`; `400 "Can't update an archived shift."`; `400 "Archived workers cannot be assigned: <names>."`; `400 "Invalid uuid"`; `403 "Forbidden"`, for a shift in a department your role doesn't reach or a worker outside your departments; `403 "Action 'update' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shift"` when your role reaches only some shifts and this one is not among them; `403 "Action 'create' not allowed on worker_shift"` when `assignWorkerIds` names anyone; `403 "Action 'delete' not allowed on worker_shift"`; `403 "Access denied to worker"` when `assignWorkerIds` is not empty and your role has no `worker` read |
+| Add a shift | `POST /shift` | `shift` create | `400 "At least one work day must be defined"`; `400 "Start time must be in HH:mm format"`; `409 "A resource with these values already exists"`; `403 "Action 'create' not allowed on shift"` |
+| Change, archive or restore a shift | `PATCH /shift/<id>` | `shift` update, and `shift` delete as well when the body sets `isArchived` true | `400 "At least one work day must be defined"`; `400 "Can't update an archived shift"`; `400 "Can't move a shift to another department"`; `409 "This shift is set as the default shift for a department and cannot be archived"`; `409 "A resource with these values already exists"`; `404 "Entity with id <id> not found"` when the body has `isArchived`, otherwise `404 "Shift with id <id> not found"`; `403 "Action 'update' not allowed on shift"`; `403 "Action 'delete' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shift"` and `403 "Access denied: 'delete' not permitted on this shift"` when your role reaches only some shifts and this one is not among them |
+| Archive a shift | `DELETE /shift/<id>` | `shift` update and `shift` delete: the call archives with an update | `400 "Can't update an archived shift"` for a shift already archived; `409 "This shift is set as the default shift for a department and cannot be archived"`; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on shift"`; `403 "Action 'delete' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shift"` and `403 "Access denied: 'delete' not permitted on this shift"` for a shift outside your role's shifts |
+| Move workers onto or off a shift | `POST /shift/<id>/assign` | `shift` update, `worker_shift` delete when `assignWorkerIds` or `unassignWorkerIds` names anyone, `worker_shift` create when `assignWorkerIds` names anyone, and `worker` read when `assignWorkerIds` names anyone (**People** and the other modules that grant it) | `404 "Shift not found"`, for a shift id that doesn't exist when your role reaches every shift; `404 "Workers not found or not accessible: <ids>"`; `400 "Can't update an archived shift"`; `400 "Archived workers cannot be assigned: <names>."`; `400 "Invalid uuid"`; `403 "Forbidden"`, for a shift in a department your role doesn't reach or a worker outside your departments; `403 "Action 'update' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shift"` when your role reaches only some shifts and this one is not among them; `403 "Action 'create' not allowed on worker_shift"` when `assignWorkerIds` names anyone; `403 "Action 'delete' not allowed on worker_shift"`; `403 "Access denied to worker"` when `assignWorkerIds` is not empty and your role has no `worker` read |
 | Update, upsert or write many | `PATCH /shift/bulk`, `PUT /shift/bulk`, `PUT /shift/<id>` | Signed in | `405 "Shifts are written one at a time."` |
 | Delete many | `DELETE /shift/bulk` | Signed in | `403 "Not allowed to delete many records."` |
 

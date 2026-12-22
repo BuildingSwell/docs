@@ -58,8 +58,8 @@ curl -X POST "https://app.buildingswell.com/api/v2/inventory-transaction/stock-c
 ```
 
 ```text
-400 "A count can't be more than 1,000,000,000."
-404 "Material not found."
+400 "A count can't be more than 1,000,000,000"
+404 "Material not found"
 ```
 
 A count below what is reserved posts anyway. The item then shows `overReserved`. `POST /inventory-transaction` with `source` `count` is refused: `400 "Post a count through POST /inventory-transaction/stock-count, which sets on hand to what was counted."`
@@ -79,7 +79,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/inventory-transaction/stock-c
 400 "Send at least one count."
 400 "A count can apply at most 1,000 materials at once."
 400 "Each material can be counted once per request."
-400 "That location no longer exists."
+400 "That location no longer exists"
 400 "That location is archived. Restore it or pick another."
 400 "{line}: A count can't be more than 1,000,000,000."
 404 "Line {n}: Material not found."
