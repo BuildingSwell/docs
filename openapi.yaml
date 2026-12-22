@@ -8419,7 +8419,7 @@ paths:
                   description: When the order is due. Send a day (`2026-04-15`), stored as midnight of that day in the route's department, or a timestamp, kept as given. `null` sets no due date. A day that doesn't exist, such as `2026-02-31`, is refused with `400`.
       responses:
         '201':
-          description: The new order's context, in the shape `GET /concepts/orders/{orderId}/context` answers. It is read the moment the order is made, usually before the values that come from the order's computed fields are worked out, so `order.dueDate` can be `null`, `order` can lack `project`, `order.risk` can be `no-risk`, and the rollup's counts can be `0`. Read the context again a moment later for those values.
+          description: The new order's context, in the shape `GET /concepts/orders/{orderId}/context` answers. It is read after the order's computed fields are worked out, so `order.dueDate`, `order.risk` and the rollup match what the context read answers next.
           content:
             application/json:
               schema:
