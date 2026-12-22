@@ -57,7 +57,7 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 
 `onHand`, `allocated`, `available`, `onOrder`, `isShort`, `belowMin`, and `vendorSkus` are computed and read-only. `available` is on-hand stock minus outstanding reservations. Project reservations are netted against child order reservations to avoid double counting.
 
-An item with `isConsumable`, `shipLoose`, or `trackedOnly` set does not reserve or draw stock through production. Purchase quantities convert to base units with `unitsPerPurchase`.
+An item with `isConsumable`, `shipLoose`, or `trackedOnly` set does not reserve or draw stock through production. Receiving a `trackedOnly` item takes nothing into stock: its `onHand` and `unitCost` stay as they were and none of it is reserved, while the received quantity still comes off its purchase order line's outstanding quantity. An `isConsumable` or `shipLoose` item is still received into stock. Purchase quantities convert to base units with `unitsPerPurchase`.
 
 `overReserved` and `reservedMoreThanOnHand` flag a count that came in under what is reserved. The reservation is flagged, never capped.
 

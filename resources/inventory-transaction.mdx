@@ -88,4 +88,4 @@ curl -X POST "https://app.buildingswell.com/api/v2/inventory-transaction/stock-c
 
 A refusal for one count names it: `{line}` is the material's SKU, or `Line {n}` counting from 1 when the caller can't read the material.
 
-`receipt` goes through `POST /delivery/{id}/receive`; `consume` and `produce` go through the [production actions](/resources/production-output); `ship` is posted by outbound delivery completion. Posting a ledger row directly would skip those workflows. Inventory posting requires item update permission.
+`receipt` goes through `POST /delivery/{id}/receive`; `consume` and `produce` go through the [production actions](/resources/production-output); `ship` is posted by outbound delivery completion. A `trackedOnly` item's receipt posts no ledger row: receiving it records the quantity as received without taking it into stock. Posting a ledger row directly would skip those workflows. Inventory posting requires item update permission.
