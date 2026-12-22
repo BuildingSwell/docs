@@ -112,7 +112,7 @@ Everything else in the table above is set by BuildingSwell.
 
 Everything else is not refused, though: a create stores a `createdAt` or `updatedAt` it is sent, and a `PATCH` that sends `id` or `updatedAt` fails with `500`. See [Fields BuildingSwell sets](/guides/standard-endpoints#fields-buildingswell-sets).
 
-`PUT /project/<id>` on a project that exists still takes a create body: send the project's stored `identifier` with `name`, or the call answers `500`. Every row of `PUT /project/bulk` needs its `id`: a row without one is refused with `400 "Exactly one of shopId or projectId is required."`.
+`PUT /project/<id>` on a project that exists keeps the stored `identifier` and any other column the body leaves out, and writes only the columns `?update=` names. Every row of `PUT /project/bulk` needs its `id`: a row without one is refused with `400 "Every project in a bulk upsert needs its id"`.
 
 ### A name can't be empty, and the start can't be after the end
 
