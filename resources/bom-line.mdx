@@ -73,22 +73,22 @@ The calls for an order, a route and a project all answer `200` with `{ "value": 
 
 | Call | Needs | Refused with |
 | --- | --- | --- |
-| `POST /bom-line/order/{id}/lines` | **BOM line** create and **Production output** create; also **BOM line** update when the item already has a `used` line on the order or route, and **Production output** update when it already has an output there, which the call adds the quantity to; **Item** create when a line sends a `newItem` whose SKU no item has yet; **BOM line placement** update for a `used` line at a stage; **Production output placement** update for a `made` line at a stage or a `processed` line | `400 "Each line needs either an itemId or a newItem."`, `400 "That order can't be found."`; a line that fails is named, `400 "Line {n} (SKU): <reason>"`, where the reason varies: `more than one item has this SKU here. Pick it from the list.`, `Pick the stage this part is processed at.`, `Nothing of this is at the order level.`, `Only {left} left at the order level.`, `Nothing of this is left at the order level.`, `<old SKU> was replaced by <new SKU> on this order. Add <new SKU> instead.` for an item a substitute replaced on the order; `403 "Your role can't add items that belong to a route or order, so this new SKU wasn't added."` when a `newItem` would become an own part and the role can't set an item's owner |
-| `POST /bom-line/route/{id}/lines` | The same, including **Item** create for a `newItem` whose SKU no item has yet | `400 "That route can't be found."`, `400 "Line {n} (SKU): A route has no order level to move from."` for `source` `order_level`, `400 "Line {n} (SKU): This is on the route per order. Edit that line instead."` when the route's line for the item is per order, `403 "Your role can't add items that belong to a route or order, so this new SKU wasn't added."` when a `newItem` would become an own part and the role can't set an item's owner |
-| `POST /bom-line/project/{id}/lines` | **BOM line** create on every call; also **BOM line** update when the project already has an estimate line for the item, which the call adds the quantity to; also **Item** create when a line sends a `newItem` whose SKU no item has yet | `404 "Project not found."`, `400 "This project is archived. Restore it before changing its estimate."`, `400 "Line {n} (SKU): A project's estimate lists the materials it uses, at the project level."` for a line that isn't a `used` line at the project level |
+| `POST /bom-line/order/{id}/lines` | **BOM line** create and **Production output** create; also **BOM line** update when the item already has a `used` line on the order or route, and **Production output** update when it already has an output there, which the call adds the quantity to; **Item** create when a line sends a `newItem` whose SKU no item has yet; **BOM line placement** update for a `used` line at a stage; **Production output placement** update for a `made` line at a stage or a `processed` line | `400 "Each line needs either an itemId or a newItem"`, `400 "That order can't be found"`; a line that fails is named, `400 "Line {n} (SKU): <reason>"`, where the reason varies: `more than one item has this SKU here. Pick it from the list.`, `Pick the stage this part is processed at.`, `Nothing of this is at the order level.`, `Only {left} left at the order level.`, `Nothing of this is left at the order level.`, `<old SKU> was replaced by <new SKU> on this order. Add <new SKU> instead.` for an item a substitute replaced on the order; `403 "Your role can't add items that belong to a route or order, so this new SKU wasn't added."` when a `newItem` would become an own part and the role can't set an item's owner |
+| `POST /bom-line/route/{id}/lines` | The same, including **Item** create for a `newItem` whose SKU no item has yet | `400 "That route can't be found"`, `400 "Line {n} (SKU): A route has no order level to move from."` for `source` `order_level`, `400 "Line {n} (SKU): This is on the route per order. Edit that line instead."` when the route's line for the item is per order, `403 "Your role can't add items that belong to a route or order, so this new SKU wasn't added."` when a `newItem` would become an own part and the role can't set an item's owner |
+| `POST /bom-line/project/{id}/lines` | **BOM line** create on every call; also **BOM line** update when the project already has an estimate line for the item, which the call adds the quantity to; also **Item** create when a line sends a `newItem` whose SKU no item has yet | `404 "Project not found"`, `400 "This project is archived. Restore it before changing its estimate."`, `400 "Line {n} (SKU): A project's estimate lists the materials it uses, at the project level."` for a line that isn't a `used` line at the project level |
 
 ## Change a line's item
 
 `POST /bom-line/{id}/item` and `POST /bom-line/output/{id}/item` take `{ "itemId": "<itemId>" }` and give a line (`bom_line`) or a part (`production_output`) a different item, for a wrong import match or a local SKU that is a known item. They answer `200` with `{ "value": ... }`. They need **BOM line** update and **Production output** update, and item update on each item involved. When the new item already has a line on the same order or route, the two lines merge. A merge of two lines needs **BOM line placement** update only when the merged plan has placements. A merge of two parts needs **Production output placement** update when either part has placements.
 
 ```text
-404 "This line isn't on the order or route any more."
-400 "This line is part of a substitution, so its item can't change."
-404 "That item doesn't exist."
-400 "Pick an item that's still active."
+404 "This line isn't on the order or route any more"
+400 "This line is part of a substitution, so its item can't change"
+404 "That item doesn't exist"
+400 "Pick an item that's still active"
 400 "{sku} already has use recorded or a pick on this order, so its item can't change. Use Substitute to swap it."
-400 "{sku} already has use recorded or a pick on this order, so its item can't change."
-403 "Your role can't change this line's {what}, so Edit changed nothing."
+400 "{sku} already has use recorded or a pick on this order, so its item can't change"
+403 "Your role can't change this line's {what}, so Edit changed nothing"
 ```
 
 `POST /bom-line/{id}/item` gives the first "already has use recorded" text, which ends with "Use Substitute to swap it."; `POST /bom-line/output/{id}/item` gives the second, without that sentence.
@@ -100,10 +100,10 @@ The calls for an order, a route and a project all answer `200` with `{ "value": 
 It needs **BOM line** create, **Production output** create and **Production output placement** update, and **BOM line placement** update into or out of `used`.
 
 ```text
-400 "That line isn't planned at this stage."
+400 "That line isn't planned at this stage"
 400 "This material was substituted. Change the substitute's line instead."
 400 "Already recorded here. Set it back to 0 first."
-400 "That order can't be found."
+400 "That order can't be found"
 ```
 
 ## Remove lines in bulk
@@ -113,7 +113,7 @@ It needs **BOM line** create, **Production output** create and **Production outp
 `POST /bom-line/project/{id}/remove` takes `{ "lineIds": [...] }`, 1 to 1000, archives them in one transaction and answers `200` with `{ "value": { "lines" } }`. It needs **BOM line** update and delete.
 
 ```text
-400 "Pick at least one line to remove."
+400 "Pick at least one line to remove"
 ```
 
 An empty or oversized list on the project call is refused with `400`, and a caller without the permissions with `403`.
@@ -124,7 +124,7 @@ An empty or oversized list on the project call is refused with `400`, and a call
 
 ```text
 400 "Pick at least one material to set the estimate on."
-404 "Project not found."
+404 "Project not found"
 400 "This project is archived. Restore it before changing its estimate."
 ```
 
@@ -136,10 +136,10 @@ A reservation is material set aside for one owner: an order (`deliverableId`) or
 
 | Call | Request | Answers | Refused with |
 | --- | --- | --- | --- |
-| `POST /bom-line/order/{id}/reserve` | `{ itemIds?, shares?, componentId? }`. `shares` is a quantity per item id for one component's share, with `componentId` | `200` with `{ "value": { "items": [{ "itemId", "fromProject", "fromStock", "short", "transferNeeded" }] } }`. The order takes its project's reservation first, then free stock; what stock can't cover comes back as `short` and is never refused | `404 "Order not found."` (also for a stage, component or route), `400 "Materials can't be used until this request is approved or this estimate is won."` (an unreleased request or estimate), `400 "This order is archived. Restore it before reserving materials."`, `400 "That component isn't part of this order."`, `404 "A BOM line references a material that can't be found."` |
-| `POST /bom-line/project/{id}/reserve` | `{ itemIds? }`; no body reserves every item on the estimate | `200` with `{ "value": { "items": [{ "itemId", "fromStock", "short" }] } }` | `404 "Project not found."`, `400 "This project is archived. Restore it before reserving materials."` |
-| `POST /bom-line/order/{id}/release` | `{ items: [{ itemId, qty }], destination? }`, `destination` `project` or `stock` | `200` with `{ "value": { "items": [{ "itemId", "released", "toProject", "toStock", "projectId" }] } }`. Without `destination` the material goes to the order's managed project, else to stock | `404 "Order not found."`, `400 "Materials can't be used until this request is approved or this estimate is won."` (an unreleased request or estimate) |
-| `POST /bom-line/project/{id}/release` | `{ items: [{ itemId, qty }] }`, `qty` above 0 in base units | `200` with `{ "value": { "items": [{ "itemId", "released" }] } }`; it goes to stock | `404 "Project not found."` |
+| `POST /bom-line/order/{id}/reserve` | `{ itemIds?, shares?, componentId? }`. `shares` is a quantity per item id for one component's share, with `componentId` | `200` with `{ "value": { "items": [{ "itemId", "fromProject", "fromStock", "short", "transferNeeded" }] } }`. The order takes its project's reservation first, then free stock; what stock can't cover comes back as `short` and is never refused | `404 "Order not found"` (also for a stage, component or route), `400 "Materials can't be used until this request is approved or this estimate is won."` (an unreleased request or estimate), `400 "This order is archived. Restore it before reserving materials."`, `400 "That component isn't part of this order"`, `404 "A BOM line references a material that can't be found"` |
+| `POST /bom-line/project/{id}/reserve` | `{ itemIds? }`; no body reserves every item on the estimate | `200` with `{ "value": { "items": [{ "itemId", "fromStock", "short" }] } }` | `404 "Project not found"`, `400 "This project is archived. Restore it before reserving materials."` |
+| `POST /bom-line/order/{id}/release` | `{ items: [{ itemId, qty }], destination? }`, `destination` `project` or `stock` | `200` with `{ "value": { "items": [{ "itemId", "released", "toProject", "toStock", "projectId" }] } }`. Without `destination` the material goes to the order's managed project, else to stock | `404 "Order not found"`, `400 "Materials can't be used until this request is approved or this estimate is won."` (an unreleased request or estimate) |
+| `POST /bom-line/project/{id}/release` | `{ items: [{ itemId, qty }] }`, `qty` above 0 in base units | `200` with `{ "value": { "items": [{ "itemId", "released" }] } }`; it goes to stock | `404 "Project not found"` |
 
 A count under what is reserved posts anyway. Items then show `overReserved` and `reservedMoreThanOnHand`; see [items](/resources/item).
 

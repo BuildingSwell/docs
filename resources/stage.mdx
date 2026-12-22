@@ -62,11 +62,11 @@ Everything else in the table above is set by BuildingSwell.
 
 ### A name is unique in its department
 
-No two stages of one department share a name, compared without regard to capital letters. A name is trimmed and every run of spaces becomes one before it is stored, so a name with different spacing is the same name. Two departments may each have a stage of the same name. A clash on create or rename is refused. A restore never clashes: it gives the stage a free name. A name that is empty once tidied is refused. A single-row create or edit (a `POST /stage` with an object, `PATCH /stage/<id>`, `POST /stage/resolve`) answers the 409 below. An array create and both `PUT` calls answer `409 "A resource with these values already exists."` for the same clash. `PATCH /stage/bulk` gives no `409`: a rename there that clashes fails with `500` and changes no stage.
+No two stages of one department share a name, compared without regard to capital letters. A name is trimmed and every run of spaces becomes one before it is stored, so a name with different spacing is the same name. Two departments may each have a stage of the same name. A clash on create or rename is refused. A restore never clashes: it gives the stage a free name. A name that is empty once tidied is refused. A single-row create or edit (a `POST /stage` with an object, `PATCH /stage/<id>`, `POST /stage/resolve`) answers the 409 below. An array create and both `PUT` calls answer `409 "A resource with these values already exists"` for the same clash. `PATCH /stage/bulk` gives no `409`: a rename there that clashes fails with `500` and changes no stage.
 
 ```text
-409 "Stage with that name already exists."
-400 "Please enter a Stage Name."
+409 "Stage with that name already exists"
+400 "Please enter a Stage Name"
 ```
 
 ### A stage never moves to another department
@@ -74,7 +74,7 @@ No two stages of one department share a name, compared without regard to capital
 `shopId` is set when the stage is created. An update that names a different one is refused. Sending the department it already has is accepted.
 
 ```text
-400 "A stage can't be moved to another department."
+400 "A stage can't be moved to another department"
 ```
 
 ### An archived stage can't be edited
@@ -82,7 +82,7 @@ No two stages of one department share a name, compared without regard to capital
 An update to an archived stage is refused, unless the update restores it by setting `isArchived` to false.
 
 ```text
-400 "Can't update an archived stage."
+400 "Can't update an archived stage"
 ```
 
 ### A stage is archived, never deleted
@@ -95,10 +95,10 @@ An update to an archived stage is refused, unless the update restores it by sett
 - Archiving needs **Stages** delete. A `PATCH` that sets `isArchived` together with other fields needs **Stages** update and delete both.
 
 ```text
-400 "Can't update an archived stage."
+400 "Can't update an archived stage"
 ```
 
-`DELETE /stage/bulk` answers `403 "Not allowed to delete many records."`.
+`DELETE /stage/bulk` answers `403 "Not allowed to delete many records"`.
 
 <Note>
   Most systems let you delete a record. Here no call deletes a stage, so a stage that a route, an order or a team once used is never lost.
@@ -119,7 +119,7 @@ Route tools turn names into stages in one call. Each call takes `{ "stages": [{ 
 - `POST /stage/match` finds, for each name, the live stage of that name in that department, or none. It changes nothing and needs only **Stages** read.
 - `POST /stage/resolve` does the same and makes a stage for each name its department lacks, with capacity `1` and no description. A name sent twice makes one stage. A stage made by the call has `created: true`.
 
-Both answer `200` with `{ "values": [...] }`, one row per name in the order you sent them: `{ name, shopId, stage }`, where `stage` is `{ id, name, shopId }` or `null`. The name is matched as it is stored: trimmed, in any case. An empty list, more than 500 names, an empty string as a name or a `shopId` that isn't an id answers `400`. A name of only spaces passes that check: `POST /stage/match` finds no stage for it, and `POST /stage/resolve` refuses it with `400 "Please enter a Stage Name."`.
+Both answer `200` with `{ "values": [...] }`, one row per name in the order you sent them: `{ name, shopId, stage }`, where `stage` is `{ id, name, shopId }` or `null`. The name is matched as it is stored: trimmed, in any case. An empty list, more than 500 names, an empty string as a name or a `shopId` that isn't an id answers `400`. A name of only spaces passes that check: `POST /stage/match` finds no stage for it, and `POST /stage/resolve` refuses it with `400 "Please enter a Stage Name"`.
 
 ## Common tasks
 
@@ -211,16 +211,16 @@ A stage write is checked twice. A caller who holds none of `stage` create, updat
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | List, count, query or group stages | `GET /stage`, `POST /stage/query`, `GET /stage/count`, `POST /stage/count`, `POST /stage/group-and-count` | **Stages** (`stage` read) | `403 "Access denied to stage"` |
-| Read one stage | `GET /stage/<id>` | **Stages** (`stage` read) | `403 "Access denied to stage"`; `404 "No stage with that id."` |
+| Read one stage | `GET /stage/<id>` | **Stages** (`stage` read) | `403 "Access denied to stage"`; `404 "No stage with that id"` |
 | Match names to stages | `POST /stage/match` | **Stages** (`stage` read) | `403 "Access denied to stage"`; `400` for an empty list, more than 500 names, an empty string as a name or a `shopId` that isn't an id |
-| Resolve names to stages | `POST /stage/resolve` | Any **Stages** write, and `stage` read; **Stages** (`stage` create) to make one | `403 "Forbidden"`; `403 "Access denied to stage"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
-| Create one stage | `POST /stage` with an object | **Stages** (`stage` create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
-| Create several stages | `POST /stage` with an array | **Stages** (`stage` create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "A resource with these values already exists."`; `400 "Please enter a Stage Name."` |
-| Edit, rename or restore one stage | `PATCH /stage/<id>` | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `404 "Stage with id <id> not found"`, or `404 "Entity with id <id> not found"` when the body has `isArchived`; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
-| Edit, rename or restore the stages a filter matches | `PATCH /stage/bulk?<filter>`, for example `PATCH /stage/bulk?name=Welding`, with one body applied to every match | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `400 "No filter provided for updateMany"` when the query has no filter; `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `400 "Please enter a Stage Name."`. A rename that clashes fails with `500` |
-| Create or replace a stage by id | `PUT /stage/<id>`, `PUT /stage/bulk`, each with `?update=<columns>` naming the columns to overwrite when the id exists | **Stages**: `stage` create for an id that doesn't exist yet, `stage` update for one that does; `stage` delete too when the body has `isArchived` true. The body is the create body | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"` for a new id; `400 "Can't update an archived stage."`; `400 "A stage can't be moved to another department."`; `409 "A resource with these values already exists."`; `400 "Please enter a Stage Name."` |
-| Archive a stage | `DELETE /stage/<id>`, or `PATCH /stage/<id>` with `{ "isArchived": true }` | **Stages** (`stage` delete); `stage` update and `stage` delete both for a `PATCH` with other fields | `403 "Forbidden"`; `403 "Action 'delete' not allowed on stage"`; `403 "Action 'update' not allowed on stage"` for a `PATCH` with other fields; `403 "Access denied: 'delete' not permitted on this stage"`; `403 "Access denied: 'update' not permitted on this stage"` for a `PATCH` with other fields; `400 "Can't update an archived stage."`; `404 "Entity with id <id> not found"`; `400 "A stage can't be moved to another department."`; `409 "Stage with that name already exists."`; `400 "Please enter a Stage Name."` |
-| Delete many stages | `DELETE /stage/bulk` | Any **Stages** write | `403 "Not allowed to delete many records."` |
+| Resolve names to stages | `POST /stage/resolve` | Any **Stages** write, and `stage` read; **Stages** (`stage` create) to make one | `403 "Forbidden"`; `403 "Access denied to stage"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "Stage with that name already exists"`; `400 "Please enter a Stage Name"` |
+| Create one stage | `POST /stage` with an object | **Stages** (`stage` create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "Stage with that name already exists"`; `400 "Please enter a Stage Name"` |
+| Create several stages | `POST /stage` with an array | **Stages** (`stage` create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "A resource with these values already exists"`; `400 "Please enter a Stage Name"` |
+| Edit, rename or restore one stage | `PATCH /stage/<id>` | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `404 "Stage with id <id> not found"`, or `404 "Entity with id <id> not found"` when the body has `isArchived`; `400 "Can't update an archived stage"`; `400 "A stage can't be moved to another department"`; `409 "Stage with that name already exists"`; `400 "Please enter a Stage Name"` |
+| Edit, rename or restore the stages a filter matches | `PATCH /stage/bulk?<filter>`, for example `PATCH /stage/bulk?name=Welding`, with one body applied to every match | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `400 "No filter provided for updateMany"` when the query has no filter; `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `400 "Can't update an archived stage"`; `400 "A stage can't be moved to another department"`; `400 "Please enter a Stage Name"`. A rename that clashes fails with `500` |
+| Create or replace a stage by id | `PUT /stage/<id>`, `PUT /stage/bulk`, each with `?update=<columns>` naming the columns to overwrite when the id exists | **Stages**: `stage` create for an id that doesn't exist yet, `stage` update for one that does; `stage` delete too when the body has `isArchived` true. The body is the create body | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"` for a new id; `400 "Can't update an archived stage"`; `400 "A stage can't be moved to another department"`; `409 "A resource with these values already exists"`; `400 "Please enter a Stage Name"` |
+| Archive a stage | `DELETE /stage/<id>`, or `PATCH /stage/<id>` with `{ "isArchived": true }` | **Stages** (`stage` delete); `stage` update and `stage` delete both for a `PATCH` with other fields | `403 "Forbidden"`; `403 "Action 'delete' not allowed on stage"`; `403 "Action 'update' not allowed on stage"` for a `PATCH` with other fields; `403 "Access denied: 'delete' not permitted on this stage"`; `403 "Access denied: 'update' not permitted on this stage"` for a `PATCH` with other fields; `400 "Can't update an archived stage"`; `404 "Entity with id <id> not found"`; `400 "A stage can't be moved to another department"`; `409 "Stage with that name already exists"`; `400 "Please enter a Stage Name"` |
+| Delete many stages | `DELETE /stage/bulk` | Any **Stages** write | `403 "Not allowed to delete many records"` |
 
 {/* api-check: skip 409 "Stage with that name already exists." -- only a single-row create or edit (POST /stage with an object, PATCH /stage/<id>, POST /stage/resolve) gives that text; an array create and both PUT calls answer the generic 409 "A resource with these values already exists.", and PATCH /stage/bulk fails with 500 for the same clash */}
 {/* api-check: skip 404 "No stage with that id." -- a list, count or query names no id, so no id can be missing */}
