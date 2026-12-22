@@ -80,7 +80,7 @@ Twelve concepts share this one model.
 | `component` | container | Quantity-bearing sub-assembly, nesting the same way a phase does. |
 | `stage` | work node | A department work station, linked to a [stage](/resources/stage) through `data.stageId`. `POST /concepts/deliverables` links one, from `data.stageId` or by name in the department, and refuses a stage it can't link; `POST /deliverable` doesn't require the link. |
 | `step` | leaf | A unit of work, under a `stage`. `POST /concepts/deliverables` refuses any other parent; `POST /deliverable` doesn't check. |
-| `qcstep` | leaf | A QC gate, under a `stage`, with its QC form in `data.qcTemplateId`. `POST /concepts/deliverables` refuses any other parent and a missing form; `POST /deliverable` checks neither. |
+| `qcstep` | leaf | A QC gate, under a `stage`, with its QC form in `data.qcTemplateId`. `POST /concepts/deliverables` refuses any other parent, a missing form and a form id that names no live QC template; `POST /deliverable` checks neither. |
 
 ### Custom property values
 

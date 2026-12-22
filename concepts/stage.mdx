@@ -69,8 +69,8 @@ No two Stage Masters in one department share a name, ignoring capital letters. A
 single-row create or rename (`POST /stage` with one object, `PATCH /stage/<id>`,
 `POST /stage/resolve`) that clashes is refused with
 `409 "Stage with that name already exists."`. An array create and `PUT` answer
-`409 "A resource with these values already exists."`, and a clashing rename through
-`PATCH /stage/bulk` fails with `500`; see [stages](/resources/stage). Two departments
+`409 "A resource with these values already exists."`. A clashing rename through
+`PATCH /stage/bulk` answers `409 "Stage with that name already exists."`; see [stages](/resources/stage). Two departments
 can each have a Welding.
 
 ### A Stage Master never moves to another department

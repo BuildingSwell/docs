@@ -31,7 +31,7 @@ The properties the API returns for a work session.
 | `workerId` | UUID | Person who did the work. **Required on create.** |
 | `shopId` | UUID | Department the session belongs to. **Required on create.** |
 | `startDate` | date-time | Effective start in UTC; may be rounded. **Required on create.** |
-| `endDate` | date-time \| null | Effective end in UTC; may be rounded. `null` means it is still open. |
+| `endDate` | date-time \| null | Effective end in UTC; may be rounded. `null` means it is still open. A create or `PATCH` that would leave it before `startDate` is refused with `400 "A session can't end before it starts"`; an equal `endDate` is allowed. |
 | `rawStart` | date-time \| null | Original start preserved when that boundary is processed. Read-only. |
 | `rawEnd` | date-time \| null | Original end preserved when that boundary is processed. Read-only. |
 | `isEdited` | boolean | `true` when someone has edited the session by hand. Defaults to `false`. |
