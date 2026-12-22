@@ -31,7 +31,7 @@ The properties the API returns for a work session.
 | `workerId` | UUID | Person who did the work. **Required on create.** |
 | `shopId` | UUID | Department the session belongs to. **Required on create.** |
 | `startDate` | date-time | Effective start in UTC; may be rounded. **Required on create.** |
-| `endDate` | date-time \| null | Effective end in UTC; may be rounded. `null` means it is still open. |
+| `endDate` | date-time \| null | Effective end in UTC; may be rounded. `null` means it is still open. An end before the start is refused with `400 "A session can't end before it starts"`; an end equal to the start is allowed. |
 | `rawStart` | date-time \| null | Original start preserved when that boundary is processed. Read-only. |
 | `rawEnd` | date-time \| null | Original end preserved when that boundary is processed. Read-only. |
 | `isEdited` | boolean | `true` when someone has edited the session by hand. Defaults to `false`. |
@@ -41,7 +41,7 @@ The properties the API returns for a work session.
 | `description` | string \| null | The note on why the time went where it did. `null` until somebody writes one. Send `null` to clear it. Through `save-day`, an empty text clears it too. |
 | `externalSource` | string \| null | System the session came from, for example `quickbase`. |
 | `externalSync` | string | Sync state for the external system. Defaults to `not synced`. |
-| `metadata` | object \| null | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some sessions carry `null` instead of an object. A create that sends `null` stores an object: `{}`, with the resolved `costCode` when there is one. A `PATCH` merges the object you send into the stored one, one level deep, so a `PATCH` that sends `null` or `{}` leaves a stored object as it was and turns a stored `null` into `{}`. |
+| `metadata` | object \| null | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some sessions carry `null` instead of an object. A create that sends `null` stores an object: `{}`, with the resolved `costCode` when there is one. A `PATCH` merges the object you send into the stored one, one level deep, so a `PATCH` that sends `{}` leaves a stored object as it was and turns a stored `null` into `{}`. A `PATCH` (single or `/bulk`) that sends `"metadata": null` clears it: the stored value becomes `{}`. |
 | `createdAt` | date-time | When the record was created. Server-managed: a create or `PATCH` that sends it is refused with `400 "Invalid input"`. |
 | `updatedAt` | date-time | When the record last changed. Server-managed: a create or `PATCH` that sends it is refused with `400 "Invalid input"`. |
 
