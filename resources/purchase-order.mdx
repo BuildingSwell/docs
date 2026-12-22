@@ -45,7 +45,7 @@ A scheduled line becomes a line on an inbound [delivery](/resources/delivery). O
 | Field | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | Unique record ID. Optional on create. |
-| `identifier` | string | The system ID, `PO-00012`. Minted when not sent or sent as `""`; an edit that sends `""` mints it again. A value of only spaces isn't blank: it is stored as sent. |
+| `identifier` | string | The system ID, `PO-00012`. Minted when not sent, sent as `""` or sent as only spaces; an edit that sends one of those mints it again. A typed value is stored without its leading and trailing spaces. |
 | `name` | string | `"{number} · {vendor}"`, or the number alone while there is no vendor. Worked out and ignored when sent. |
 | `number` | string \| null | PO number. Blank takes the minted `PO-00012` style number. |
 | `vendorId` | uuid \| null | The vendor. |

@@ -403,7 +403,7 @@ curl -X POST "https://app.buildingswell.com/api/v2/qc-inspection" \
   -d '{ "qcTemplateVersionId": "<versionId>", "qcInspectionSetV2Id": "<entryId>", "quantity": 1 }'
 ```
 
-It answers `201` with `{ "qcInspection": ... }`, the inspection. Its fields are in the table below. `quantity` is required and takes a whole number: a fraction fails with `500`.
+It answers `201` with `{ "qcInspection": ... }`, the inspection. Its fields are in the table below. `quantity` is required and takes a whole number of 1 or more: a fraction, `0` or a negative number is refused with `400`.
 
 ### Save an inspection
 
@@ -441,7 +441,7 @@ Among them:
 | `qcTemplateVersionId` | UUID | The template version it was filled on. |
 | `answers` | object[] \| null | `null` until a save sends answers. One per question: `questionId`, `options` (each `optionId` and `value`), `rows`, `images` (each `key`, `name` and an optional `uploadedAt`) and `signature` (`{ key }`). Who uploaded a photo comes from the session. |
 | `passed` | boolean \| null | The Pass/Fail result. Once recorded it can be switched: a write takes only `true` or `false` and can't clear it. An approver's reopen of the set clears it. |
-| `quantity` | integer | How many units were inspected. Send a whole number: a fraction such as `1.5` fails with `500` and saves nothing. `0` and negative numbers are stored as sent. |
+| `quantity` | integer | How many units were inspected. Send a whole number of 1 or more: a fraction such as `1.5`, `0` or a negative number is refused with `400` and saves nothing. |
 | `comment`, `reason` | string \| null | Free text. |
 | `reviewedBy`, `reviewedAt` | UUID, date-time \| null | Set by a save carrying `passed`. |
 | `submittedAt` | date-time \| null | When it was submitted. |
