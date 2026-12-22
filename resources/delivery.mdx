@@ -97,7 +97,7 @@ X-API-Key: <your-api-key>
 ] }
 ```
 
-Receiving records each counted line's `quantityCounted`, `quantityDamaged` and location, posts receipts for what the count settles, and completes the delivery when every line is counted and none is short. A line you leave out stays uncounted. Send `"close": true` to complete the delivery with lines short or uncounted; uncounted lines get the `not_counted` reason. `quantityActual` still works as an older name for `quantityCounted`. Send `signedByName` and `signedAt` to record who signed. It requires `item` update permission and answers `200 { value }` with the delivery.
+Receiving records each counted line's `quantityCounted`, `quantityDamaged` and location, posts receipts for what the count settles, and completes the delivery when every line is counted and none is short. A Tracked only material takes nothing into stock when it is received, at a shop location as at a site: no receipt is posted and its unit cost doesn't move, but the accepted quantity is still the line's received quantity and still comes off what its purchase order line has outstanding. A Consumable or Ship-loose material is received into stock like any other. A line you leave out stays uncounted. Send `"close": true` to complete the delivery with lines short or uncounted; uncounted lines get the `not_counted` reason. `quantityActual` still works as an older name for `quantityCounted`. Send `signedByName` and `signedAt` to record who signed. It requires `item` update permission and answers `200 { value }` with the delivery.
 
 ### Cancel and no-show
 
