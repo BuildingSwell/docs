@@ -23,7 +23,7 @@ The Records group has nine read tools. Four read `deliverable` records of any `t
 
 ### A read of a deliverable needs Projects and Departments read
 
-Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders**, **View requests**, **Manage estimates** and **View budgets** modules include both. The **Routes** module doesn't include **Projects** read.
+Every read of a `deliverable` also needs **Departments** read, or it answers `403 "No shop access"`. **Projects** read decides which rows in a project the key sees: without it the key reads only the rows that have no project (routes, overheads, phase templates and orders with no project), so a query leaves out every order in a project and everything under it, and a read of one of those rows by id answers `404`. The **Orders**, **View requests**, **Manage estimates** and **View budgets** modules include both. The **Routes** module includes **Departments** read, which is all a route needs.
 
 ### A tool reads only what its key can read
 
@@ -31,7 +31,7 @@ Each tool calls `/api/v2` with the caller's own key, so a record outside the key
 
 ### A missing id answers each call's own refusal
 
-`bswl_get_deliverable` answers `404 "No deliverable with that id."`, `bswl_get_order_tree` answers `404 "Deliverable not found"`, `bswl_get_project` answers `404 "No project_v2 with that id."` and `bswl_get_delivery` answers `404 "No delivery with that id."`. The tool result carries `ok: false`, the `status`, the `error` and a hint to re-read the list rather than guess an id.
+`bswl_get_deliverable` answers `404 "No deliverable with that id"`, `bswl_get_order_tree` answers `404 "Deliverable not found"`, `bswl_get_project` answers `404 "No project_v2 with that id"` and `bswl_get_delivery` answers `404 "No delivery with that id"`. The tool result carries `ok: false`, the `status`, the `error` and a hint to re-read the list rather than guess an id.
 
 ### A status of an order is one of seven values
 
@@ -54,7 +54,7 @@ Reads one `deliverable` by id. It reads. By default it answers a compact item, a
 
 ### bswl_get_deliverable_activity
 
-Reads the comments, notes and documents attached to one `deliverable`, in one call. It reads. Comments are read by `channelId` (the deliverable's id), notes by `deliverableId`, and documents are those linked to the deliverable. A kind whose read failed is listed in `failed` with its `status` and `error`, and has no list. When only some kinds failed the answer carries `partial: true`. An empty list doesn't always mean none: comments and notes on a deliverable the key's row filters hide are left out, not refused, so such a `deliverableId` answers `ok: true` with empty lists unless `includeDeliverable` is `true`, which adds the deliverable's `404` to `failed`. A key without **Projects** or **Departments** read gets the notes read refused with `403 "No project access"` or `403 "No shop access"` in `failed`.
+Reads the comments, notes and documents attached to one `deliverable`, in one call. It reads. Comments are read by `channelId` (the deliverable's id), notes by `deliverableId`, and documents are those linked to the deliverable. A kind whose read failed is listed in `failed` with its `status` and `error`, and has no list. When only some kinds failed the answer carries `partial: true`. An empty list doesn't always mean none: comments and notes on a deliverable the key's row filters hide are left out, not refused, so such a `deliverableId` answers `ok: true` with empty lists unless `includeDeliverable` is `true`, which adds the deliverable's `404` to `failed`. A key without **Departments** read gets the notes read refused with `403 "No shop access"` in `failed`.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -300,23 +300,23 @@ The tool adds `expectedDay` when the delivery has an `expectedDate`, and `bswlPa
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Projects** read and **Departments** read (see Rules); the delivery reads need **Logistics** or **Materials** read. A tool that names assigned people keeps each person's `id` with `name: null` when the worker read fails. A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
+Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Departments** read, and **Projects** read for a row in a project (see Rules); the delivery reads need **Logistics** or **Materials** read. A tool that names assigned people keeps each person's `id` with `name: null` when the worker read fails. A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_get_deliverable` | `GET /deliverable/{id}`, and one `POST /worker/query` to name the assigned people | `deliverable` read (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Projects** read; **Departments** read; **People** read to name people | `404 "No deliverable with that id."`; `403 "No project access"`; `403 "No shop access"` |
-| `bswl_get_deliverable_activity` | `POST /comment/query`, `POST /note/query`, `POST /document/query`, and `GET /deliverable/{id}` with `includeDeliverable` | `comment` read (**Discussion** read) for comments, and `deliverable` read on the parent for comments and notes (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Documents** read for documents; **Projects** read; **Departments** read | the failing kind's own refusal in `failed`, among them `403 "No project access"` and `403 "No shop access"` for notes or the deliverable; comments on a parent the key can't read are left out, never refused |
+| `bswl_get_deliverable` | `GET /deliverable/{id}`, and one `POST /worker/query` to name the assigned people | `deliverable` read (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Departments** read; **Projects** read for a deliverable in a project; **People** read to name people | `404 "No deliverable with that id"`, also for a deliverable in a project when the key has no **Projects** read; `403 "No shop access"` |
+| `bswl_get_deliverable_activity` | `POST /comment/query`, `POST /note/query`, `POST /document/query`, and `GET /deliverable/{id}` with `includeDeliverable` | `comment` read (**Discussion** read) for comments, and `deliverable` read on the parent for comments and notes (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Documents** read for documents; **Departments** read; **Projects** read for a deliverable in a project | the failing kind's own refusal in `failed`, among them `403 "No shop access"` for notes or the deliverable; comments on a parent the key can't read are left out, never refused |
 | `bswl_search_stages` | `POST /stage/query` | `stage` read (**Stages** read, which includes **Departments** read) | the call's own refusal in `error` |
-| `bswl_query_deliverables` | `POST /deliverable/query`, and one `POST /worker/query` with `detail` | `deliverable` read (**Orders**, **Routes**, **View requests** or **Manage estimates**); **Projects** read; **Departments** read | `403 "No project access"`; `403 "No shop access"` |
-| `bswl_get_order_tree` | `GET /deliverable/{id}/hierarchy`, and one `POST /worker/query` to name the assigned people | `deliverable` read (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Projects** read; **Departments** read; **People** read to name people | `404 "Deliverable not found"`; `403 "No project access"`; `403 "No shop access"` |
+| `bswl_query_deliverables` | `POST /deliverable/query`, and one `POST /worker/query` with `detail` | `deliverable` read (**Orders**, **Routes**, **View requests** or **Manage estimates**); **Departments** read; **Projects** read to see the ones in a project | `403 "No shop access"` |
+| `bswl_get_order_tree` | `GET /deliverable/{id}/hierarchy`, and one `POST /worker/query` to name the assigned people | `deliverable` read (**Orders** read for an order, **Routes** read for a route, **View requests** or **Manage estimates** for a request or an estimate); **Departments** read; **Projects** read for a tree in a project; **People** read to name people | `404 "Deliverable not found"`, also for a tree in a project when the key has no **Projects** read; `403 "No shop access"` |
 | `bswl_query_projects` | `POST /project/query` | `project_v2` read (**Projects** read) | the call's own refusal in `error` |
-| `bswl_get_project` | `GET /project/{id}` | `project_v2` read (**Projects** read) | `404 "No project_v2 with that id."` |
+| `bswl_get_project` | `GET /project/{id}` | `project_v2` read (**Projects** read) | `404 "No project_v2 with that id"` |
 | `bswl_query_deliveries` | `POST /delivery/query`, then `POST /location/query` for the receiving locations' time zones, with or without a filter; `POST /vendor/query` first when you send `vendor`; `GET /import-draft/contracts` when you send `poNumber` and no delivery matches | **Logistics** read (which needs `deliverable` read from another module) or **Materials** read; `vendor` read (**Vendors** read) with `vendor` | the call's own refusal in `error` |
-| `bswl_get_delivery` | `GET /delivery/{id}`, and a location read for `expectedDay` | **Logistics** or **Materials** read; `location` read for `expectedDay` | `404 "No delivery with that id."` |
+| `bswl_get_delivery` | `GET /delivery/{id}`, and a location read for `expectedDay` | **Logistics** or **Materials** read; `location` read for `expectedDay` | `404 "No delivery with that id"` |
 
-{/* api-check: skip 403 "Access denied to worker"; 400 "A value in the request has the wrong format."; 400 "The request referenced an unknown field in its filter or sort."; permission `worker` read -- the worker read only names assigned people, and a person it can't name keeps `id` with `name: null` */}
-{/* api-check: skip 404 "No stage with that id."; 404 "No project_v2 with that id." -- `POST /stage/query` and `POST /project/query` answer a list and name no id, so they never answer this 404; the project read by id quotes it */}
-{/* api-check: skip 404 "No deliverable with that id." -- the activity tool reports a failed read in `failed`, as its row says; the deliverable read tool quotes it */}
+{/* api-check: skip 403 "Access denied to worker"; 400 "A value in the request has the wrong format"; 400 "The request referenced an unknown field in its filter or sort"; permission `worker` read -- the worker read only names assigned people, and a person it can't name keeps `id` with `name: null` */}
+{/* api-check: skip 404 "No stage with that id"; 404 "No project_v2 with that id" -- `POST /stage/query` and `POST /project/query` answer a list and name no id, so they never answer this 404; the project read by id quotes it */}
+{/* api-check: skip 404 "No deliverable with that id" -- the activity tool reports a failed read in `failed`, as its row says; the deliverable read tool quotes it */}
 {/* api-check: skip 403 "Access denied to vendor" -- the vendor read's refusal comes back as the tool's `error`, the row's "the call's own refusal" */}
 {/* api-check: skip 403 "Access denied to location"; permission `location` read -- the location read only finds each delivery's time zone, and a location it can't read leaves that delivery without `expectedDay`, not refused */}
 
@@ -327,6 +327,5 @@ Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverabl
 - [Work tools](/mcp/tools/work)
 - [Orders from routes tools](/mcp/tools/orders-from-routes)
 
-{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
-{/* api-check: code 404 "No delivery with that id." -- packages/server/src/platform/api/factory/index.ts */}
+{/* api-check: code 404 "No delivery with that id" -- packages/server/src/platform/api/factory/index.ts */}

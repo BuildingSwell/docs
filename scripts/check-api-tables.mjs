@@ -14,7 +14,7 @@
 //   {/* api-check: skip permission `item` update -- only when the order has purchase lines */}
 // A row whose Permission cell says "not allowed" only shows a refusal, and is checked for that.
 // A refusal the code raises but no spec gives is declared with the file that raises it:
-//   {/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
+//   {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 //
 // --spec-dir holds spec/domain/*.md from BuildingSwell/buildingswell's main. It reads no network
 // and needs no token, so it runs with every token unset. Fetch the files first, outside this
@@ -147,7 +147,7 @@ export const skips = (text) =>
 /**
  * Refusals the page quotes from the server code rather than the spec (AGENTS.md rule 14), each
  * declared once with the file that raises it, which Code Review checks:
- *   {/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts *\/}
+ *   {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts *\/}
  */
 export const codeRefusals = (text) =>
   [...text.matchAll(/api-check:\s*code\s+(.+?)\s+--\s*([^*]+?)\s*\*\//g)].flatMap(([, what, where]) =>

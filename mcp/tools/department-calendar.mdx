@@ -61,7 +61,7 @@ When the department's own schedule has no hours on a day, a holiday leaves it em
 ]
 ```
 
-An update that sends only `workHours: null` for a holiday that already has the flag reaches the API, which refuses it with `400 "Validation failed"` and the detail `A closure has no hours to apply, so it cannot add a working day.`
+An update that sends only `workHours: null` for a holiday that already has the flag reaches the API, which refuses it with `400 "Validation failed"` and the detail `A closure has no hours to apply, so it cannot add a working day`
 
 On update the check reads the values the record will have, so clearing the hours of a flagged holiday is refused too.
 
@@ -70,7 +70,7 @@ On update the check reads the values the record will have, so clearing the hours
 Create and update refuse a range that touches a live holiday of the same department, by even one day:
 
 ```text
-409 "This department already has a holiday overlapping those dates."
+409 "This department already has a holiday overlapping those dates"
 ```
 
 Archived holidays are ignored, and so is the holiday being edited. Two departments never clash. A person's own hours and time off are applied after the department's day, so a department closure can be overridden by a personal schedule change: these settings don't certify who is available.
@@ -218,27 +218,27 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 | ---- | ----- | ---------- | ------------ |
 | `bswl_list_department_calendar` | `GET /shop-holiday/holidays`, after a department read when `departmentId` is sent | `shop` read (**Departments**) | `403 "Forbidden"`; the department read's refusal |
 | `bswl_get_department_calendar_entry` | `GET /shop-holiday/holidays/{id}` | `shop` read (**Departments**) | `403 "Forbidden"` for an id that doesn't exist or is outside the key's departments |
-| `bswl_create_department_calendar_entries` | `POST /shop-holiday/holidays` | `shop` create, update or delete (**Departments**) | `403 "Forbidden"`; `400 "A referenced record wasn't found."` for a department that doesn't exist |
-| `bswl_update_department_calendar_entry` | `PATCH /shop-holiday/holidays/{id}` | `shop` create, update or delete (**Departments**) | `409 "This department already has a holiday overlapping those dates."`; `400 "Validation failed"` with the detail `A closure has no hours to apply, so it cannot add a working day.` for `workHours` null on a holiday that has `appliesWhenUnscheduled`; `404 "Holiday not found."` for a key that reaches every department; `403 "Forbidden"` |
+| `bswl_create_department_calendar_entries` | `POST /shop-holiday/holidays` | `shop` create, update or delete (**Departments**) | `403 "Forbidden"`; `400 "A referenced record wasn't found"` for a department that doesn't exist |
+| `bswl_update_department_calendar_entry` | `PATCH /shop-holiday/holidays/{id}` | `shop` create, update or delete (**Departments**) | `409 "This department already has a holiday overlapping those dates"`; `400 "Validation failed"` with the detail `A closure has no hours to apply, so it cannot add a working day` for `workHours` null on a holiday that has `appliesWhenUnscheduled`; `404 "Holiday not found"` for a key that reaches every department; `403 "Forbidden"` |
 
 The tools check their arguments before any call, so these refusals can't come from the API and are skipped here. Their own checks answer instead. A zero-length day, breaks that don't fit within the hours or overlap, a missing `workHours` and a `pageSize` over 10 are input validation results. Dates in the wrong order or more than 366 days (the issue `message` `The inclusive range must contain 1–366 days.`), a closure with `appliesWhenUnscheduled` when the call sends both fields, and an update with no change come back as a JSON list of issues.
 
 The calendar reads refuse a result over about 12,000 characters of JSON. `bswl_list_department_calendar` answers `Calendar result is too large to verify. Narrow the window or reduce pageSize; do not treat this as a completed check.` and `bswl_get_department_calendar_entry` answers `Calendar entry is too large to verify through chat. Review it in the app.` Neither is a completed check.
 
-{/* api-check: skip 400 "Last date must be on or after first date." -- the tools refuse a range under 1 day before the call */}
-{/* api-check: skip 400 "A holiday cannot span more than 366 inclusive days." -- the tools refuse a range over 366 days before the call */}
+{/* api-check: skip 400 "Last date must be on or after first date" -- the tools refuse a range under 1 day before the call */}
+{/* api-check: skip 400 "A holiday cannot span more than 366 inclusive days" -- the tools refuse a range over 366 days before the call */}
 {/* api-check: skip 400 "A zero-length day is a closure. Send workHours as null instead." -- the tools refuse equal start and end times before the call */}
 {/* api-check: skip 409 "A zero-length day is a closure. Send workHours as null instead." -- the tools refuse equal start and end times before the call */}
-{/* api-check: skip 400 "A closure has no hours to apply, so it cannot add a working day." -- the create tool, and the update tool when it gets both fields, refuse appliesWhenUnscheduled with workHours null before the call; an update that sends only workHours null reaches the API, see the update row */}
+{/* api-check: skip 400 "A closure has no hours to apply, so it cannot add a working day" -- the create tool, and the update tool when it gets both fields, refuse appliesWhenUnscheduled with workHours null before the call; an update that sends only workHours null reaches the API, see the update row */}
 {/* api-check: skip 400 "Required" -- workHours is required by the create tool's input */}
 {/* api-check: skip 400 "Validation failed" -- the create tool checks the range and the flag before the call; the update row lists the one the update call can still give */}
-{/* api-check: skip 400 "At least one field must be provided." -- the update tool refuses an update with no change before the call */}
+{/* api-check: skip 400 "At least one field must be provided" -- the update tool refuses an update with no change before the call */}
 {/* api-check: skip 400 "Invalid uuid" -- the tools check each id as a UUID first, so a bad id is an input validation result and the call is never made */}
 {/* api-check: skip 400 "Unrecognized key(s) in object: '<key>'" -- the tools send only the fields they list, and refuse any other argument before the call */}
 {/* api-check: skip 400 "Array must contain at least 1 element(s)" -- the tool requires at least one department before the call */}
 {/* api-check: skip 400 "Array must contain at most 100 element(s)" -- the tool takes at most 25 departments, so the call never gets more */}
 {/* api-check: skip 400 "Number must be less than or equal to 100" -- the tool's pageSize is at most 10 */}
-{/* api-check: skip 400 "Ends before cannot be combined with first date." -- the list tool sends a `firstDate` and `lastDate` window and has no ends-before argument */}
+{/* api-check: skip 400 "Ends before cannot be combined with first date" -- the list tool sends a `firstDate` and `lastDate` window and has no ends-before argument */}
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 

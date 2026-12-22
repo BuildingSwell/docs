@@ -43,7 +43,7 @@ Each vendor has one primary contact among its active contacts:
 - The first active contact linked to a vendor becomes its primary, even when the write leaves `isPrimary` out or sends `false`.
 - When the primary is archived, unlinked or set to `false`, the vendor's oldest other active contact becomes primary. A vendor's only active contact stays primary when set to `false`.
 
-A contact linked to one vendor can't be linked to another in one step. Unlink it first, or the `PATCH` is refused with `409 "Unlink this contact from its current vendor before linking another."`.
+A contact linked to one vendor can't be linked to another in one step. Unlink it first, or the `PATCH` is refused with `409 "Unlink this contact from its current vendor before linking another"`.
 
 ## Archive and restore
 

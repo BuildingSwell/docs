@@ -143,7 +143,7 @@ When `stopReason` is `failed`, fix the failed comment from its `error` and send 
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what that call needs. A comment on a `deliverable` also needs read on that deliverable, which needs **Projects** read and **Departments** read; the **Orders**, request and estimate modules include both.
+Each tool calls `/api/v2` with the caller's own key, so it needs what that call needs. A comment on a `deliverable` also needs read on that deliverable, which needs **Departments** read, and **Projects** read for a deliverable in a project; the **Orders**, request and estimate modules include both.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |

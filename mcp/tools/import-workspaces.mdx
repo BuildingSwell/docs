@@ -45,7 +45,7 @@ Anyone in the organization with **Documents** read can read a workspace by its i
 403 "Only the person who started this import can change its workspace. Start your own import from the same files to work on it."
 ```
 
-An id that isn't in the caller's organization is `404 "Import workspace not found."`.
+An id that isn't in the caller's organization is `404 "Import workspace not found"`.
 
 ### Every change names the revision it was based on
 
@@ -63,7 +63,7 @@ A workspace is `reading` while its files are read. `bswl_read_import_workspace` 
 409 IMPORT_WORKSPACE_READING "This workspace is still being read. Wait for it to finish."
 ```
 
-The same four calls refuse a workspace that failed with `409` and the reason it failed, or `409 "This workspace could not be read."` when none was recorded. The two reads, `bswl_read_import_workspace` and `bswl_read_import_workspace_table`, never refuse for this: a workspace that is `reading` or `failed` answers `200` with its `status`.
+The same four calls refuse a workspace that failed with `409` and the reason it failed, or `409 "This workspace could not be read"` when none was recorded. The two reads, `bswl_read_import_workspace` and `bswl_read_import_workspace_table`, never refuse for this: a workspace that is `reading` or `failed` answers `200` with its `status`.
 
 ### A workspace has up to 200 tables
 
@@ -82,11 +82,11 @@ Every `/import-workspace` call is refused with `403 "Forbidden"` for a caller wi
 A bind makes a draft in `review` from one table, each row citing its file, page, block and cells as read. It needs the import type's create and update, and refuses a wrong destination or an ambiguous or unmatched column map, naming the columns. A bind that finds no workable map answers `422` with `unmatched` and `candidates` (and `ambiguous` or `rejected` when there are any), and no draft is created. Ask a person which column fills each field, or call `bswl_map_import_workspace_columns`, then bind again with `columnMap`.
 
 ```text
-400 "Choose an accessible destination matching this import type."
-403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."
+400 "Choose an accessible destination matching this import type"
+403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"
 ```
 
-A table over the import limit is refused with `422 IMPORT_TOO_MANY_ROWS "This table has <n> rows, over the import limit of 1000. Filter it down first."`, and a table with no rows with `400 "This table has no rows to import."`.
+A table over the import limit is refused with `422 IMPORT_TOO_MANY_ROWS "This table has <n> rows, over the import limit of 1000. Filter it down first."`, and a table with no rows with `400 "This table has no rows to import"`.
 
 ## The tools
 
@@ -104,17 +104,17 @@ Opens the files already attached to an import draft as a workspace of tables. Us
 Refused with:
 
 ```text
-404 "Import draft not found."
-400 "Source <id> is not on this import draft."
-400 "Add files before reading them."
+404 "Import draft not found"
+400 "Source <id> is not on this import draft"
+400 "Add files before reading them"
 ```
 
-{/* api-check: code 400 "An edit needs setCells or deleteRows." -- packages/server/src/features/import-workspace/service.ts */}
-{/* api-check: code 400 "A row cannot be edited and deleted in the same call." -- packages/server/src/features/import-workspace/service.ts */}
-{/* api-check: code 400 "Row <rowId> is not in <table>." -- packages/server/src/features/import-workspace/service.ts */}
+{/* api-check: code 400 "An edit needs setCells or deleteRows" -- packages/server/src/features/import-workspace/service.ts */}
+{/* api-check: code 400 "A row cannot be edited and deleted in the same call" -- packages/server/src/features/import-workspace/service.ts */}
+{/* api-check: code 400 "Row <rowId> is not in <table>" -- packages/server/src/features/import-workspace/service.ts */}
 {/* api-check: code 400 "<field> is not a field a document prints once for this import. Its document fields are <field> (<header>)." -- packages/server/src/features/import-workspace/bind.ts */}
 {/* api-check: code 422 "<n> of this table's rows cannot be traced back to a row that was read from the document. Rebuild the table from its source before importing it." -- packages/server/src/features/import-workspace/bind.ts */}
-{/* api-check: code 400 "Source <id> is not on this import draft." -- packages/server/src/features/import-workspace/read.ts */}
+{/* api-check: code 400 "Source <id> is not on this import draft" -- packages/server/src/features/import-workspace/read.ts */}
 
 ### bswl_read_import_workspace
 
@@ -126,7 +126,7 @@ Reads a workspace's status and every table's `name`, `label`, headers, row count
 | `offset` | integer, optional | Where the page of tables starts. |
 | `limit` | integer 1 to 25, optional | How many tables; 25 when left out. |
 
-Refused with `404 "Import workspace not found."` and the Documents `403` in Rules. A workspace that is `reading` or `failed` answers `200`: read its `status`.
+Refused with `404 "Import workspace not found"` and the Documents `403` in Rules. A workspace that is `reading` or `failed` answers `200`: read its `status`.
 
 ### bswl_read_import_workspace_table
 
@@ -143,7 +143,7 @@ Queries one table's rows. Find rows by querying, not by paging. It reads. It ans
 | `role` | string, optional | `data` by default. A set-aside role or `all` reads the rows the reader left out as not data. |
 | `offset`, `limit` | integers, optional | Where the page starts, and how many rows: 25 when left out, 50 at most. |
 
-Refused with `404 "Table not found in this workspace."`, `404 "Import workspace not found."` and the Documents `403` in Rules.
+Refused with `404 "Table not found in this workspace"`, `404 "Import workspace not found"` and the Documents `403` in Rules.
 
 ### bswl_derive_import_workspace_table
 
@@ -158,9 +158,9 @@ Builds a new table from existing ones without changing them. It writes the works
 | `name` | string, 1 to 60 characters, optional | The new table's name. |
 | `expectedRevision` | integer, required | The workspace's current revision. |
 
-Refused with the Documents, creator, revision, reading, failed and 200 tables refusals in Rules, and `404 "Table not found in this workspace."`. An empty `inputs` is refused by input validation before any call.
+Refused with the Documents, creator, revision, reading, failed and 200 tables refusals in Rules, and `404 "Table not found in this workspace"`. An empty `inputs` is refused by input validation before any call.
 
-{/* api-check: skip 400 "A derive needs at least one input." -- the tool's input and the route's body both require at least one input (bswlImportWorkspace.ts, import-workspace/schema.ts deriveEnvelopeSchema), so the service's check is never reached */}
+{/* api-check: skip 400 "A derive needs at least one input" -- the tool's input and the route's body both require at least one input (bswlImportWorkspace.ts, import-workspace/schema.ts deriveEnvelopeSchema), so the service's check is never reached */}
 
 ### bswl_edit_import_workspace_table
 
@@ -173,9 +173,9 @@ Applies cell corrections or row removals to one table, by row id. It writes the 
 | `deleteRows` | array of up to 1,000 row ids, optional | Rows to remove. |
 | `expectedRevision` | integer, required | The workspace's current revision. |
 
-Refused with the Documents, creator, revision, reading and failed refusals in Rules, `404 "Table not found in this workspace."`, `400 "The text table is the page text as read; it cannot be edited."`, `400 "An edit needs setCells or deleteRows."`, `400 "A row cannot be edited and deleted in the same call."` and `400 "Row <rowId> is not in <table>."`.
+Refused with the Documents, creator, revision, reading and failed refusals in Rules, `404 "Table not found in this workspace"`, `400 "The text table is the page text as read; it cannot be edited"`, `400 "An edit needs setCells or deleteRows"`, `400 "A row cannot be edited and deleted in the same call"` and `400 "Row <rowId> is not in <table>"`.
 
-{/* api-check: code 400 "The text table is the page text as read; it cannot be edited." -- packages/server/src/features/import-workspace/service.ts */}
+{/* api-check: code 400 "The text table is the page text as read; it cannot be edited" -- packages/server/src/features/import-workspace/service.ts */}
 
 ### bswl_bind_import_workspace_table
 
@@ -191,15 +191,15 @@ Turns one table into a saved import draft for an import type and destination, co
 | `documentValues` | object, optional | Each field to the value the document prints once for all rows (a purchase order's `__poNumber`, `__vendor`, `__jobNumber`, `__requisition`, `__order`, `__project`, `__source`, `needByDate`), copied as printed. Nothing fills what you leave out. |
 | `expectedRevision` | integer, required | The workspace's current revision, or the `workspaceRevision` the last change answered. |
 
-Refused with the Documents, creator, revision, reading and failed refusals in Rules, with the bind refusals in Rules, and with `400 "The text table holds page text, not import rows."`, `400 "<field> is not a field a document prints once for this import. Its document fields are <field> (<header>), <field> (<header>)."` for a `documentValues` field the import type doesn't print once (`are not fields` for several, `It has none.` when it has none), `422 "<n> of this table's rows cannot be traced back to a row that was read from the document. Rebuild the table from its source before importing it."`, and `409 IMPORT_TABLE_CHANGED "This table was edited while it was being bound. Try again."`.
+Refused with the Documents, creator, revision, reading and failed refusals in Rules, with the bind refusals in Rules, and with `400 "The text table holds page text, not import rows"`, `400 "<field> is not a field a document prints once for this import. Its document fields are <field> (<header>), <field> (<header>)."` for a `documentValues` field the import type doesn't print once (`are not fields` for several, `It has none.` when it has none), `422 "<n> of this table's rows cannot be traced back to a row that was read from the document. Rebuild the table from its source before importing it."`, and `409 IMPORT_TABLE_CHANGED "This table was edited while it was being bound. Try again."`.
 
-{/* api-check: code 400 "The text table holds page text, not import rows." -- packages/server/src/features/import-workspace/bind.ts */}
+{/* api-check: code 400 "The text table holds page text, not import rows" -- packages/server/src/features/import-workspace/bind.ts */}
 {/* api-check: code 403 "Forbidden" -- packages/server/src/features/import-workspace/router.ts (canReadFile gate on every route) */}
-{/* api-check: code 409 "This workspace could not be read." -- packages/server/src/features/import-workspace/service.ts (ready) */}
+{/* api-check: code 409 "This workspace could not be read" -- packages/server/src/features/import-workspace/service.ts (ready) */}
 {/* api-check: code 409 "This workspace is still being read. Wait for it to finish." -- packages/server/src/features/import-workspace/service.ts (ready) */}
 {/* api-check: code 409 "This table was edited while it was being bound. Try again." -- packages/server/src/features/import-workspace/bind.ts */}
 {/* api-check: code 422 "This table has <n> rows, over the import limit of 1000. Filter it down first." -- packages/server/src/features/import-workspace/bind.ts */}
-{/* api-check: code 400 "This table has no rows to import." -- packages/server/src/features/import-workspace/bind.ts */}
+{/* api-check: code 400 "This table has no rows to import" -- packages/server/src/features/import-workspace/bind.ts */}
 
 ### bswl_map_import_workspace_columns
 
@@ -212,7 +212,7 @@ Suggests which of a table's columns fills each field an import requires, from it
 | `target` | object, optional | `{ ownerKind, ownerId }` or `{ deliveryId }`. |
 | `options` | object, optional | `{ createMissingItems }`. |
 
-Refused with `404 "Import workspace not found."`, the Documents and creator refusals in Rules, the reading and failed refusals in Rules, `404 "Table not found in this workspace."` and `400 "The text table holds page text, not import rows."`. It doesn't check `expectedRevision`.
+Refused with `404 "Import workspace not found"`, the Documents and creator refusals in Rules, the reading and failed refusals in Rules, `404 "Table not found in this workspace"` and `400 "The text table holds page text, not import rows"`. It doesn't check `expectedRevision`.
 
 ## Common tasks
 
@@ -270,13 +270,13 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_create_import_workspace` | `POST /import-workspace` | `document` read (**Documents** read); the draft's creator | `403 "Forbidden"`; `404 "Import draft not found."`; `400 "Add files before reading them."`; `400 "Source <id> is not on this import draft."` |
-| `bswl_read_import_workspace` | `GET /import-workspace/{id}?wait=1` | `document` read (**Documents** read) | `403 "Forbidden"`; `404 "Import workspace not found."` |
-| `bswl_read_import_workspace_table` | `GET /import-workspace/{id}/tables/{tableId}/rows` | `document` read (**Documents** read) | `403 "Forbidden"`; `404 "Import workspace not found."`; `404 "Table not found in this workspace."` |
-| `bswl_derive_import_workspace_table` | `POST /import-workspace/{id}/tables` | `document` read (**Documents** read); the workspace's creator | `403 "Forbidden"`; `403 "Only the person who started this import can change its workspace. Start your own import from the same files to work on it."`; `409 IMPORT_REVISION_CONFLICT "This workspace changed. Read it again and retry."`; `409 IMPORT_WORKSPACE_READING "This workspace is still being read. Wait for it to finish."`; `409 "This workspace could not be read."` (or `409` with the reason it failed); `422 "This workspace already has 200 tables. Remove some before deriving more."`; `404 "Table not found in this workspace."`; `404 "Import workspace not found."` |
-| `bswl_edit_import_workspace_table` | `POST /import-workspace/{id}/tables/{tableId}/edit` | `document` read (**Documents** read); the workspace's creator | `403 "Forbidden"`; `403 "Only the person who started this import can change its workspace. Start your own import from the same files to work on it."`; `409 IMPORT_REVISION_CONFLICT "This workspace changed. Read it again and retry."`; `409 IMPORT_WORKSPACE_READING "This workspace is still being read. Wait for it to finish."`; `409 "This workspace could not be read."` (or `409` with the reason it failed); `404 "Table not found in this workspace."`; `400 "The text table is the page text as read; it cannot be edited."`; `400 "An edit needs setCells or deleteRows."`; `400 "A row cannot be edited and deleted in the same call."`; `400 "Row <rowId> is not in <table>."`; `404 "Import workspace not found."` |
-| `bswl_bind_import_workspace_table` | `POST /import-workspace/{id}/tables/{tableId}/bind` | `document` read (**Documents** read); the workspace's creator; the import type's create and update; the destination's read and update | `403 "Forbidden"`; `403 "Only the person who started this import can change its workspace. Start your own import from the same files to work on it."`; `409 IMPORT_REVISION_CONFLICT "This workspace changed. Read it again and retry."`; `409 IMPORT_WORKSPACE_READING "This workspace is still being read. Wait for it to finish."`; `409 "This workspace could not be read."` (or `409` with the reason it failed); `404 "Table not found in this workspace."`; `400 "The text table holds page text, not import rows."`; `400 "<field> is not a field a document prints once for this import. Its document fields are <field> (<header>)."`; `422 "<n> of this table's rows cannot be traced back to a row that was read from the document. Rebuild the table from its source before importing it."`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type."`; `400 "This table has no rows to import."`; `422 IMPORT_TOO_MANY_ROWS "This table has <n> rows, over the import limit of 1000. Filter it down first."`; `422` with `unmatched` and `candidates` for a column map that doesn't work; `409 IMPORT_TABLE_CHANGED "This table was edited while it was being bound. Try again."`; `404 "Import workspace not found."` |
-| `bswl_map_import_workspace_columns` | `POST /import-workspace/{id}/map-columns` | `document` read (**Documents** read); the workspace's creator | `403 "Forbidden"`; `403 "Only the person who started this import can change its workspace. Start your own import from the same files to work on it."`; `409 IMPORT_WORKSPACE_READING "This workspace is still being read. Wait for it to finish."`; `409 "This workspace could not be read."` (or `409` with the reason it failed); `404 "Import workspace not found."`; `404 "Table not found in this workspace."`; `400 "The text table holds page text, not import rows."` |
+| `bswl_create_import_workspace` | `POST /import-workspace` | `document` read (**Documents** read); the draft's creator | `403 "Forbidden"`; `404 "Import draft not found"`; `400 "Add files before reading them"`; `400 "Source <id> is not on this import draft"` |
+| `bswl_read_import_workspace` | `GET /import-workspace/{id}?wait=1` | `document` read (**Documents** read) | `403 "Forbidden"`; `404 "Import workspace not found"` |
+| `bswl_read_import_workspace_table` | `GET /import-workspace/{id}/tables/{tableId}/rows` | `document` read (**Documents** read) | `403 "Forbidden"`; `404 "Import workspace not found"`; `404 "Table not found in this workspace"` |
+| `bswl_derive_import_workspace_table` | `POST /import-workspace/{id}/tables` | `document` read (**Documents** read); the workspace's creator | `403 "Forbidden"`; `403 "Only the person who started this import can change its workspace. Start your own import from the same files to work on it."`; `409 IMPORT_REVISION_CONFLICT "This workspace changed. Read it again and retry."`; `409 IMPORT_WORKSPACE_READING "This workspace is still being read. Wait for it to finish."`; `409 "This workspace could not be read"` (or `409` with the reason it failed); `422 "This workspace already has 200 tables. Remove some before deriving more."`; `404 "Table not found in this workspace"`; `404 "Import workspace not found"` |
+| `bswl_edit_import_workspace_table` | `POST /import-workspace/{id}/tables/{tableId}/edit` | `document` read (**Documents** read); the workspace's creator | `403 "Forbidden"`; `403 "Only the person who started this import can change its workspace. Start your own import from the same files to work on it."`; `409 IMPORT_REVISION_CONFLICT "This workspace changed. Read it again and retry."`; `409 IMPORT_WORKSPACE_READING "This workspace is still being read. Wait for it to finish."`; `409 "This workspace could not be read"` (or `409` with the reason it failed); `404 "Table not found in this workspace"`; `400 "The text table is the page text as read; it cannot be edited"`; `400 "An edit needs setCells or deleteRows"`; `400 "A row cannot be edited and deleted in the same call"`; `400 "Row <rowId> is not in <table>"`; `404 "Import workspace not found"` |
+| `bswl_bind_import_workspace_table` | `POST /import-workspace/{id}/tables/{tableId}/bind` | `document` read (**Documents** read); the workspace's creator; the import type's create and update; the destination's read and update | `403 "Forbidden"`; `403 "Only the person who started this import can change its workspace. Start your own import from the same files to work on it."`; `409 IMPORT_REVISION_CONFLICT "This workspace changed. Read it again and retry."`; `409 IMPORT_WORKSPACE_READING "This workspace is still being read. Wait for it to finish."`; `409 "This workspace could not be read"` (or `409` with the reason it failed); `404 "Table not found in this workspace"`; `400 "The text table holds page text, not import rows"`; `400 "<field> is not a field a document prints once for this import. Its document fields are <field> (<header>)."`; `422 "<n> of this table's rows cannot be traced back to a row that was read from the document. Rebuild the table from its source before importing it."`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type"`; `400 "This table has no rows to import"`; `422 IMPORT_TOO_MANY_ROWS "This table has <n> rows, over the import limit of 1000. Filter it down first."`; `422` with `unmatched` and `candidates` for a column map that doesn't work; `409 IMPORT_TABLE_CHANGED "This table was edited while it was being bound. Try again."`; `404 "Import workspace not found"` |
+| `bswl_map_import_workspace_columns` | `POST /import-workspace/{id}/map-columns` | `document` read (**Documents** read); the workspace's creator | `403 "Forbidden"`; `403 "Only the person who started this import can change its workspace. Start your own import from the same files to work on it."`; `409 IMPORT_WORKSPACE_READING "This workspace is still being read. Wait for it to finish."`; `409 "This workspace could not be read"` (or `409` with the reason it failed); `404 "Import workspace not found"`; `404 "Table not found in this workspace"`; `400 "The text table holds page text, not import rows"` |
 
 ## Related
 

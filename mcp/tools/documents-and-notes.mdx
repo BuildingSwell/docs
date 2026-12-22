@@ -157,12 +157,12 @@ The tool keeps only `id`, `updatedAt` and a `preview` of the text.
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both.
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every read of a `deliverable` also needs **Departments** read, or it answers `403 "No shop access"`. Without **Projects** read, a deliverable in a project is outside the key's read rows; routes, overheads, phase templates and orders with no project stay readable. The **Orders** module includes both.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
 | `bswl_query_documents` | `POST /document/query`, then `POST /deliverable/query` to name the orders | `document` read (**Documents** read), and read on at least one record the document is linked to; `deliverable` read (**Orders** read) and **Projects** read to name the orders | the call's own refusal in `error`; a document whose links the key can't read is left out, and an order it can't read is left unnamed |
-| `bswl_query_notes` | `POST /note/query` | `deliverable` read on the note's deliverable (the module that reads that deliverable's type, such as **Orders** read); **Projects** read and **Departments** read | the call's own refusal in `error`; a note on a deliverable the key can't read is left out |
+| `bswl_query_notes` | `POST /note/query` | `deliverable` read on the note's deliverable (the module that reads that deliverable's type, such as **Orders** read); **Departments** read, and **Projects** read for a deliverable in a project | the call's own refusal in `error`; a note on a deliverable the key can't read is left out |
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 

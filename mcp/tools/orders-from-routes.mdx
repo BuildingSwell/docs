@@ -40,7 +40,7 @@ An apply with a `mode` and a `stateToken` for an order that changed since the pr
 ### A route applies only under an order, phase or component
 
 ```text
-400 "A route can only be applied to an order, phase, or component (got <type>)."
+400 "A route can only be applied to an order, phase, or component (got <type>)"
 ```
 
 ### Applying asks nothing and writes at once
@@ -49,7 +49,7 @@ An apply with a `mode` and a `stateToken` for an order that changed since the pr
 
 ### A new order's identifier is unique
 
-Leave `identifier` out for automatic numbering. A taken `identifier` is refused with `409 "A resource with these values already exists."`.
+Leave `identifier` out for automatic numbering. A taken `identifier` is refused with `409 "A resource with these values already exists"`.
 
 ## The tools
 
@@ -66,7 +66,7 @@ Creates one order in a project and builds the route's structure under it: phases
 | `quantity` | positive integer, required | How many to build. |
 | `dueDate` | string or `null`, optional | The order's due date. A day such as `2026-04-15` is midnight of that day in the route's department. A process route has no department, so there the day is kept as given. A full timestamp is kept as given. `null` sets none. An order with no due date is scheduled to end today, so its steps show late. |
 
-Refused with `400 "Route \"<id>\" not found."`, `400 "Deliverable \"<id>\" is not a route."`, `400 "Due date \"<value>\" is not a valid date."` and `409 "A resource with these values already exists."` for a taken `identifier`.
+Refused with `400 "Route \"<id>\" not found"`, `400 "Deliverable \"<id>\" is not a route"`, `400 "Due date \"<value>\" is not a valid date"` and `409 "A resource with these values already exists"` for a taken `identifier`.
 
 ### bswl_preview_route_apply
 
@@ -77,7 +77,7 @@ Shows what applying a route to an existing order, phase or component would do, w
 | `deliverableId` | string, required | The order, phase or component the route would be applied to. |
 | `routeId` | string, optional | The route to apply. Defaults to the node's current route. |
 
-Refused with `400 "Deliverable \"<id>\" not found."` and `400 "Deliverable \"<id>\" has no route to apply."` when the node has no route and you send no `routeId`. When the node has no route, the preview answers `hasRoute` `false` at once and checks nothing about the `routeId` you sent. When the node has a route, a `routeId` that is not a route is refused with `400 "\"<routeId>\" is not a route."` and one that doesn't exist with `404 "Deliverable not found"`.
+Refused with `400 "Deliverable \"<id>\" not found"` and `400 "Deliverable \"<id>\" has no route to apply"` when the node has no route and you send no `routeId`. When the node has no route, the preview answers `hasRoute` `false` at once and checks nothing about the `routeId` you sent. When the node has a route, a `routeId` that is not a route is refused with `400 "\"<routeId>\" is not a route"` and one that doesn't exist with `404 "Deliverable not found"`.
 
 ### bswl_apply_route_to_node
 
@@ -90,7 +90,7 @@ Applies a route's structure under an existing order, phase or component, recursi
 | `mode` | `replace`, `append` or `merge`, optional | How to apply onto what is already there, as the person chose. Leave out on a first apply. |
 | `stateToken` | string, optional | The `stateToken` the preview answered. |
 
-Refused with `400 "Deliverable \"<id>\" not found."`, `400 "A route can only be applied to an order, phase, or component (got <type>)."`, `400 "Route \"<id>\" not found."`, `409 "This changed after the preview. Preview it again before applying."` and `400 "This route link would create a circular dependency"`.
+Refused with `400 "Deliverable \"<id>\" not found"`, `400 "A route can only be applied to an order, phase, or component (got <type>)"`, `400 "Route \"<id>\" not found"`, `409 "This changed after the preview. Preview it again before applying."` and `400 "This route link would create a circular dependency"`.
 
 ### bswl_get_order_context
 
@@ -200,20 +200,20 @@ Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both. The **Routes** module doesn't include **Projects** read.
+Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Departments** read, or it answers `403 "No shop access"`. Without **Projects** read, an order in a project is outside the key's read rows; a route has no project, so reading it needs none. The **Orders** module includes both.
 
-An id the caller can't reach is answered by each call in its own way: the order context answers `404 "Deliverable not found"`, the preview answers `403 "Access denied: 'update' not permitted on this deliverable"`, and the other concepts calls answer `400 "Deliverable \"<id>\" not found."`.
+An id the caller can't reach is answered by each call in its own way: the order context answers `404 "Deliverable not found"`, the preview answers `403 "Access denied: 'update' not permitted on this deliverable"`, and the other concepts calls answer `400 "Deliverable \"<id>\" not found"`.
 
 | Tool | Call | Permission | Refused with |
 | ---- | ---- | ---------- | ------------ |
-| `bswl_instantiate_order_from_route` | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` |
-| `bswl_preview_route_apply` | `GET /concepts/deliverables/{id}/apply-route/plan` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) | `403 "Action 'update' not allowed on deliverable"`; `403 "Access denied: 'update' not permitted on this deliverable"`, which a caller whose update is limited to some rows also gets for an id that doesn't exist; `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."`; `400 "\"<routeId>\" is not a route."` and `404 "Deliverable not found"` for a `routeId` on a node that has a route |
-| `bswl_apply_route_to_node` | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) and on the route (**Routes** read); **Projects** read | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
+| `bswl_instantiate_order_from_route` | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read); **Projects** read, to read the new order back in its project | `400 "Route \"<id>\" not found"`; `400 "Deliverable \"<id>\" is not a route"`; `400 "Due date \"<value>\" is not a valid date"`; `409 "A resource with these values already exists"` |
+| `bswl_preview_route_apply` | `GET /concepts/deliverables/{id}/apply-route/plan` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) | `403 "Action 'update' not allowed on deliverable"`; `403 "Access denied: 'update' not permitted on this deliverable"`, which a caller whose update is limited to some rows also gets for an id that doesn't exist; `400 "Deliverable \"<id>\" not found"`; `400 "Deliverable \"<id>\" has no route to apply"`; `400 "\"<routeId>\" is not a route"` and `404 "Deliverable not found"` for a `routeId` on a node that has a route |
+| `bswl_apply_route_to_node` | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) and on the route (**Routes** read); **Projects** read when the order is in a project | `400 "Deliverable \"<id>\" not found"`; `400 "A route can only be applied to an order, phase, or component (got <type>)"`; `400 "Route \"<id>\" not found"`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
 | `bswl_get_order_context` | `GET /concepts/orders/{id}/context` | `deliverable` read (**Orders** read) | `404 "Deliverable not found"` |
 
 {/* api-check: code 404 "Deliverable not found" -- packages/server/src/features/deliverable/methods/load-hierarchy.ts */}
 {/* api-check: code 400 "This route link would create a circular dependency" -- packages/server/src/features/deliverable/methods/validate-no-circular-linked-routes.ts */}
-{/* api-check: skip 404 "Order \"<id>\" not found." -- the read loads the order's tree first, which answers `404 "Deliverable not found"` for an id it can't find, so this later check is never reached */}
+{/* api-check: skip 404 "Order \"<id>\" not found" -- the read loads the order's tree first, which answers `404 "Deliverable not found"` for an id it can't find, so this later check is never reached */}
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 

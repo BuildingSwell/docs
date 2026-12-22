@@ -43,7 +43,7 @@ A draft is made by the app or by [`bswl_bind_import_workspace_table`](/mcp/tools
 
 ### A draft is private
 
-A draft belongs to the person who made it. Another caller gets `404 "Import draft not found."` for its id, whichever tool asks.
+A draft belongs to the person who made it. Another caller gets `404 "Import draft not found"` for its id, whichever tool asks.
 
 ### Draft writes save, only the commit writes
 
@@ -54,7 +54,7 @@ The seven draft writes change the draft's rows, destination or status and nothin
 `bswl_validate_import_draft` before `bswl_commit_import_draft`. A commit needs the validated revision to equal the current one, or it is refused:
 
 ```text
-409 "Validate and review the current draft before importing."
+409 "Validate and review the current draft before importing"
 ```
 
 ### Every change names the revision it was made on
@@ -87,7 +87,7 @@ Any error issue returns the draft in `review` and writes nothing. A writer refus
 ### A draft holds up to 1,000 rows
 
 ```text
-422 IMPORT_TOO_MANY_ROWS "This import exceeds 1000 rows."
+422 IMPORT_TOO_MANY_ROWS "This import exceeds 1000 rows"
 ```
 
 ### Rows are corrected in review
@@ -95,14 +95,14 @@ Any error issue returns the draft in `review` and writes nothing. A writer refus
 `bswl_patch_import_draft` edits rows only on a draft in `review`, and not in the same call that changes the destination or reopens collection:
 
 ```text
-400 "Change the destination or reopen collection before editing rows."
-400 "Process the sources before correcting rows."
-400 "Duplicate row identifiers."
-400 "Unknown import row."
-400 "A row cannot be edited and removed together."
+400 "Change the destination or reopen collection before editing rows"
+400 "Process the sources before correcting rows"
+400 "Duplicate row identifiers"
+400 "Unknown import row"
+400 "A row cannot be edited and removed together"
 ```
 
-`bswl_replace_import_draft_values`, `bswl_convert_import_draft_units`, `bswl_resolve_import_draft_conflicts` and `bswl_match_import_draft_materials` also change rows only on a draft in `review`. A committed or processing draft gets the 409s above first; a draft in any other state gets `400 "Process the sources before correcting rows."`.
+`bswl_replace_import_draft_values`, `bswl_convert_import_draft_units`, `bswl_resolve_import_draft_conflicts` and `bswl_match_import_draft_materials` also change rows only on a draft in `review`. A committed or processing draft gets the 409s above first; a draft in any other state gets `400 "Process the sources before correcting rows"`.
 
 A draft built from a workspace table keeps its destination. Changing it is refused, and you bind the table again with the new destination instead:
 
@@ -115,12 +115,12 @@ A draft built from a workspace table keeps its destination. Changing it is refus
 A destination must be one the caller can read and update, and for an order or a route its type must match. The import type needs create and update on its records. The `403 "<label> can't be imported here..."` below applies only when the type is off for the organization. When it is on and the caller lacks create or update on its records, the model refuses with its own `403 "Action '<action>' not allowed on <table>"`:
 
 ```text
-400 "Choose an accessible destination matching this import type."
-400 "Unknown import type."
-403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."
+400 "Choose an accessible destination matching this import type"
+400 "Unknown import type"
+403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"
 ```
 
-The destination and import type are checked when a patch sets or keeps a destination, and by `bswl_validate_import_draft`, `bswl_replace_import_draft_values`, `bswl_convert_import_draft_units`, `bswl_resolve_import_draft_conflicts`, `bswl_match_import_draft_materials`, `bswl_commit_import_draft` and `bswl_extract_import_draft`. A destination the caller can't read or update is refused with that module's own `403`. A draft with no import type or no destination yet is refused by the validating calls and by extract with `400 "Choose the import type and destination before processing."`.
+The destination and import type are checked when a patch sets or keeps a destination, and by `bswl_validate_import_draft`, `bswl_replace_import_draft_values`, `bswl_convert_import_draft_units`, `bswl_resolve_import_draft_conflicts`, `bswl_match_import_draft_materials`, `bswl_commit_import_draft` and `bswl_extract_import_draft`. A destination the caller can't read or update is refused with that module's own `403`. A draft with no import type or no destination yet is refused by the validating calls and by extract with `400 "Choose the import type and destination before processing"`.
 
 `<label>` is the import type's label, such as **Delivery lines**. `purchase-order` and `purchase-order-acknowledgment` exist only where Purchasing is on. A purchase order import creates no material.
 
@@ -144,7 +144,7 @@ Reads and queries one draft. It reads. It always asks for a page of rows, so it 
 | `offset` | integer, optional | Where the page starts. |
 | `limit` | integer 1 to 50, optional | Rows per page (25 when left out), or distinct values (50 when left out). |
 
-Refused with `404 "Import draft not found."` for a draft that isn't the caller's.
+Refused with `404 "Import draft not found"` for a draft that isn't the caller's.
 
 ### bswl_patch_import_draft
 
@@ -173,7 +173,7 @@ Replaces a value everywhere it appears in the draft, drops rows by a query, then
 | `replacements` | array of 1 to 50, optional | Each `{ field, from, to, rows? }`. `from` is the current value as `issueSummary` shows it, or `null` for every row where the field is empty. `to` is the new value, or `null` to clear it. `rows` limits it to up to 1,000 row ids, an `issueSummary` group's `rowIds`. |
 | `remove` | object, optional | `{ where }`: the `where` grammar of `bswl_get_import_draft`, at least one clause. Drops every matching row. |
 
-Refused with `400 "Send replacements, remove, or both."` when neither is sent, `400 "Unknown import row."` for a `rows` id the draft doesn't hold, `400 "Name the rows to set <header> on: pass the issueSummary group's rowIds as rows."` for a fill of the material column (`from` `null`) without `rows`, and the revision and status refusals in Rules.
+Refused with `400 "Send replacements, remove, or both"` when neither is sent, `400 "Unknown import row"` for a `rows` id the draft doesn't hold, `400 "Name the rows to set <header> on: pass the issueSummary group's rowIds as rows"` for a fill of the material column (`from` `null`) without `rows`, and the revision and status refusals in Rules.
 
 ### bswl_convert_import_draft_units
 
@@ -189,17 +189,17 @@ Converts rows to a unit of measure through their material's known factor, then r
 Refused with:
 
 ```text
-400 "Send rows or where, not both."
+400 "Send rows or where, not both"
 400 Unknown unit of measure "<unit>".
 422 IMPORT_NO_UNIT_FACTOR "<n> of the picked rows cannot be converted to <unit>: no known factor. Nothing was changed."
 ```
 
-A `422` carries `refused`, each picked row with its reason. All or nothing: one picked row with no known factor refuses the call. A draft with no unit and quantity fields is refused with `400 "This import has no unit and quantity to convert."`. Convert applies to `bom-line` drafts: a `delivery-line` draft keeps the unit the document printed and is refused with `400 "<label> keep the unit the document printed: a line in the material's purchase unit is imported as it is, and nothing here converts it."`, `<label>` being **Delivery lines**.
+A `422` carries `refused`, each picked row with its reason. All or nothing: one picked row with no known factor refuses the call. A draft with no unit and quantity fields is refused with `400 "This import has no unit and quantity to convert"`. Convert applies to `bom-line` drafts: a `delivery-line` draft keeps the unit the document printed and is refused with `400 "<label> keep the unit the document printed: a line in the material's purchase unit is imported as it is, and nothing here converts it"`, `<label>` being **Delivery lines**.
 
-{/* api-check: code 400 "Name the rows to set <header> on: pass the issueSummary group's rowIds as rows." -- packages/server/src/features/import-draft/review.ts */}
+{/* api-check: code 400 "Name the rows to set <header> on: pass the issueSummary group's rowIds as rows" -- packages/server/src/features/import-draft/review.ts */}
 {/* api-check: code 409 "Import validation changed. Revalidate the draft before retrying." -- packages/server/src/features/import-draft/service.ts */}
-{/* api-check: code 400 "This import has no unit and quantity to convert." -- packages/server/src/features/import-draft/review.ts */}
-{/* api-check: code 400 "<label> keep the unit the document printed: a line in the material's purchase unit is imported as it is, and nothing here converts it." -- packages/server/src/features/import-draft/review.ts */}
+{/* api-check: code 400 "This import has no unit and quantity to convert" -- packages/server/src/features/import-draft/review.ts */}
+{/* api-check: code 400 "<label> keep the unit the document printed: a line in the material's purchase unit is imported as it is, and nothing here converts it" -- packages/server/src/features/import-draft/review.ts */}
 {/* api-check: code 422 "<n> of the picked rows cannot be converted to <unit>: no known factor. Nothing was changed." -- packages/server/src/features/import-draft/review.ts */}
 
 ### bswl_resolve_import_draft_conflicts
@@ -247,17 +247,17 @@ Reads the draft's documents into the import's own lines (SKU, name, quantity, un
 Refused at once with:
 
 ```text
-400 "Add files before processing."
-409 "Reopen collection before processing these sources again."
+400 "Add files before processing"
+409 "Reopen collection before processing these sources again"
 422 "This import was built from a document workspace table, so its rows are already read and cited. Re-reading the files would discard them. Derive or edit the table in the workspace and bind it again instead."
 ```
 
-and with the revision, status and destination refusals in Rules. An import type and destination are required first: `400 "Choose the import type and destination before processing."`.
+and with the revision, status and destination refusals in Rules. An import type and destination are required first: `400 "Choose the import type and destination before processing"`.
 
 When you send `documents`, the server checks them before it queues the read, so each is refused at once:
 
 ```text
-400 "This import has no document <n>: it has <m>."
+400 "This import has no document <n>: it has <m>"
 422 IMPORT_KIND_UNSUPPORTED "This reads as <kind>, which this import doesn't take: it takes <kinds>. Open it in the assistant to work with it."
 422 IMPORT_KIND_UNSUPPORTED "This document isn't one this import reads: it takes <kinds>. Open it in the assistant to work with it."
 422 IMPORT_KIND_UNSUPPORTED "None of these files is a document this import reads: it takes <kinds>. Open them in the assistant to work with them."
@@ -266,11 +266,11 @@ When you send `documents`, the server checks them before it queues the read, so 
 
 What the files hold is otherwise judged after the call answers, so with `documents` left out a draft whose files are all of a kind the import doesn't take is not refused by this call. The draft records it: read it with `bswl_get_import_draft` and look at `status` (`needs_mapping` or `failed`), `error` and `errorCode` (`IMPORT_KIND_UNSUPPORTED` for a kind the import doesn't take).
 
-{/* api-check: code 400 "Add files before processing." -- packages/server/src/features/import-draft/prepare.ts */}
-{/* api-check: code 409 "Reopen collection before processing these sources again." -- packages/server/src/features/import-draft/prepare.ts */}
+{/* api-check: code 400 "Add files before processing" -- packages/server/src/features/import-draft/prepare.ts */}
+{/* api-check: code 409 "Reopen collection before processing these sources again" -- packages/server/src/features/import-draft/prepare.ts */}
 {/* api-check: code 422 "This import was built from a document workspace table, so its rows are already read and cited. Re-reading the files would discard them. Derive or edit the table in the workspace and bind it again instead." -- packages/server/src/features/import-draft/prepare.ts */}
-{/* api-check: code 400 "This import has no document <n>: it has <m>." -- packages/server/src/features/import-extract/extract.ts */}
-{/* api-check: code 400 "Choose the import type and destination before processing." -- packages/server/src/features/import-draft/validate.ts */}
+{/* api-check: code 400 "This import has no document <n>: it has <m>" -- packages/server/src/features/import-extract/extract.ts */}
+{/* api-check: code 400 "Choose the import type and destination before processing" -- packages/server/src/features/import-draft/validate.ts */}
 
 ### bswl_validate_import_draft
 
@@ -291,15 +291,15 @@ Commits the exact validated revision into the draft's destination. It writes rec
 | `draftId`, `expectedRevision` | required | The draft and the validated revision. |
 | `applyConfirmedDate` | boolean, optional | Also records the one date the vendor's document confirms as the delivery's confirmed arrival. Send it only when a person agreed. |
 
-Refused with the validation, revision-conflict and row refusals in Rules, with the import type refusal `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."`, and with:
+Refused with the validation, revision-conflict and row refusals in Rules, with the import type refusal `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"`, and with:
 
 ```text
-400 "This import has no confirmed date to apply: the document confirms none, or the delivery already has it."
+400 "This import has no confirmed date to apply: the document confirms none, or the delivery already has it"
 409 "Another import changed these records. Reload and validate this draft before retrying."
 409 "Import validation changed. Revalidate the draft before retrying."
 ```
 
-{/* api-check: code 400 "This import has no confirmed date to apply: the document confirms none, or the delivery already has it." -- packages/server/src/features/import-draft/service.ts */}
+{/* api-check: code 400 "This import has no confirmed date to apply: the document confirms none, or the delivery already has it" -- packages/server/src/features/import-draft/service.ts */}
 
 ## Common tasks
 
@@ -392,22 +392,22 @@ Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every call on a draft is limited to the draft's creator, and a draft read or change by anyone else answers `404 "Import draft not found."`. The import routes ask for no module permission of their own, but the calls that check the draft's import type and destination (patch with a destination, validate, replace, convert, resolve, match, extract and commit) need create and update on the import type's records and read and update on the destination's. They refuse with the `403` and `400` below, or with the destination module's own `403`. The refusals in Rules apply to every write row.
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every call on a draft is limited to the draft's creator, and a draft read or change by anyone else answers `404 "Import draft not found"`. The import routes ask for no module permission of their own, but the calls that check the draft's import type and destination (patch with a destination, validate, replace, convert, resolve, match, extract and commit) need create and update on the import type's records and read and update on the destination's. They refuse with the `403` and `400` below, or with the destination module's own `403`. The refusals in Rules apply to every write row.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_get_import_draft` | `GET /import-draft/{id}` with the row query and `wait` | the draft's creator | `404 "Import draft not found."` |
-| `bswl_patch_import_draft` | `PATCH /import-draft/{id}` | the draft's creator; the import type's create and update; the destination's read and update | `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `422 IMPORT_TOO_MANY_ROWS "This import exceeds 1000 rows."`; `400 "Change the destination or reopen collection before editing rows."`; `400 "Process the sources before correcting rows."`; `404 "Import draft not found."`; the next two apply only once an import type is chosen, with its destination unless the type takes none (`purchase-order` and `purchase-order-acknowledgment`): `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type."` |
-| `bswl_replace_import_draft_values` | `POST /import-draft/{id}/replace-values` | the draft's creator; the import type's create and update; the destination's read and update | `400 "Send replacements, remove, or both."`; `400 "Unknown import row."`; `400 "Name the rows to set <header> on: pass the issueSummary group's rowIds as rows."`; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `400 "Process the sources before correcting rows."`; `404 "Import draft not found."`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type."` |
-| `bswl_convert_import_draft_units` | `POST /import-draft/{id}/convert-units` | the draft's creator; the import type's create and update; the destination's read and update | `400 "Send rows or where, not both."`; `400 Unknown unit of measure "<unit>".`; `422 IMPORT_NO_UNIT_FACTOR`; `400` for a `delivery-line` draft: it keeps the unit the document printed; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `400 "Process the sources before correcting rows."`; `404 "Import draft not found."`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type."` |
-| `bswl_resolve_import_draft_conflicts` | `POST /import-draft/{id}/resolve-conflicts` | the draft's creator; the import type's create and update; the destination's read and update | `400` for a field with no `keep-first` fix; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `400 "Process the sources before correcting rows."`; `404 "Import draft not found."`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type."` |
-| `bswl_match_import_draft_materials` | `POST /import-draft/{id}/match-materials` | the draft's creator; the import type's create and update; the destination's read and update | `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `400 "Process the sources before correcting rows."`; `404 "Import draft not found."`; the next two apply only when the match changes rows: `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type."` |
+| `bswl_get_import_draft` | `GET /import-draft/{id}` with the row query and `wait` | the draft's creator | `404 "Import draft not found"` |
+| `bswl_patch_import_draft` | `PATCH /import-draft/{id}` | the draft's creator; the import type's create and update; the destination's read and update | `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `422 IMPORT_TOO_MANY_ROWS "This import exceeds 1000 rows"`; `400 "Change the destination or reopen collection before editing rows"`; `400 "Process the sources before correcting rows"`; `404 "Import draft not found"`; the next two apply only once an import type is chosen, with its destination unless the type takes none (`purchase-order` and `purchase-order-acknowledgment`): `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type"` |
+| `bswl_replace_import_draft_values` | `POST /import-draft/{id}/replace-values` | the draft's creator; the import type's create and update; the destination's read and update | `400 "Send replacements, remove, or both"`; `400 "Unknown import row"`; `400 "Name the rows to set <header> on: pass the issueSummary group's rowIds as rows"`; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `400 "Process the sources before correcting rows"`; `404 "Import draft not found"`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type"` |
+| `bswl_convert_import_draft_units` | `POST /import-draft/{id}/convert-units` | the draft's creator; the import type's create and update; the destination's read and update | `400 "Send rows or where, not both"`; `400 Unknown unit of measure "<unit>".`; `422 IMPORT_NO_UNIT_FACTOR`; `400` for a `delivery-line` draft: it keeps the unit the document printed; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `400 "Process the sources before correcting rows"`; `404 "Import draft not found"`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type"` |
+| `bswl_resolve_import_draft_conflicts` | `POST /import-draft/{id}/resolve-conflicts` | the draft's creator; the import type's create and update; the destination's read and update | `400` for a field with no `keep-first` fix; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `400 "Process the sources before correcting rows"`; `404 "Import draft not found"`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type"` |
+| `bswl_match_import_draft_materials` | `POST /import-draft/{id}/match-materials` | the draft's creator; the import type's create and update; the destination's read and update | `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `400 "Process the sources before correcting rows"`; `404 "Import draft not found"`; the next two apply only when the match changes rows: `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type"` |
 | `bswl_list_unit_measures` | `POST /unit-measure/query` with `isArchived eq false` | `unit_measure` read (**Units** or **Materials** read) | the read's own refusal in `error` |
-| `bswl_extract_import_draft` | `POST /import-draft/{id}/extract` | the draft's creator; the import type's create and update; the destination's read and update | `400 "Add files before processing."`; `400 "Choose the import type and destination before processing."`; `409 "Reopen collection before processing these sources again."`; `422` for a draft built from a workspace table; with `documents`: `400 "This import has no document <n>: it has <m>."`, `422 IMPORT_KIND_UNSUPPORTED` (three texts, listed under `bswl_extract_import_draft`) and `409 IMPORT_DOCUMENTS_STALE "These files changed since they were classified. Read the draft again for what each file is."`; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type."`; `404 "Import draft not found."` |
-| `bswl_validate_import_draft` | `POST /import-draft/{id}/validate` | the draft's creator; the import type's create and update; the destination's read and update | `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `404 "Import draft not found."`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type."` |
-| `bswl_commit_import_draft` | `POST /import-draft/{id}/commit` | the draft's creator; the import type's create and update; the destination's read and update | `409 "Validate and review the current draft before importing."`; `409 "Import validation changed. Revalidate the draft before retrying."`; `409 IMPORT_REVISION_CONFLICT "This import changed since it was reviewed: a line it updates, or one it adds, changed in the destination. Review the updated import, then import again."`; `400 "Row <n>: <message>"`; `404 "Import draft not found."`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them."` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type."` |
+| `bswl_extract_import_draft` | `POST /import-draft/{id}/extract` | the draft's creator; the import type's create and update; the destination's read and update | `400 "Add files before processing"`; `400 "Choose the import type and destination before processing"`; `409 "Reopen collection before processing these sources again"`; `422` for a draft built from a workspace table; with `documents`: `400 "This import has no document <n>: it has <m>"`, `422 IMPORT_KIND_UNSUPPORTED` (three texts, listed under `bswl_extract_import_draft`) and `409 IMPORT_DOCUMENTS_STALE "These files changed since they were classified. Read the draft again for what each file is."`; `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type"`; `404 "Import draft not found"` |
+| `bswl_validate_import_draft` | `POST /import-draft/{id}/validate` | the draft's creator; the import type's create and update; the destination's read and update | `409 IMPORT_REVISION_CONFLICT "This import changed. Reload it and review the latest version."`; `409 "This import was already committed. Start a new import."`; `409 "This import is processing. Wait for it to finish."`; `404 "Import draft not found"`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type"` |
+| `bswl_commit_import_draft` | `POST /import-draft/{id}/commit` | the draft's creator; the import type's create and update; the destination's read and update | `409 "Validate and review the current draft before importing"`; `409 "Import validation changed. Revalidate the draft before retrying."`; `409 IMPORT_REVISION_CONFLICT "This import changed since it was reviewed: a line it updates, or one it adds, changed in the destination. Review the updated import, then import again."`; `400 "Row <n>: <message>"`; `404 "Import draft not found"`; `403 "<label> can't be imported here: the organization doesn't have it turned on, or you can't create and update them"` when the type is off for the organization, otherwise the model's own `403` for the missing create or update; `400 "Choose an accessible destination matching this import type"` |
 
-{/* api-check: skip 403 "Access denied to unit_measure"; 400 "A value in the request has the wrong format."; 400 "The request referenced an unknown field in its filter or sort." -- the unit read's refusal comes back as the tool's `error`, the row's "the read's own refusal" */}
+{/* api-check: skip 403 "Access denied to unit_measure"; 400 "A value in the request has the wrong format"; 400 "The request referenced an unknown field in its filter or sort" -- the unit read's refusal comes back as the tool's `error`, the row's "the read's own refusal" */}
 
 ## Related
 

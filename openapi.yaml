@@ -319,7 +319,7 @@ paths:
       - Projects
       summary: Upsert many projects
       description: |-
-        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`. A row without an `id` is refused with `400 "Exactly one of shopId or projectId is required."`.
+        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`. A row without an `id` is refused with `400 "Every project in a bulk upsert needs its id"`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -413,7 +413,7 @@ paths:
       - Projects
       summary: Upsert a project
       description: |-
-        Insert the project, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a project that exists, send its stored `identifier` with `name`: without it the call answers `500`.
+        Insert the project, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a project that exists, leave `identifier` out and the stored one is kept.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -647,7 +647,7 @@ paths:
 
         The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
 
-        A rename to a name another stage of the department has gives no `409` here: it fails with `500` and changes no stage. `PATCH /stage/{id}` answers `409 "Stage with that name already exists."` for the same clash.
+        A rename to a name another stage of the department has answers `409 "Stage with that name already exists"` and changes no stage, as `PATCH /stage/{id}` does.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -1486,7 +1486,7 @@ paths:
       - Deliverables
       summary: Upsert a deliverable
       description: |-
-        Insert the deliverable, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a deliverable that exists, send its stored `identifier`: without it the call answers `500`.
+        Insert the deliverable, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a deliverable that exists, leave `identifier` out and the stored one is kept.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -1856,7 +1856,7 @@ paths:
       - Deliverables
       summary: Preview or apply a route on a node
       description: |-
-        Apply a route again to an `order`, `phase` or `component`. Send `dryRun: true` to preview: the answer counts what each mode (`append`, `merge`, `replace`) would do and carries a `stateToken`. With `detail: true` and a `mode` it returns that mode's full plan. To commit, send the `mode` and the `stateToken` from the preview; a commit without a `stateToken` is refused with "Preview the apply first." `routeId` defaults to the node's own route. Needs `deliverable` update.
+        Apply a route again to an `order`, `phase` or `component`. Send `dryRun: true` to preview: the answer counts what each mode (`append`, `merge`, `replace`) would do and carries a `stateToken`. With `detail: true` and a `mode` it returns that mode's full plan. To commit, send the `mode` and the `stateToken` from the preview; a commit without a `stateToken` is refused with "Preview the apply first" `routeId` defaults to the node's own route. Needs `deliverable` update.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -2034,7 +2034,7 @@ paths:
                   items:
                     type: string
                     format: uuid
-                  description: Nodes to preview. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time."`.
+                  description: Nodes to preview. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time"`.
       responses:
         '200':
           description: One row per usable target, and the targets left out.
@@ -2091,7 +2091,7 @@ paths:
       - Deliverables
       summary: Apply a route to many nodes
       description: |-
-        Queue a run that applies a route to the picked nodes, order by order, in the background. Send each order's `stateToken` from `POST /deliverable/routes/{routeId}/apply-preview`; an order that changed since its token is recorded as failed. Needs a signed-in user: an integration (connector) key, or a call with no user, is refused `403 "Applying a route to orders needs a signed-in user."`. An ordinary API key works. Needs `deliverable` update on the route.
+        Queue a run that applies a route to the picked nodes, order by order, in the background. Send each order's `stateToken` from `POST /deliverable/routes/{routeId}/apply-preview`; an order that changed since its token is recorded as failed. Needs a signed-in user: an integration (connector) key, or a call with no user, is refused `403 "Applying a route to orders needs a signed-in user"`. An ordinary API key works. Needs `deliverable` update on the route.
       parameters:
       - name: routeId
         in: path
@@ -2118,7 +2118,7 @@ paths:
                   items:
                     type: string
                     format: uuid
-                  description: Nodes to apply the route to. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time."`.
+                  description: Nodes to apply the route to. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time"`.
                 mode:
                   type: string
                   enum:
@@ -2910,7 +2910,7 @@ paths:
       tags:
       - Work sessions
       summary: Update a work session
-      description: Change one work session. Only the fields you send are touched.
+      description: 'Change one work session. Only the fields you send are touched. An `endDate` before the start is refused with `400 "A session can''t end before it starts"`. `"metadata": null` clears the metadata to `{}`.'
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -4245,7 +4245,7 @@ paths:
       - QC
       summary: List QC templates, latest published version of each
       description: |-
-        One row per template: its latest published version. A template with no published version is left out, and so is an archived one unless `includeArchived=true`. Supports pagination, `search` on `name`, and filters on the version's fields. `select` may name columns only, otherwise `400 "by-template selects columns only."`.
+        One row per template: its latest published version. A template with no published version is left out, and so is an archived one unless `includeArchived=true`. Supports pagination, `search` on `name`, and filters on the version's fields. `select` may name columns only, otherwise `400 "by-template selects columns only"`.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'
@@ -4625,7 +4625,7 @@ paths:
       description: |-
         Insert or update many people in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
 
-        The body takes no `skillIds` or `shiftIds`: a row that sends either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert."`. Set them with `POST /worker` or `PATCH /worker/{id}`.
+        The body takes no `skillIds` or `shiftIds`: a row that sends either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert"`. Set them with `POST /worker` or `PATCH /worker/{id}`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -4721,7 +4721,7 @@ paths:
       description: |-
         Insert the person, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
 
-        The body takes no `skillIds` or `shiftIds`: sending either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert."`. Set them with `POST /worker` or `PATCH /worker/{id}`.
+        The body takes no `skillIds` or `shiftIds`: sending either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert"`. Set them with `POST /worker` or `PATCH /worker/{id}`.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -7951,7 +7951,7 @@ paths:
       description: |-
         Send the invitation email again. Useful when the first one was missed and `appUser.status` is still `pending`.
 
-        The email goes out from a background task, so the call answers `202` with the id of that task. An id that is not a member of your organization is refused with `404 "Member not found in organization."`, and a user with no invitation with `404 "User invitation not found."`. A deactivated user is refused with `400 "This user is deactivated. Reactivate them to resend the invitation."`.
+        The email goes out from a background task, so the call answers `202` with the id of that task. An id that is not a member of your organization is refused with `404 "Member not found in organization"`, and a user with no invitation with `404 "User invitation not found"`. A deactivated user is refused with `400 "This user is deactivated. Reactivate them to resend the invitation."`.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -8311,7 +8311,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConceptCompact'
         '400':
-          description: 'The body breaks the grammar or a `data` rule, or `parentId` names a record that is missing or that you can''t read: `400 "Parent deliverable \"<id>\" not found."`.'
+          description: 'The body breaks the grammar or a `data` rule, or `parentId` names a record that is missing or that you can''t read: `400 "Parent deliverable \"<id>\" not found"`.'
           content:
             application/json:
               schema:
@@ -8334,7 +8334,7 @@ paths:
       description: |-
         Change a node's `name`, `costCode`, or `data` with the same per-concept validation the create endpoint applies.
 
-        An id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found."`, not `404`.
+        An id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found"`, not `404`.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -8381,7 +8381,7 @@ paths:
       description: |-
         Build a new order for a project by applying a route, which brings the route's whole structure with it. This is the normal way to start work that follows a standard process.
 
-        A `routeId` that doesn't exist, or that you can't read, is refused with `400 "Route \"<id>\" not found."`, not `404`.
+        A `routeId` that doesn't exist, or that you can't read, is refused with `400 "Route \"<id>\" not found"`, not `404`.
       requestBody:
         required: true
         content:
@@ -8458,7 +8458,7 @@ paths:
 
         Routes compose recursively and are cycle-protected. A route scoped to a department overrides the target's department.
 
-        A node id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found."`, and a `routeId` that names no route with `400 "Route \"<id>\" not found."`. Neither is a `404`.
+        A node id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found"`, and a `routeId` that names no route with `400 "Route \"<id>\" not found"`. Neither is a `404`.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -8507,7 +8507,7 @@ paths:
       - Concepts
       summary: Plan a route apply
       description: |-
-        Say what applying a route to a node would do in each mode, and give the `stateToken` that `POST /concepts/deliverables/{id}/apply-route` takes. `routeId` defaults to the node's own route. A node with no route answers `hasRoute: false`, `stateToken: null`, `byMode: null` and empty `archivedNames` lists when you send `routeId`, and `400 "Deliverable \"<id>\" has no route to apply."` when you don't. Needs `deliverable` update.
+        Say what applying a route to a node would do in each mode, and give the `stateToken` that `POST /concepts/deliverables/{id}/apply-route` takes. `routeId` defaults to the node's own route. A node with no route answers `hasRoute: false`, `stateToken: null`, `byMode: null` and empty `archivedNames` lists when you send `routeId`, and `400 "Deliverable \"<id>\" has no route to apply"` when you don't. Needs `deliverable` update.
       parameters:
       - $ref: '#/components/parameters/id'
       - name: routeId
@@ -12630,7 +12630,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: "Assigns part of one line to an order, a project or stock. Send one assignment: a list is refused with 400 \"Change a purchase order line's assignments one at a time.\""
+      description: "Assigns part of one line to an order, a project or stock. Send one assignment: a list is refused with 400 \"Change a purchase order line's assignments one at a time\""
       requestBody:
         required: true
         content:
@@ -19011,7 +19011,7 @@ paths:
       - Deliveries
       summary: Read delivery cargo-plan
       description: |-
-        Reads one delivery's cargo plan. Needs delivery read. An archived delivery, or one the caller can't reach, answers 404 "Delivery not found."
+        Reads one delivery's cargo plan. Needs delivery read. An archived delivery, or one the caller can't reach, answers 404 "Delivery not found"
       responses:
         '200':
           description: Successful response.
@@ -20256,7 +20256,7 @@ paths:
     delete: {"tags":["QC"],"summary":"Remove a link","description":"Removes a link that touches this entry, and works out both ends' chains again. Needs **Form Entries** update on this entry, read on the other end, and **Linked forms and closure** on.","parameters":[{"name":"entryId","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"The QC inspection set (entry) id."},{"name":"linkId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Removed.","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"type":"boolean"}}}}}},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /qc-inspection:
     get: {"tags":["QC"],"summary":"List an entry's inspections","description":"Reads the inspections of one entry, by `qcInspectionSetV2Id`. This replaces the standard list: it takes no other filters and answers every readable inspection of the entry. Needs **Form Entries** read or **Form Entry Records** read.","parameters":[{"name":"qcInspectionSetV2Id","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The entry's inspections.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspections":{"type":"array","items":{"$ref":"#/components/schemas/QCInspection"}}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
-    post: {"tags":["QC"],"summary":"Add an inspection to an entry","description":"Adds another inspection to an entry. The caller must be able to see the entry. Needs **Form Entries** create.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["qcTemplateVersionId","quantity"],"properties":{"qcTemplateVersionId":{"type":"string","format":"uuid","description":"A published version of the entry's template."},"qcInspectionSetV2Id":{"type":"string","format":"uuid","description":"The entry the inspection belongs to."},"quantity":{"type":"integer","description":"A whole number. A fraction such as `1.5` fails with `500`. `0` and negative numbers are stored as sent."}}}}}},"responses":{"201":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    post: {"tags":["QC"],"summary":"Add an inspection to an entry","description":"Adds another inspection to an entry. The caller must be able to see the entry. Needs **Form Entries** create.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["qcTemplateVersionId","quantity"],"properties":{"qcTemplateVersionId":{"type":"string","format":"uuid","description":"A published version of the entry's template."},"qcInspectionSetV2Id":{"type":"string","format":"uuid","description":"The entry the inspection belongs to."},"quantity":{"type":"integer","description":"A whole number of 1 or more. A fraction such as `1.5`, `0` or a negative number fails with `400`."}}}}}},"responses":{"201":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /qc-inspection/count:
     get: {"tags":["QC"],"summary":"Count QC inspections","description":"Count the QC inspections matching your filters.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
     post: {"tags":["QC"],"summary":"Count QC inspections (POST)","description":"Same as `GET /qc-inspection/count`, with the filters in the request body. Use this when your filter is too long for a URL.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
@@ -20266,40 +20266,40 @@ paths:
     post: {"tags":["QC"],"summary":"Group and count QC inspections","description":"Group QC inspections by one or more fields and count each group. Takes the same filters as `POST /qc-inspection/query`. Needs **Form Entries** read or **Form Entry Records** read.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
   /qc-inspection/{id}:
     get: {"tags":["QC"],"summary":"Get a QC inspection","description":"Fetch one inspection by id. Needs **Form Entries** read or **Form Entry Records** read.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
-    patch: {"tags":["QC"],"summary":"Save an inspection","description":"Saves answers, comment, quantity, a Pass/Fail result or a submit. A save carrying `passed` records the saving person as reviewer. A save carrying `submittedAt` records the time of the save. A recorded Pass/Fail can't be cleared. Needs **Form Entries** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"passed":{"type":"boolean"},"answers":{"type":"array","items":{"$ref":"#/components/schemas/QCAnswer"}},"comment":{"type":"string"},"qcTemplateVersionId":{"type":"string","format":"uuid"},"reason":{"type":"string","nullable":true},"quantity":{"type":"integer","description":"A whole number. A fraction such as `1.5` fails with `500`. `0` and negative numbers are stored as sent."},"submittedAt":{"type":"string","format":"date-time","description":"Any datetime signals that the inspection is submitted now. The server stores the time of the save."},"locationCapture":{"type":"object","additionalProperties":true},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    patch: {"tags":["QC"],"summary":"Save an inspection","description":"Saves answers, comment, quantity, a Pass/Fail result or a submit. A save carrying `passed` records the saving person as reviewer. A save carrying `submittedAt` records the time of the save. A recorded Pass/Fail can't be cleared. Needs **Form Entries** update.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"passed":{"type":"boolean"},"answers":{"type":"array","items":{"$ref":"#/components/schemas/QCAnswer"}},"comment":{"type":"string"},"qcTemplateVersionId":{"type":"string","format":"uuid"},"reason":{"type":"string","nullable":true},"quantity":{"type":"integer","description":"A whole number of 1 or more. A fraction such as `1.5`, `0` or a negative number fails with `400`."},"submittedAt":{"type":"string","format":"date-time","description":"Any datetime signals that the inspection is submitted now. The server stores the time of the save."},"locationCapture":{"type":"object","additionalProperties":true},"originInteractionId":{"type":"string","format":"uuid"}}}}}},"responses":{"200":{"description":"The inspection.","content":{"application/json":{"schema":{"type":"object","properties":{"qcInspection":{"$ref":"#/components/schemas/QCInspection"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
     delete: {"tags":["QC"],"summary":"Delete an inspection","description":"Deletes the inspection and gives its quantity back to the QC step's pending pool. Refused on an approved entry, on an entry waiting for approval and on an inspection that carries approval signatures. A recorded Pass/Fail result is deleted only by an approver of its entry. Needs **Form Entries** delete.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"204":{"description":"Deleted. The response has no body."},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /form-schedules:
-    get: {"tags":["QC"],"summary":"List form schedules","description":"List and filter form schedules. Supports pagination, sorting, field selection, search and filters. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"$ref":"#/components/parameters/page"},{"$ref":"#/components/parameters/pageSize"},{"$ref":"#/components/parameters/orderBy"},{"$ref":"#/components/parameters/select"},{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"A page of form schedules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"429":{"$ref":"#/components/responses/RateLimited"}}}
-    post: {"tags":["QC"],"summary":"Save a schedule","description":"Saves a schedule and works out its first date. Send the cadence only as a `preset`: the server derives the stored rule, the clock and the first date. Needs **Form Schedules** create and **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleBody"}}}},"responses":{"201":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    get: {"tags":["QC"],"summary":"List form schedules","description":"List and filter form schedules. Supports pagination, sorting, field selection, search and filters. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"$ref":"#/components/parameters/page"},{"$ref":"#/components/parameters/pageSize"},{"$ref":"#/components/parameters/orderBy"},{"$ref":"#/components/parameters/select"},{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"A page of form schedules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"429":{"$ref":"#/components/responses/RateLimited"}}}
+    post: {"tags":["QC"],"summary":"Save a schedule","description":"Saves a schedule and works out its first date. Send the cadence only as a `preset`: the server derives the stored rule, the clock and the first date. Needs **Form Schedules** create and **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleBody"}}}},"responses":{"201":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /form-schedules/count:
-    get: {"tags":["QC"],"summary":"Count form schedules","description":"Count the form schedules matching your filters. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
-    post: {"tags":["QC"],"summary":"Count form schedules (POST)","description":"Same as `GET /form-schedules/count`, with the filters in the request body. Use this when your filter is too long for a URL. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+    get: {"tags":["QC"],"summary":"Count form schedules","description":"Count the form schedules matching your filters. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    post: {"tags":["QC"],"summary":"Count form schedules (POST)","description":"Same as `GET /form-schedules/count`, with the filters in the request body. Use this when your filter is too long for a URL. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
   /form-schedules/query:
-    post: {"tags":["QC"],"summary":"Query form schedules","description":"Same as `GET /form-schedules`, with the query in the request body. Use this when your filter or `select` list is too long for a URL. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","responses":{"200":{"description":"A page of form schedules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+    post: {"tags":["QC"],"summary":"Query form schedules","description":"Same as `GET /form-schedules`, with the query in the request body. Use this when your filter or `select` list is too long for a URL. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","responses":{"200":{"description":"A page of form schedules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
   /form-schedules/group-and-count:
-    post: {"tags":["QC"],"summary":"Group and count form schedules","description":"Group form schedules by one or more fields and count each group. Accepts the same filters as the list endpoint. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    post: {"tags":["QC"],"summary":"Group and count form schedules","description":"Group form schedules by one or more fields and count each group. Accepts the same filters as the list endpoint. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
   /form-schedules/{id}:
-    get: {"tags":["QC"],"summary":"Get a form schedule","description":"Fetch one schedule by id. Needs **Form Schedules** read. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
-    put: {"tags":["QC"],"summary":"Replace a schedule","description":"Replaces the whole configuration with the same body as the create. A save that keeps the cadence, start, clock and mode keeps the next date. Needs **Form Schedules** update. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleBody"}}}},"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
-    delete: {"tags":["QC"],"summary":"Delete a schedule","description":"Deletes the schedule. Forms it already raised stay. Needs **Form Schedules** delete. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The deleted schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    get: {"tags":["QC"],"summary":"Get a form schedule","description":"Fetch one schedule by id. Needs **Form Schedules** read. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    put: {"tags":["QC"],"summary":"Replace a schedule","description":"Replaces the whole configuration with the same body as the create. A save that keeps the cadence, start, clock and mode keeps the next date. Needs **Form Schedules** update. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormScheduleBody"}}}},"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    delete: {"tags":["QC"],"summary":"Delete a schedule","description":"Deletes the schedule. Forms it already raised stay. Needs **Form Schedules** delete. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The deleted schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /form-schedules/{id}/pause:
-    post: {"tags":["QC"],"summary":"Pause a schedule","description":"A paused schedule raises nothing and has no next date. `pausedReason` is `manual`. Needs **Form Schedules** update. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    post: {"tags":["QC"],"summary":"Pause a schedule","description":"A paused schedule raises nothing and has no next date. `pausedReason` is `manual`. Needs **Form Schedules** update. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /form-schedules/{id}/resume:
-    post: {"tags":["QC"],"summary":"Resume a schedule","description":"Works out the next date afresh. Needs **Form Schedules** update. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    post: {"tags":["QC"],"summary":"Resume a schedule","description":"Works out the next date afresh. Needs **Form Schedules** update. Needs **Scheduled forms** on for the organization; without it every `/form-schedules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The schedule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormSchedule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /form-followup-rules:
-    get: {"tags":["QC"],"summary":"List form follow-up rules","description":"List and filter form follow-up rules. Supports pagination, sorting, field selection, search and filters. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"$ref":"#/components/parameters/page"},{"$ref":"#/components/parameters/pageSize"},{"$ref":"#/components/parameters/orderBy"},{"$ref":"#/components/parameters/select"},{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"A page of form follow-up rules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"429":{"$ref":"#/components/responses/RateLimited"}}}
-    post: {"tags":["QC"],"summary":"Save a follow-up rule","description":"Saves a rule: filling the source template raises the target template `offsetDays` after the form is finished. Needs **Form Follow-ups** create and **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleBody"}}}},"responses":{"201":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    get: {"tags":["QC"],"summary":"List form follow-up rules","description":"List and filter form follow-up rules. Supports pagination, sorting, field selection, search and filters. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"$ref":"#/components/parameters/page"},{"$ref":"#/components/parameters/pageSize"},{"$ref":"#/components/parameters/orderBy"},{"$ref":"#/components/parameters/select"},{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"A page of form follow-up rules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"429":{"$ref":"#/components/responses/RateLimited"}}}
+    post: {"tags":["QC"],"summary":"Save a follow-up rule","description":"Saves a rule: filling the source template raises the target template `offsetDays` after the form is finished. Needs **Form Follow-ups** create and **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleBody"}}}},"responses":{"201":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"409":{"$ref":"#/components/responses/Conflict"}}}
   /form-followup-rules/count:
-    get: {"tags":["QC"],"summary":"Count form follow-up rules","description":"Count the form follow-up rules matching your filters. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
-    post: {"tags":["QC"],"summary":"Count form follow-up rules (POST)","description":"Same as `GET /form-followup-rules/count`, with the filters in the request body. Use this when your filter is too long for a URL. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+    get: {"tags":["QC"],"summary":"Count form follow-up rules","description":"Count the form follow-up rules matching your filters. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"$ref":"#/components/parameters/search"},{"$ref":"#/components/parameters/filter"}],"responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    post: {"tags":["QC"],"summary":"Count form follow-up rules (POST)","description":"Same as `GET /form-followup-rules/count`, with the filters in the request body. Use this when your filter is too long for a URL. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","responses":{"200":{"description":"The matching count.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
   /form-followup-rules/query:
-    post: {"tags":["QC"],"summary":"Query form follow-up rules","description":"Same as `GET /form-followup-rules`, with the query in the request body. Use this when your filter or `select` list is too long for a URL. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","responses":{"200":{"description":"A page of form follow-up rules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
+    post: {"tags":["QC"],"summary":"Query form follow-up rules","description":"Same as `GET /form-followup-rules`, with the query in the request body. Use this when your filter or `select` list is too long for a URL. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","responses":{"200":{"description":"A page of form follow-up rules.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleListResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}},"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/QueryBody"}}}}}
   /form-followup-rules/group-and-count:
-    post: {"tags":["QC"],"summary":"Group and count form follow-up rules","description":"Group form follow-up rules by one or more fields and count each group. Accepts the same filters as the list endpoint. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
+    post: {"tags":["QC"],"summary":"Group and count form follow-up rules","description":"Group form follow-up rules by one or more fields and count each group. Accepts the same filters as the list endpoint. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountBody"}}}},"responses":{"200":{"description":"One row per group.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GroupAndCountResponse"}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"}}}
   /form-followup-rules/{id}:
-    get: {"tags":["QC"],"summary":"Get a follow-up rule","description":"Fetch one rule by id. Needs **Form Follow-ups** read. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
-    put: {"tags":["QC"],"summary":"Replace a follow-up rule","description":"Replaces the rule with the same body as the create. Needs **Form Follow-ups** update. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleBody"}}}},"responses":{"200":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
-    delete: {"tags":["QC"],"summary":"Delete a follow-up rule","description":"Deletes the rule. A follow-up queued before the delete is dropped when its time comes. Needs **Form Follow-ups** delete. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization.\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The deleted rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    get: {"tags":["QC"],"summary":"Get a follow-up rule","description":"Fetch one rule by id. Needs **Form Follow-ups** read. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
+    put: {"tags":["QC"],"summary":"Replace a follow-up rule","description":"Replaces the rule with the same body as the create. Needs **Form Follow-ups** update. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FormFollowupRuleBody"}}}},"responses":{"200":{"description":"The rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"}}}
+    delete: {"tags":["QC"],"summary":"Delete a follow-up rule","description":"Deletes the rule. A follow-up queued before the delete is dropped when its time comes. Needs **Form Follow-ups** delete. Needs **Scheduled forms** on for the organization; without it every `/form-followup-rules` call answers `403 \"Scheduled forms is not enabled for this organization\"`.","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"The deleted rule.","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"$ref":"#/components/schemas/FormFollowupRule"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"}}}
   /worker/{id}/history:
     get:
       tags:
@@ -20344,7 +20344,7 @@ paths:
       - People (Workers)
       summary: Read presence
       description: |-
-        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read; without it the call answers `403 "Action 'read' not allowed on worker"`. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide."`. A body with any other key is refused with `400`.
+        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read; without it the call answers `403 "Action 'read' not allowed on worker"`. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide"`. A body with any other key is refused with `400`.
       requestBody:
         required: true
         content:
@@ -20590,7 +20590,7 @@ paths:
       - Crew link
       summary: Link yourself to a person
       description: |-
-        Links the caller's own login to the person `workerId`. Needs no People permission and names no other login. A relink keeps the login's auto-assign setting. Refused with `403 "Linking yourself to a crew member is turned off for this company."` while the company setting is off, `404 "User is not an active member of this organization."`, `404 "Crew member not found."`, `400 "Archived crew members cannot be linked."`, `400 "Terminated crew members cannot be linked."`, `409 "<Login> is already linked to <Person>."` when the caller holds a person, `409 "<Person> is already linked to <Login>."` and `409 "<Person> was just linked to someone else."`.
+        Links the caller's own login to the person `workerId`. Needs no People permission and names no other login. A relink keeps the login's auto-assign setting. Refused with `403 "Linking yourself to a crew member is turned off for this company"` while the company setting is off, `404 "User is not an active member of this organization"`, `404 "Crew member not found"`, `400 "Archived crew members cannot be linked"`, `400 "Terminated crew members cannot be linked"`, `409 "<Login> is already linked to <Person>"` when the caller holds a person, `409 "<Person> is already linked to <Login>"` and `409 "<Person> was just linked to someone else"`.
       requestBody:
         required: true
         content:
@@ -20632,7 +20632,7 @@ paths:
       - Crew link
       summary: Add yourself to People
       description: |-
-        Adds the caller as a person named for their login (empty `customerIdentifier`, `active`, not optional assignment, with the department's default shift, else its hours shift, none if neither or archived) and links them. Needs `worker` create. Refused with `400 "<name> is an email address, not a name, so it can't be added to People."`, `400 "A name is required to create a crew member."`, `409 "Someone named <name> is already in People. Link to them instead."`, `409 "Someone named <name> is already in People, maybe archived."`, `404 "Department not found."`, `403 "Forbidden"` without People create, and the company-setting and already-linked refusals of `PUT /crew-link/me`.
+        Adds the caller as a person named for their login (empty `customerIdentifier`, `active`, not optional assignment, with the department's default shift, else its hours shift, none if neither or archived) and links them. Needs `worker` create. Refused with `400 "<name> is an email address, not a name, so it can't be added to People"`, `400 "A name is required to create a crew member"`, `409 "Someone named <name> is already in People. Link to them instead."`, `409 "Someone named <name> is already in People, maybe archived"`, `404 "Department not found"`, `403 "Forbidden"` without People create, and the company-setting and already-linked refusals of `PUT /crew-link/me`.
       requestBody:
         required: true
         content:
@@ -20675,7 +20675,7 @@ paths:
       - Crew link
       summary: Link or add many logins
       description: |-
-        Applies 1 to 100 items in order, each in its own transaction, so a failing row doesn't stop the others. It only fills missing links: a login that has one is a `conflict`. Needs **Users** edit, and `worker` create when any item creates. Refused whole with `400 "A user appears more than once in the batch."`, `403 "Creating crew members needs People create."` and `404 "Shift not found."`.
+        Applies 1 to 100 items in order, each in its own transaction, so a failing row doesn't stop the others. It only fills missing links: a login that has one is a `conflict`. Needs **Users** edit, and `worker` create when any item creates. Refused whole with `400 "A user appears more than once in the batch"`, `403 "Creating crew members needs People create"` and `404 "Shift not found"`.
       requestBody:
         required: true
         content:
@@ -20712,7 +20712,7 @@ paths:
       - Crew link
       summary: Set a person's login
       description: |-
-        Links the login `appUserId` to the person, moving the login off any person it held and taking the person from any login that held them, with no "already linked" refusal. `null` unlinks every login holding the person and answers `200` with `value: null`. Needs `worker` update, as `PATCH /worker/{id}` does: the worker update row filters apply. Refused with `403 "Forbidden"` without that permission, `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them."`, `404 "User is not an active member of this organization."`, and the archived, terminated and unknown-person refusals of `PUT /crew-link/me`.
+        Links the login `appUserId` to the person, moving the login off any person it held and taking the person from any login that held them, with no "already linked" refusal. `null` unlinks every login holding the person and answers `200` with `value: null`. Needs `worker` update, as `PATCH /worker/{id}` does: the worker update row filters apply. Refused with `403 "Forbidden"` without that permission, `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them"`, `404 "User is not an active member of this organization"`, and the archived, terminated and unknown-person refusals of `PUT /crew-link/me`.
       parameters:
       - name: workerId
         in: path
@@ -20762,7 +20762,7 @@ paths:
       - Crew link
       summary: Find people to link
       description: |-
-        At most 20 claimable people whose name contains `q`. Without `self` it lists only the people your `worker` read shows, and none without it. With `self=1` it is the sign-in prompt's search: every claimable person, only for a signed-in member with no link while the company setting is on, refused with `403 "Linking yourself to a crew member is turned off for this company."`, `404 "User is not an active member of this organization."` (an API key too) and `409 "<Login> is already linked to <Person>."`. A `q` over 200 characters answers `400 "String must contain at most 200 character(s)"`.
+        At most 20 claimable people whose name contains `q`. Without `self` it lists only the people your `worker` read shows, and none without it. With `self=1` it is the sign-in prompt's search: every claimable person, only for a signed-in member with no link while the company setting is on, refused with `403 "Linking yourself to a crew member is turned off for this company"`, `404 "User is not an active member of this organization"` (an API key too) and `409 "<Login> is already linked to <Person>"`. A `q` over 200 characters answers `400 "String must contain at most 200 character(s)"`.
       parameters:
       - name: q
         in: query
@@ -20847,7 +20847,7 @@ paths:
       - Crew link
       summary: Suggest a person for one login
       description: |-
-        The match for the login's name among the people your `worker` read shows. Needs **Users** read or `worker` read, else `403 "Forbidden"`. Refused with `404 "User is not an active member of this organization."` and `400 "Invalid uuid"`.
+        The match for the login's name among the people your `worker` read shows. Needs **Users** read or `worker` read, else `403 "Forbidden"`. Refused with `404 "User is not an active member of this organization"` and `400 "Invalid uuid"`.
       parameters:
       - name: appUserId
         in: path
@@ -24170,7 +24170,7 @@ components:
           items:
             type: string
             format: uuid
-          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found."`). Read them from `/worker-relations`.'
+          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found"`). Read them from `/worker-relations`.'
         shiftIds:
           type: array
           items:
@@ -24302,7 +24302,7 @@ components:
           items:
             type: string
             format: uuid
-          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found."`). Read them from `/worker-relations`.'
+          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found"`). Read them from `/worker-relations`.'
         shiftIds:
           type: array
           items:
@@ -24859,7 +24859,7 @@ components:
             description: Legacy permission string.
         permissionsV2:
           type: array
-          description: 'Fine-grained permission statements. This is the form the app writes today. A statement may not name `user_notification` or `scim_configuration`: that is refused with `400` and the message "Only an admin can hold this permission." on `permissionsV2.<n>.subject`.'
+          description: 'Fine-grained permission statements. This is the form the app writes today. A statement may not name `user_notification` or `scim_configuration`: that is refused with `400` and the message "Only an admin can hold this permission" on `permissionsV2.<n>.subject`.'
           items:
             type: object
             description: One fine-grained permission statement.
@@ -24923,7 +24923,7 @@ components:
             description: Legacy permission string.
         permissionsV2:
           type: array
-          description: 'Fine-grained permission statements. This is the form the app writes today. A statement may not name `user_notification` or `scim_configuration`: that is refused with `400` and the message "Only an admin can hold this permission." on `permissionsV2.<n>.subject`.'
+          description: 'Fine-grained permission statements. This is the form the app writes today. A statement may not name `user_notification` or `scim_configuration`: that is refused with `400` and the message "Only an admin can hold this permission" on `permissionsV2.<n>.subject`.'
           items:
             type: object
             description: One fine-grained permission statement.
@@ -26457,7 +26457,7 @@ components:
           additionalProperties: true
       required:
       - itemId
-      description: Send `itemId` and exactly one owner, `routeDeliverableId` or `orderDeliverableId`. A route-owned output needs a positive `producedPerUnit`, or it is refused with `400 "A route production output needs a positive quantity produced per unit."`; `quantity` does not stand in for it. An order-owned output may leave `quantity` out when its plan is not known, but a value it sends must be positive. See the resource guide.
+      description: Send `itemId` and exactly one owner, `routeDeliverableId` or `orderDeliverableId`. A route-owned output needs a positive `producedPerUnit`, or it is refused with `400 "A route production output needs a positive quantity produced per unit"`; `quantity` does not stand in for it. An order-owned output may leave `quantity` out when its plan is not known, but a value it sends must be positive. See the resource guide.
     ProductionOutputUpdate:
       type: object
       properties:
@@ -29240,7 +29240,7 @@ components:
       - contactId
     ProjectContactUpdate:
       type: object
-      description: Only `role` can change. A link can't be moved to another project or contact; an update that sends `projectId` or `contactId` is refused with `409 "Project-contact links cannot be moved or archived; remove and re-add the link."`.
+      description: Only `role` can change. A link can't be moved to another project or contact; an update that sends `projectId` or `contactId` is refused with `409 "Project-contact links cannot be moved or archived; remove and re-add the link"`.
       properties:
         role:
           type: string

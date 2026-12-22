@@ -35,7 +35,7 @@ A request or an estimate becomes an `order` when it is approved or won, so a rea
 
 ### A read of a deliverable needs Projects and Departments read
 
-Both tools read `deliverable` records, so the key also needs **Projects** read and **Departments** read, or the call answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both.
+Both tools read `deliverable` records, so the key also needs **Departments** read, or the call answers `403 "No shop access"`. Without **Projects** read, the orders in a project and everything under them are left out of the answer; orders with no project stay in. The **Orders** module includes both.
 
 ## The tools
 
@@ -154,10 +154,10 @@ Each tool calls `/api/v2` with the caller's own key. A failed call is a tool res
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_search_work` | `POST /deliverable/query`, then `POST /project/query` and `POST /worker/query` to name them | `deliverable` read (**Orders** read for orders); **Projects** read (`project_v2` read); **Departments** read; `worker` read (**People** read) to name workers | `{ ok: false, status, error, filter }` carrying the read's own refusal; `403 "No project access"`; `403 "No shop access"` |
-| `bswl_summarize_work` | `POST /deliverable/count` for `risk`, `status` and `dueBucket`; `POST /deliverable/query`, `POST /project/query` and `POST /worker/query` for the entity groupings | `deliverable` read (**Orders** read for orders); **Projects** read (`project_v2` read); **Departments** read; `worker` read (**People** read) to name workers | none for a refused read: a read it can't make counts as 0 for `risk`, `status` and `dueBucket`, and sets `partial: true` for the entity groupings. Any other error answers `{ ok: false, error }` with `isError: true` |
+| `bswl_search_work` | `POST /deliverable/query`, then `POST /project/query` and `POST /worker/query` to name them | `deliverable` read (**Orders** read for orders); **Departments** read; **Projects** read (`project_v2` read) to see work in a project and to name projects; `worker` read (**People** read) to name workers | `{ ok: false, status, error, filter }` carrying the read's own refusal; `403 "No shop access"` |
+| `bswl_summarize_work` | `POST /deliverable/count` for `risk`, `status` and `dueBucket`; `POST /deliverable/query`, `POST /project/query` and `POST /worker/query` for the entity groupings | `deliverable` read (**Orders** read for orders); **Departments** read; **Projects** read (`project_v2` read) to see work in a project and to name projects; `worker` read (**People** read) to name workers | none for a refused read: a read it can't make counts as 0 for `risk`, `status` and `dueBucket`, and sets `partial: true` for the entity groupings. Any other error answers `{ ok: false, error }` with `isError: true` |
 
-{/* api-check: skip 404 "No project_v2 with that id."; 403 "Access denied to worker"; 400 "A value in the request has the wrong format."; 400 "The request referenced an unknown field in its filter or sort." -- the project and worker reads only name the results, and a name the key can't read is left out, not refused */}
+{/* api-check: skip 404 "No project_v2 with that id"; 403 "Access denied to worker"; 400 "A value in the request has the wrong format"; 400 "The request referenced an unknown field in its filter or sort" -- the project and worker reads only name the results, and a name the key can't read is left out, not refused */}
 
 ## Related
 
@@ -166,5 +166,4 @@ Each tool calls `/api/v2` with the caller's own key. A failed call is a tool res
 - [Records tools](/mcp/tools/records)
 - [Workers tools](/mcp/tools/workers)
 
-{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}

@@ -273,7 +273,7 @@ The tool rounds the numbers to two places and turns `progressPercentage` into `p
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Reading time entries needs the **Timesheets** module. A role holds that module only with read on every one of these as well: **Orders** (`order`), **Projects** (`project_v2`), **People** or **Staff Overview** (`worker`), **Stages** (`stage`), **Departments** (`shop`), **Overhead** (`overhead`), **Codes** (`catalog_entry`) and `worker_availability_exception`. The last two are required although no labor tool reads them. The two figure reads need **Dashboards** read, or read on that one insight. The names in the answer come from best-effort reads of workers and deliverables: a name the key can't read is left out, not refused. A read of a `deliverable` there needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`.
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Reading time entries needs the **Timesheets** module. A role holds that module only with read on every one of these as well: **Orders** (`order`), **Projects** (`project_v2`), **People** or **Staff Overview** (`worker`), **Stages** (`stage`), **Departments** (`shop`), **Overhead** (`overhead`), **Codes** (`catalog_entry`) and `worker_availability_exception`. The last two are required although no labor tool reads them. The two figure reads need **Dashboards** read, or read on that one insight. The names in the answer come from best-effort reads of workers and deliverables: a name the key can't read is left out, not refused. A read of a `deliverable` there needs **Departments** read, or it answers `403 "No shop access"`.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
@@ -283,7 +283,7 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 | `bswl_get_order_labor` | `POST /insights/dashboard/deliverable-labor/query` | `vw_deliverable_labor` read (**Dashboards** read) | the call's own refusal in `error` |
 
 {/* api-check: skip 400 "groupByField is required and must contain only safe identifier tokens" -- the tool always sends the column behind its groupBy */}
-{/* api-check: skip 403 "Access denied to worker"; 400 "A value in the request has the wrong format."; 400 "The request referenced an unknown field in its filter or sort."; permission `worker` read; permission `deliverable` read -- the worker and deliverable reads only name the rows and groups, and a name the key can't read is left out, not refused */}
+{/* api-check: skip 403 "Access denied to worker"; 400 "A value in the request has the wrong format"; 400 "The request referenced an unknown field in its filter or sort"; permission `worker` read; permission `deliverable` read -- the worker and deliverable reads only name the rows and groups, and a name the key can't read is left out, not refused */}
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 

@@ -44,7 +44,7 @@ An action needs `deliverable` update on the target (**Orders** update). A key wi
 An action on a node under a request or an estimate is refused until it is approved or won:
 
 ```text
-400 "Approve this request or mark this estimate won before work can start."
+400 "Approve this request or mark this estimate won before work can start"
 ```
 
 ### Start marks the first startable step Started
@@ -52,9 +52,9 @@ An action on a node under a request or an estimate is refused until it is approv
 `start-work` records "started" with no completed work and a percentage of 0. On a leaf it marks that leaf Started. On a node with children it finds the first startable leaf beneath it, starts that one and lets the roll-up carry Started up. It does nothing to a target already Started or in Rework. It is refused on Done work, On Hold work and Closed work:
 
 ```text
-400 "This work is already complete, so it can't be started."
-400 "Resume work before starting it."
-400 "Reopen the work before starting it."
+400 "This work is already complete, so it can't be started"
+400 "Resume work before starting it"
+400 "Reopen the work before starting it"
 ```
 
 ### Complete finishes what is left
@@ -97,7 +97,7 @@ Completing, sending ahead and typing 100 percent record what the work still owes
 `put-on-hold` sets the target and every node beneath it that is not Done, in Rework or Closed to On Hold; `resume-work` lifts it. `rework` sets the target to Rework with nothing completed and everything beneath it back to 0. `close` ends work that will not be done: a Closed node drops out of every count of its parent. `reopen` brings it back. A Closed node accepts `reopen`, `close` and `set-actual-dates` and nothing else:
 
 ```text
-400 "Reopen the work before changing it."
+400 "Reopen the work before changing it"
 ```
 
 ### A form can come first
@@ -105,7 +105,7 @@ Completing, sending ahead and typing 100 percent record what the work still owes
 When a form is set for `rework` or `put-on-hold`, a caller who isn't an integration key gets a prompt before the change runs:
 
 ```text
-409 "A form is required for this change."
+409 "A form is required for this change"
 ```
 
 The tool takes no argument that answers the form, so it returns the refusal in `error`.
@@ -115,7 +115,7 @@ The tool takes no argument that answers the form, so it returns the refusal in `
 `set-actual-dates` changes only the dates it is given and never units or status. It needs the **Edit actual dates** company setting, which is on unless turned off. A start date needs a node that has started, and a finish date needs a node that is Done. Neither date can be cleared.
 
 ```text
-403 "Editing actual dates is not enabled for this organization."
+403 "Editing actual dates is not enabled for this organization"
 400 "No actual dates were provided"
 400 "The actual start date can only be edited once work has started"
 400 "The actual completion date can only be edited on a completed deliverable"
@@ -235,17 +235,17 @@ Send it inside a `tools/call` message as above. It answers `200` with the same f
 
 ### Correct the actual dates
 
-Send `action` `set-actual-dates` with `startedAt`, `completedAt` or both, each with its UTC offset. It is refused with `403 "Editing actual dates is not enabled for this organization."` when the company setting is off.
+Send `action` `set-actual-dates` with `startedAt`, `completedAt` or both, each with its UTC offset. It is refused with `403 "Editing actual dates is not enabled for this organization"` when the company setting is off.
 
 ## In the API
 
-The tool calls `/api/v2` with the caller's own key, so it needs what the calls need. Reading the target for `before` and `after` needs `deliverable` read, **Projects** read and **Departments** read, and the **Orders** module includes all three. When that read is refused, the snapshot's values are `null` and the write still runs.
+The tool calls `/api/v2` with the caller's own key, so it needs what the calls need. Reading the target for `before` and `after` needs `deliverable` read and **Departments** read, and **Projects** read when its order is in a project; the **Orders** module includes all three. When that read is refused, the snapshot's values are `null` and the write still runs.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_update_deliverable_progress` | `GET /deliverable/{id}` for `before` and `after`, and `POST /deliverable/root/{rootId}/progress/{id}` | `deliverable` update on the target (**Orders** update); `deliverable` read (**Orders** read), **Projects** read and **Departments** read for the snapshots | `403 "Action 'update' not allowed on deliverable"` without `deliverable` update; `403 "Access denied: 'update' not permitted on this deliverable"` for a target outside the rows a limited update reaches; `404 "Deliverable hierarchy could not be resolved"`; `404 "Target deliverable not found in hierarchy"`; `400 "Approve this request or mark this estimate won before work can start."`; `400 "This work is already complete, so it can't be started."`; `400 "Resume work before starting it."`; `400 "Reopen the work before starting it."`; `400 "Reopen the work before changing it."`; `400 "set-percentage is only allowed on leaf steps"`; `400 "set-percentage is only allowed when quantity is 1"`; `400 "set-percentage is not allowed on QC steps"`; `400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)."`; `400 "This stage can't be completed yet. The required QC form "<name>" hasn't been started."`; `400 "No actual dates were provided"`; `400 "The actual start date can only be edited once work has started"`; `400 "The actual completion date can only be edited on a completed deliverable"`; `400 "The actual start date can't be after the actual completion date"`; `403 "Editing actual dates is not enabled for this organization."`; `409 "A form is required for this change."`; the tool's own `<action> takes <arguments>; leave out <extra>.` |
+| `bswl_update_deliverable_progress` | `GET /deliverable/{id}` for `before` and `after`, and `POST /deliverable/root/{rootId}/progress/{id}` | `deliverable` update on the target (**Orders** update); `deliverable` read (**Orders** read), **Departments** read, and **Projects** read for a target in a project, for the snapshots | `403 "Action 'update' not allowed on deliverable"` without `deliverable` update; `403 "Access denied: 'update' not permitted on this deliverable"` for a target outside the rows a limited update reaches; `404 "Deliverable hierarchy could not be resolved"`; `404 "Target deliverable not found in hierarchy"`; `400 "Approve this request or mark this estimate won before work can start"`; `400 "This work is already complete, so it can't be started"`; `400 "Resume work before starting it"`; `400 "Reopen the work before starting it"`; `400 "Reopen the work before changing it"`; `400 "set-percentage is only allowed on leaf steps"`; `400 "set-percentage is only allowed when quantity is 1"`; `400 "set-percentage is not allowed on QC steps"`; `400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)."`; `400 "This stage can't be completed yet. The required QC form "<name>" hasn't been started."`; `400 "No actual dates were provided"`; `400 "The actual start date can only be edited once work has started"`; `400 "The actual completion date can only be edited on a completed deliverable"`; `400 "The actual start date can't be after the actual completion date"`; `403 "Editing actual dates is not enabled for this organization"`; `409 "A form is required for this change"`; the tool's own `<action> takes <arguments>; leave out <extra>.` |
 
-{/* api-check: skip 404 "No deliverable with that id." -- the `before` and `after` reads never refuse the call: a read that fails leaves the snapshot's values `null` and the write still runs */}
+{/* api-check: skip 404 "No deliverable with that id" -- the `before` and `after` reads never refuse the call: a read that fails leaves the snapshot's values `null` and the write still runs */}
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 

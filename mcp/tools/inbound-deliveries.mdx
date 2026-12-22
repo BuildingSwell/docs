@@ -232,16 +232,16 @@ The create's own answer is unchecked: a write is never run on main.
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. The lookups of a vendor and of a location that `bswl_create_inbound_delivery` makes need `vendor` read and `location` read, and are refused with `403 "Access denied to vendor"` or `403 "Access denied to location"`, and with `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` for a filter they can't hold.
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. The lookups of a vendor and of a location that `bswl_create_inbound_delivery` makes need `vendor` read and `location` read, and are refused with `403 "Access denied to vendor"` or `403 "Access denied to location"`, and with `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` for a filter they can't hold.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_query_vendors` | `POST /vendor/query` | `vendor` read (**Vendors** or **Materials** module) | `403 "Access denied to vendor"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
-| `bswl_query_locations` | `POST /location/query` | `location` read (**Locations** or **Materials** module); only locations whose department or project the caller can read | `403 "Access denied to location"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| `bswl_query_vendors` | `POST /vendor/query` | `vendor` read (**Vendors** or **Materials** module) | `403 "Access denied to vendor"`; `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` |
+| `bswl_query_locations` | `POST /location/query` | `location` read (**Locations** or **Materials** module); only locations whose department or project the caller can read | `403 "Access denied to location"`; `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` |
 | `bswl_create_inbound_delivery` | `POST /vendor/query` and `POST /location/query` to find the records, a department read for the time zone of a location that has none, then `POST /delivery/planned` | `delivery` create (**Logistics** or **Materials** module), and **Vendors** read and **Locations** read to find the records; **Logistics** includes `deliverable` read | the name, vendor and location refusals above; `403 "Action 'create' not allowed on delivery"` |
 
 {/* api-check: code 403 "Action 'create' not allowed on delivery" -- packages/server/src/features/delivery/router.ts */}
-{/* api-check: skip 400 "Planned start and end must both be set, and end must be after start." -- the tool sends no planned window, so it can't happen here */}
+{/* api-check: skip 400 "Planned start and end must both be set, and end must be after start" -- the tool sends no planned window, so it can't happen here */}
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 
