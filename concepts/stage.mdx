@@ -95,7 +95,7 @@ good. Archiving:
 
 An archived Stage Master can't be edited: an update is refused with
 `400 "Can't update an archived stage"` unless it restores it. `DELETE /stage/bulk`
-is refused with `403 "Not allowed to delete many records."`.
+is refused with `403 "Not allowed to delete many records"`.
 
 To restore, send `PATCH /stage/{id}` with `{ "isArchived": false }`. It gets its
 name back, or `"Welding (1)"`, `"Welding (2)"` and so on when a live Stage Master in
@@ -385,7 +385,7 @@ a feature switch.
 | Create Stage Masters | `POST /stage`, one object or an array | **Stages** (`stage` create) | `403 "Forbidden"`; `409 "Stage with that name already exists"` for one object; `409 "A resource with these values already exists"` for an array; `400 "Please enter a Stage Name"`; `400 "Cost code cannot be empty."` |
 | Edit, rename or restore | `PATCH /stage/{id}` | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `404 "Stage with id <id> not found"`, or `404 "Entity with id <id> not found"` when the body has `isArchived`; `400 "Can't update an archived stage"`; `400 "A stage can't be moved to another department"`; `409 "Stage with that name already exists"`; `400 "Please enter a Stage Name"` |
 | Archive | `DELETE /stage/{id}` | **Stages** (`stage` delete) | `403 "Forbidden"`; `403 "Action 'delete' not allowed on stage"`; `403 "Access denied: 'delete' not permitted on this stage"`; `400 "Can't update an archived stage"`; `404 "Entity with id <id> not found"` |
-| Delete many | `DELETE /stage/bulk` | Any **Stages** write | `403 "Not allowed to delete many records."` |
+| Delete many | `DELETE /stage/bulk` | Any **Stages** write | `403 "Not allowed to delete many records"` |
 | List or read steps | `GET /stage-step`, `POST /stage-step/query`, `GET /stage-step/{id}` | **Stages** (`stage_step` read), on a stage you can read | `403 "Access denied to stage_step"`; `404 "No stage_step with that id."` for an unknown id on `GET /stage-step/{id}` |
 | Add a step | `POST /stage-step` | **Stages** (`stage_step` create) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access"`; `409 "A step with that name already exists"`; `400 "Please enter a Step Name"`; `400 "Parameter value must be provided"` |
 | Edit or restore a step | `PATCH /stage-step/{id}` | **Stages** (`stage_step` update) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access"`; `400 "Step order must be updated separately"`; `409 "A step with that name already exists"`; `400 "Please enter a Step Name"`; `400 "Parameter value must be provided"` |

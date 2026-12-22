@@ -2091,7 +2091,7 @@ paths:
       - Deliverables
       summary: Apply a route to many nodes
       description: |-
-        Queue a run that applies a route to the picked nodes, order by order, in the background. Send each order's `stateToken` from `POST /deliverable/routes/{routeId}/apply-preview`; an order that changed since its token is recorded as failed. Needs a signed-in user: an integration (connector) key, or a call with no user, is refused `403 "Applying a route to orders needs a signed-in user."`. An ordinary API key works. Needs `deliverable` update on the route.
+        Queue a run that applies a route to the picked nodes, order by order, in the background. Send each order's `stateToken` from `POST /deliverable/routes/{routeId}/apply-preview`; an order that changed since its token is recorded as failed. Needs a signed-in user: an integration (connector) key, or a call with no user, is refused `403 "Applying a route to orders needs a signed-in user"`. An ordinary API key works. Needs `deliverable` update on the route.
       parameters:
       - name: routeId
         in: path
@@ -12630,7 +12630,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: "Assigns part of one line to an order, a project or stock. Send one assignment: a list is refused with 400 \"Change a purchase order line's assignments one at a time.\""
+      description: "Assigns part of one line to an order, a project or stock. Send one assignment: a list is refused with 400 \"Change a purchase order line's assignments one at a time\""
       requestBody:
         required: true
         content:
@@ -20344,7 +20344,7 @@ paths:
       - People (Workers)
       summary: Read presence
       description: |-
-        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read; without it the call answers `403 "Action 'read' not allowed on worker"`. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide."`. A body with any other key is refused with `400`.
+        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read; without it the call answers `403 "Action 'read' not allowed on worker"`. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide"`. A body with any other key is refused with `400`.
       requestBody:
         required: true
         content:
