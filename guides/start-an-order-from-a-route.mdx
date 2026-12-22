@@ -92,13 +92,11 @@ What the order gets:
 - A link back to the route in `originTemplateId`, which a later apply uses.
 
 The call answers `201` with the order's context, in the shape
-`GET /concepts/orders/<orderId>/context` answers. The 201 body is read the moment the
-order is made, usually before BuildingSwell has worked out the values that come from
-the order's computed fields. So in it `dueDate` can be `null` even when you sent one,
-the order can lack `project`, `departmentId` and `assignedWorkers`, `risk` can be
-`no-risk`, and the rollup's `late`, `atRisk`, `overdue`, `currentPhases` and
-`currentStages`, and `blocked`, can be empty. Read `GET /concepts/orders/<orderId>/context` a moment later for those
-values.
+`GET /concepts/orders/<orderId>/context` answers. The 201 body is read in the same
+transaction that makes the order, after BuildingSwell has worked out the values that
+come from the order's computed fields, so it holds the same `dueDate`, `project`,
+`departmentId`, `assignedWorkers`, `risk` and rollup that
+`GET /concepts/orders/<orderId>/context` answers afterward.
 This is what that read answers for an order started from the route "Electrical rack"
 on main, shortened:
 
