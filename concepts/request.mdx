@@ -357,10 +357,11 @@ call without its permission is refused with `403 "Forbidden"` and
 `missingPermissions`. An API key is never on a request's roster, because the roster
 leaves out a key's user, so a key decides a request only through **Review requests**.
 
-Every read of a `deliverable` also needs **Projects** read and **Departments** read,
-or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
+Every read of a `deliverable` also needs **Departments** read, or it answers
+`403 "No shop access"`. **Projects** read decides which rows in a project the caller sees: without it a role reads only the rows with no project (routes, overheads, phase templates and orders with no project), so a list, count or query leaves the rest out. **Orders**,
 **View requests**, **Manage estimates** and **View budgets** include both;
-**Routes**, **Template Phases** and **Overhead** don't include **Projects** read.
+**Routes**, **Template Phases** and **Overhead** include only **Departments** read,
+which is all their rows need.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |

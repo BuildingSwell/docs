@@ -342,10 +342,11 @@ estimate; once released, it reads as an order. The concepts create also reads th
 parent as you (`deliverable` read) and, for a stage, the department's Stage Masters
 (`stage` read).
 
-Every read of a `deliverable` also needs **Projects** read and **Departments** read,
-or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
+Every read of a `deliverable` also needs **Departments** read, or it answers
+`403 "No shop access"`. **Projects** read decides which rows in a project the caller sees: without it a role reads only the rows with no project (routes, overheads, phase templates and orders with no project), so a list, count or query leaves the rest out. **Orders**,
 **View requests**, **Manage estimates** and **View budgets** include both;
-**Routes**, **Template Phases** and **Overhead** don't include **Projects** read.
+**Routes**, **Template Phases** and **Overhead** include only **Departments** read,
+which is all their rows need.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |

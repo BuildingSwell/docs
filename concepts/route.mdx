@@ -245,7 +245,7 @@ The catalog lists live routes by name, at most 1,000, with the fields a route pi
 needs. A `shopId` of `null` is a process route. A member's normal
 `GET /deliverable` read returns no routes, so use the catalog to pick one. To read
 a route's full records, filter `GET /deliverable` on `type eq 'route'`; that needs
-**Routes** read and **Projects** read.
+**Routes** read.
 
 ### Read a route's summary
 
@@ -423,17 +423,18 @@ missing or outside the caller's scope is answered by each call in its own way:
 
 `deliverable` permissions on a route's tree come from the **Routes** module, which
 also needs read on **Stages** and **Departments**. On an order's tree they come from
-**Orders**. Every `deliverable` read the caller makes also needs **Projects** read
-and **Departments** read: without them it answers `403 "No project access"` or
-`403 "No shop access"`. **Orders** read grants both. **Routes** grants
-**Departments** read but nothing that covers **Projects** read, so a role that reads
-routes also needs **Projects** read. The calls below are mounted with a signed-in
+**Orders**. Every `deliverable` read the caller makes also needs **Departments** read:
+without it it answers `403 "No shop access"`. **Projects** read decides which rows in
+a project the caller sees. **Orders** read grants both. **Routes** grants
+**Departments** read, which is all a route needs (a route has no project), so a role
+that reads routes needs no **Projects** read; an order it reads is in the caller's
+read rows only with **Projects** read, or when it has no project. The calls below are mounted with a signed-in
 person or an API key.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
 | List the routes a picker offers | `GET /deliverable/routes/catalog`, no query parameters | `deliverable` read, any module | none of its own |
-| Read a route's summary | `GET /concepts/routes/{id}` | `deliverable` read on the route (**Routes** read); **Projects** read | `404 "Deliverable not found"` |
+| Read a route's summary | `GET /concepts/routes/{id}` | `deliverable` read on the route (**Routes** read) | `404 "Deliverable not found"` |
 | Start an order from a route | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found"`; `400 "Deliverable \"<id>\" is not a route"`; `400 "Due date \"<value>\" is not a valid date"`; `409 "A resource with these values already exists"` for a taken `identifier` |
 | Apply a route to a node | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) and on the route (**Routes** read); **Projects** read. Asks nothing: no mode or materials prompt | `400 "Deliverable \"<id>\" not found"`; `400 "A route can only be applied to an order, phase, or component (got <type>)"`; `400 "Route \"<id>\" not found"`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
 | Plan a route apply | `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the node (**Orders** update); `deliverable` read on the node (**Orders** read) | `403 "Action 'update' not allowed on deliverable"`; `403 "Access denied: 'update' not permitted on this deliverable"` for a node outside the caller's update permission, and for an id that doesn't exist when that permission is limited to some rows; `400 "Deliverable \"<id>\" not found"`; `400 "Deliverable \"<id>\" has no route to apply"`; `400 "\"<routeId>\" is not a route"` and `404 "Deliverable not found"` for a `routeId` on a node that has a route |

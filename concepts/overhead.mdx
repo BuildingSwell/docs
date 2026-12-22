@@ -218,10 +218,10 @@ row, and `400` with `details` for a body or query of the wrong shape.
 
 `deliverable` permissions on an overhead come from the **Overhead** module, and its
 read is scoped to overheads. **Build** and **Timesheets** grant that read too. Every
-`deliverable` read also needs **Projects** read and **Departments** read, or it answers
-`403 "No project access"` or `403 "No shop access"`: the **Overhead** module needs
-**Departments** read but not **Projects** read, so a role with only **Overhead** is
-refused every overhead read, and **Timesheets** and **Build** include both. The
+`deliverable` read also needs **Departments** read, or it answers `403 "No shop access"`:
+the **Overhead** module includes **Departments** read, which is all an overhead needs
+(an overhead has no project), so a role with only **Overhead** reads every overhead,
+and **Timesheets** and **Build** include both. The
 **Overhead** module's create and update also need **Departments** read and the
 dynamic-value reads and writes it lists. `PATCH /deliverable/{id}` answers
 `403 "Access denied: 'update' not permitted on this deliverable"` for a row outside the
@@ -239,8 +239,8 @@ which only **Timesheets** grants: a role with only **Build** is refused them. Ev
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
-| Find the overheads | `GET /deliverable` with `type` `overhead` | `deliverable` read on overheads (**Overhead**, **Build** or **Timesheets**), and **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
-| Read one overhead | `GET /deliverable/{id}` | `deliverable` read on overheads, **Projects** read and **Departments** read | `404 "No deliverable with that id"`; `403 "No project access"`; `403 "No shop access"` |
+| Find the overheads | `GET /deliverable` with `type` `overhead` | `deliverable` read on overheads (**Overhead**, **Build** or **Timesheets**), and **Projects** read and **Departments** read | `403 "No shop access"` |
+| Read one overhead | `GET /deliverable/{id}` | `deliverable` read on overheads, **Projects** read and **Departments** read | `404 "No deliverable with that id"`; `403 "No shop access"` |
 | Add an overhead with the grammar checked | `POST /concepts/deliverables` with `type` `overhead` | `deliverable` create (**Overhead** create) | `400 "Unknown concept type \"<type>\""`; `400 "Parent deliverable \"<id>\" not found"`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails, among them `category: Overhead requires a category.`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""` when the body sends an `originTemplateId` that isn't an overhead; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries a `fieldRequest` or `estimate` block |
 | Add an overhead without the checks | `POST /deliverable` with `type` `overhead` | `deliverable` create (**Overhead** create) | `404 "Parent deliverable not found"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work under a request or estimate has to keep that request or estimate as its root"`; `400 "This request was canceled and can't be changed"`; `400 "This request was declined and can't be changed"`; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries a `fieldRequest` or `estimate` block; `409 "A resource with these values already exists"`; `400 "Color must be one of the palette colors"` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids"` when `data.workerIds` isn't `null` or a list of UUIDs |
 | Change an overhead's fields, or archive or restore it | `PATCH /deliverable/{id}` | `deliverable` update (**Overhead** update) | `400 "Cannot change the type of a deliverable"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` and `400 "A canceled or declined request can't be changed, so work can't be moved into or out of it"` when it sends `parentId` or `rootParentId`; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries a `fieldRequest` or `estimate` block that differs from the stored one; `400 "Changing stageId on deliverable update is not supported"` when `data.stageId` changes from a stored value; `403 "Access denied: 'update' not permitted on this deliverable"`; `400 "Color must be one of the palette colors"` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids"` when `data.workerIds` isn't `null` or a list of UUIDs |
@@ -255,7 +255,6 @@ which only **Timesheets** grants: a role with only **Build** is refused them. Ev
 
 {/* api-check: skip 400 "qcTemplateId: QC step requires a qcTemplateId." -- only a create with `type` `qcstep` checks `data.qcTemplateId`, and this page's create sends `type` `overhead` */}
 {/* api-check: skip 400 "QC template \"<id>\" not found" -- only a create with `type` `qcstep`, or a PATCH that changes a qcstep's `data.qcTemplateId`, looks up the QC template, and this page's calls write a `overhead` */}
-{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
 {/* api-check: code 400 "A canceled or declined request can't be changed, so work can't be moved into or out of it" -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this deliverable" -- packages/server/src/core/model/index.ts (assertCanUpdateEntity, which route-apply with dryRun and PATCH call) */}
