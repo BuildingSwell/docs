@@ -92,7 +92,7 @@ An update sends only the fields to change. A field left out keeps its value. An 
 A value outside its range is refused with a `400` carrying the setting's message, and nothing is saved.
 
 ```text
-400 "Cost code cannot be empty"
+400 "Cost code cannot be empty."
 400 "Auto check-out time must be HH:mm"
 400 "First payday must be a date (yyyy-MM-dd)"
 400 "Grace periods must be zero or more seconds"
@@ -147,7 +147,7 @@ Archiving adds ` - (archived <time>)` to the name, with the time as milliseconds
 `POST /shop` takes one department. Bulk updates and upserts are refused, and no call deletes many.
 
 ```text
-405 "Departments are written one at a time."
+405 "Departments are written one at a time"
 403 "Not allowed to delete many records"
 ```
 
@@ -301,7 +301,7 @@ Writing a department needs the **Departments** permission, which grants the `sho
 | Archive a department | `DELETE /shop/<id>` | **Departments** (`shop` update and `shop` delete: the call archives with an update) | `400 "Archive all teams and stages from the shop first"`; `400 "Can't update an archived department"` for a department already archived; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on shop"`; `403 "Action 'delete' not allowed on shop"`; `403 "Access denied: 'update' not permitted on this shop"` and `403 "Access denied: 'delete' not permitted on this shop"` for a department outside your role's departments |
 | Save a department's weekly hours | `POST /shop/<id>/hours` | **Departments** (`shop` update) and `shift` update, which no permission module grants | `400 "Can't have a shop with no working days"`; `400 "Can't update an archived department"`; `400 "Start time must be in HH:mm format"`; `404 "Shop not found. <id>"` for an id that doesn't exist when your role reaches every department; `403 "Action 'update' not allowed on shop"`; `403 "Action 'update' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shop"` for a department outside your role's departments, or an id that doesn't exist when your role reaches only some departments; `403 "Access denied: 'update' not permitted on this shift"` when your role reaches only some shifts and the hours shift is not among them |
 | Delete many departments | `DELETE /shop/bulk` | Signed in | `403 "Not allowed to delete many records"` for every caller |
-| Update, upsert or write many | `PATCH /shop/bulk`, `PUT /shop/bulk`, `PUT /shop/<id>` | Signed in | `405 "Departments are written one at a time."` |
+| Update, upsert or write many | `PATCH /shop/bulk`, `PUT /shop/bulk`, `PUT /shop/<id>` | Signed in | `405 "Departments are written one at a time"` |
 
 The department switcher calls, `GET /shop/selectable`, `GET /shop/selected` and `PUT /shop/selected`, serve the app's department picker for the signed-in person. They are not part of this reference.
 

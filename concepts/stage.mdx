@@ -61,7 +61,7 @@ are optional. `maxOrderCapacity` is a whole number, zero or more. A name or
 description is trimmed and each run of spaces becomes one space before it is
 stored. A name that is empty after that is refused with
 `400 "Please enter a Stage Name"`, and an empty cost code with
-`400 "Cost code cannot be empty"`.
+`400 "Cost code cannot be empty."`.
 
 ### A name is unique in its department
 
@@ -121,7 +121,7 @@ The live steps of a Stage Master run in one order, and BuildingSwell keeps it:
 - A step moves only through `POST /stage-step/{id}/move`. A `PATCH` that sends
   `nextStepId` is refused with `400 "Step order must be updated separately"`.
 - Steps are written one at a time. `PUT /stage-step/{id}` and the `/stage-step/bulk`
-  routes are refused with `405 "Steps are written one at a time."`.
+  routes are refused with `405 "Steps are written one at a time"`.
 - When two writes to the same chain collide, the second is refused with
   `409 "The stage's steps changed while saving. Reload and try again."`. Read the
   steps again and retry.
@@ -381,7 +381,7 @@ a feature switch.
 | List, count or read Stage Masters | `GET /stage`, `POST /stage/query`, `GET /stage/count`, `GET /stage/{id}` | **Stages** (`stage` read) | `403 "Access denied to stage"`; `404 "No stage with that id"` for an unknown id on `GET /stage/{id}` |
 | Match names to Stage Masters | `POST /stage/match` | **Stages** (`stage` read) | `403 "Access denied to stage"`; `400` for an empty list, more than 500 names, an empty name or a `shopId` that isn't an id |
 | Match names, creating the missing ones | `POST /stage/resolve` | Any **Stages** write, and `stage` read; `stage` create to make one | `403 "Forbidden"`; `403 "Access denied to stage"`; `403 "Action 'create' not allowed on stage"`; `403 "Cannot create: data does not satisfy create permissions for stage"`; `409 "Stage with that name already exists"`; `400 "Please enter a Stage Name"` |
-| Create Stage Masters | `POST /stage`, one object or an array | **Stages** (`stage` create) | `403 "Forbidden"`; `409 "Stage with that name already exists"` for one object; `409 "A resource with these values already exists"` for an array; `400 "Please enter a Stage Name"`; `400 "Cost code cannot be empty"` |
+| Create Stage Masters | `POST /stage`, one object or an array | **Stages** (`stage` create) | `403 "Forbidden"`; `409 "Stage with that name already exists"` for one object; `409 "A resource with these values already exists"` for an array; `400 "Please enter a Stage Name"`; `400 "Cost code cannot be empty."` |
 | Edit, rename or restore | `PATCH /stage/{id}` | **Stages** (`stage` update); `stage` delete too when the body has `isArchived` true | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage"`; `403 "Access denied: 'update' not permitted on this stage"`; `404 "Stage with id <id> not found"`, or `404 "Entity with id <id> not found"` when the body has `isArchived`; `400 "Can't update an archived stage"`; `400 "A stage can't be moved to another department"`; `409 "Stage with that name already exists"`; `400 "Please enter a Stage Name"` |
 | Archive | `DELETE /stage/{id}` | **Stages** (`stage` delete) | `403 "Forbidden"`; `403 "Action 'delete' not allowed on stage"`; `403 "Access denied: 'delete' not permitted on this stage"`; `400 "Can't update an archived stage"`; `404 "Entity with id <id> not found"` |
 | Delete many | `DELETE /stage/bulk` | Any **Stages** write | `403 "Not allowed to delete many records"` |
@@ -390,7 +390,7 @@ a feature switch.
 | Edit or restore a step | `PATCH /stage-step/{id}` | **Stages** (`stage_step` update) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access"`; `400 "Step order must be updated separately"`; `409 "A step with that name already exists"`; `400 "Please enter a Step Name"`; `400 "Parameter value must be provided"` |
 | Archive a step | `DELETE /stage-step/{id}` | **Stages** (`stage_step` update and delete) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access"` |
 | Move a step | `POST /stage-step/{id}/move` | Any **Stages** write on `stage`, **Stages** (`stage_step` update) and write access to the Stage Master | `403 "Forbidden"`; `403 "Editing this stage's steps requires stage write access"`; `400 "Step can't point to itself"`; `400 "An archived step can't be moved"`; `400 "A step can only move before a live step of the same stage"`; `404 "Stage step does not exist"`; `409 "The stage's steps changed while saving. Reload and try again."` |
-| Write many steps | `PATCH`, `PUT` or `DELETE` on `/stage-step/bulk`; `PUT /stage-step/{id}` | None: the `405` comes before any permission check | `405 "Steps are written one at a time."` |
+| Write many steps | `PATCH`, `PUT` or `DELETE` on `/stage-step/bulk`; `PUT /stage-step/{id}` | None: the `405` comes before any permission check | `405 "Steps are written one at a time"` |
 | Put a stage on an order, request, estimate or route | `POST /concepts/deliverables` with `type` `stage` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate), `deliverable` read on the parent, `stage` read when `data.stageId` is sent, and `stage` create when the call makes a Stage Master | `400 "Parent deliverable \"<id>\" not found"`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails; `400 "Stage Master \"<id>\" not found"`; `400 "Stage Master belongs to a different department (<id>) than the stage (<id>)"`; `400 "A stage must link a Stage Master. Provide data.stageId, or set a department (data.shopId here or on an ancestor) so a Stage Master can be resolved/created."`; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types |
 | Copy a Stage Master's steps onto a stage node | `PATCH /deliverable/{id}` with `data.stageId` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate) | `400 "This stage already has steps, so a Stage Master can't be linked to it"`; `400 "Changing stageId on deliverable update is not supported"`; `404 "Stage not found for deliverable update"` when `data.stageId` names no Stage Master |
 
