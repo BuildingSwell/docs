@@ -2643,7 +2643,7 @@ paths:
       description: |-
         List and filter work sessions. Supports pagination, sorting, field selection, search, filters, and joins.
 
-        This resource has no default search columns, so a plain `search=<term>` fails with a server error. Name the columns (`search=<term>:<column>`) or filter on specific fields instead.
+        This resource has no default search columns, so a plain `search=<term>` answers `400 "This list can't be searched"`. Name the columns (`search=<term>:<column>`) or filter on specific fields instead.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'
@@ -3218,7 +3218,7 @@ paths:
       description: |-
         List and filter dependencies. Supports pagination, sorting, field selection, filters, and joins.
 
-        A dependency's own columns can't be searched: a plain `search=<term>` fails with a server error, and so does `search=<term>:<column>` on any of them. Filter on specific fields instead.
+        A dependency's own columns can't be searched: a plain `search=<term>` answers `400 "This list can't be searched"`, and `search=<term>:<column>` on any of them answers `400 "<field> can't be searched"`. Filter on specific fields instead.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'
