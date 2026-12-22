@@ -8311,7 +8311,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConceptCompact'
         '400':
-          description: 'The body breaks the grammar or a `data` rule, or `parentId` names a record that is missing or that you can''t read: `400 "Parent deliverable \"<id>\" not found."`.'
+          description: 'The body breaks the grammar or a `data` rule, or `parentId` names a record that is missing or that you can''t read: `400 "Parent deliverable \"<id>\" not found"`.'
           content:
             application/json:
               schema:
@@ -8334,7 +8334,7 @@ paths:
       description: |-
         Change a node's `name`, `costCode`, or `data` with the same per-concept validation the create endpoint applies.
 
-        An id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found."`, not `404`.
+        An id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found"`, not `404`.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -8381,7 +8381,7 @@ paths:
       description: |-
         Build a new order for a project by applying a route, which brings the route's whole structure with it. This is the normal way to start work that follows a standard process.
 
-        A `routeId` that doesn't exist, or that you can't read, is refused with `400 "Route \"<id>\" not found."`, not `404`.
+        A `routeId` that doesn't exist, or that you can't read, is refused with `400 "Route \"<id>\" not found"`, not `404`.
       requestBody:
         required: true
         content:
@@ -8458,7 +8458,7 @@ paths:
 
         Routes compose recursively and are cycle-protected. A route scoped to a department overrides the target's department.
 
-        A node id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found."`, and a `routeId` that names no route with `400 "Route \"<id>\" not found."`. Neither is a `404`.
+        A node id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found"`, and a `routeId` that names no route with `400 "Route \"<id>\" not found"`. Neither is a `404`.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -8507,7 +8507,7 @@ paths:
       - Concepts
       summary: Plan a route apply
       description: |-
-        Say what applying a route to a node would do in each mode, and give the `stateToken` that `POST /concepts/deliverables/{id}/apply-route` takes. `routeId` defaults to the node's own route. A node with no route answers `hasRoute: false`, `stateToken: null`, `byMode: null` and empty `archivedNames` lists when you send `routeId`, and `400 "Deliverable \"<id>\" has no route to apply."` when you don't. Needs `deliverable` update.
+        Say what applying a route to a node would do in each mode, and give the `stateToken` that `POST /concepts/deliverables/{id}/apply-route` takes. `routeId` defaults to the node's own route. A node with no route answers `hasRoute: false`, `stateToken: null`, `byMode: null` and empty `archivedNames` lists when you send `routeId`, and `400 "Deliverable \"<id>\" has no route to apply"` when you don't. Needs `deliverable` update.
       parameters:
       - $ref: '#/components/parameters/id'
       - name: routeId
