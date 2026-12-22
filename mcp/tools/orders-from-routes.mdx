@@ -200,7 +200,7 @@ Post it to `https://app.buildingswell.com/api/v2/mcp` with the headers above. It
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both. The **Routes** module doesn't include **Projects** read.
+Each tool calls `/api/v2` with the caller's own key. Every read of a `deliverable` also needs **Departments** read, or it answers `403 "No shop access"`. **Projects** read decides which rows in a project it sees: without it a role reads only the rows with no project. The **Orders** module includes both. The **Routes** module doesn't include **Projects** read.
 
 An id the caller can't reach is answered by each call in its own way: the order context answers `404 "Deliverable not found"`, the preview answers `403 "Access denied: 'update' not permitted on this deliverable"`, and the other concepts calls answer `400 "Deliverable \"<id>\" not found"`.
 

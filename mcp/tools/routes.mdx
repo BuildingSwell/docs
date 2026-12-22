@@ -262,7 +262,7 @@ Send the plan to `bswl_validate_route_plan`, then the same `routePlan` to `bswl_
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Routes** module includes **Departments** read and **Stages** read but not **Projects** read, so a key that reads routes also needs **Projects** read.
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every read of a `deliverable` also needs **Departments** read, or it answers `403 "No shop access"`. **Projects** read decides which rows in a project it sees: without it a role reads only the rows with no project. The **Routes** module includes **Departments** read and **Stages** read but not **Projects** read, so a key that reads routes also needs **Projects** read.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |

@@ -157,7 +157,7 @@ The tool keeps only `id`, `updatedAt` and a `preview` of the text.
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both.
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every read of a `deliverable` also needs **Departments** read, or it answers `403 "No shop access"`. **Projects** read decides which rows in a project it sees: without it a role reads only the rows with no project. The **Orders** module includes both.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |

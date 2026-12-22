@@ -182,9 +182,7 @@ shows the answers.
 | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the order (**Orders** update); `deliverable` read on the order (**Orders** read) and on the route (**Routes** read); **Projects** read | `400 "Deliverable \"<id>\" not found"`; `400 "A route can only be applied to an order, phase, or component (got <type>)"`; `400 "Route \"<id>\" not found"`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
 
 A body that fails its types, such as a `projectId` that isn't a uuid or a `quantity` of 0,
-is refused with `400`. Every `deliverable` read also needs **Projects** read and
-**Departments** read: without them the call answers `403 "No project access"` or
-`403 "No shop access"`. A route the caller can't read answers
+is refused with `400`. Every `deliverable` read also needs **Departments** read, or it answers `403 "No shop access"`. **Projects** read decides which rows in a project it sees: without it a role reads only the rows with no project. A route the caller can't read answers
 `400 "Route \"<id>\" not found"`. The plan checks update on the order first, so an
 order outside the caller's scope answers
 `403 "Access denied: 'update' not permitted on this deliverable"` there.

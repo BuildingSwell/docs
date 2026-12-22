@@ -422,9 +422,7 @@ missing or outside the caller's scope is answered by each call in its own way:
 
 `deliverable` permissions on a route's tree come from the **Routes** module, which
 also needs read on **Stages** and **Departments**. On an order's tree they come from
-**Orders**. Every `deliverable` read the caller makes also needs **Projects** read
-and **Departments** read: without them it answers `403 "No project access"` or
-`403 "No shop access"`. **Orders** read grants both. **Routes** grants
+**Orders**. Every `deliverable` read the caller makes also needs **Departments** read, or it answers `403 "No shop access"`. **Projects** read decides which rows in a project it sees: without it a role reads only the rows with no project. **Orders** read grants both. **Routes** grants
 **Departments** read but nothing that covers **Projects** read, so a role that reads
 routes also needs **Projects** read. The calls below are mounted with a signed-in
 person or an API key.
