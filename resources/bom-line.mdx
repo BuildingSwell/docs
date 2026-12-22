@@ -87,7 +87,7 @@ The calls for an order, a route and a project all answer `200` with `{ "value": 
 404 "That item doesn't exist"
 400 "Pick an item that's still active"
 400 "{sku} already has use recorded or a pick on this order, so its item can't change. Use Substitute to swap it."
-400 "{sku} already has use recorded or a pick on this order, so its item can't change."
+400 "{sku} already has use recorded or a pick on this order, so its item can't change"
 403 "Your role can't change this line's {what}, so Edit changed nothing"
 ```
 
@@ -136,9 +136,9 @@ A reservation is material set aside for one owner: an order (`deliverableId`) or
 
 | Call | Request | Answers | Refused with |
 | --- | --- | --- | --- |
-| `POST /bom-line/order/{id}/reserve` | `{ itemIds?, shares?, componentId? }`. `shares` is a quantity per item id for one component's share, with `componentId` | `200` with `{ "value": { "items": [{ "itemId", "fromProject", "fromStock", "short", "transferNeeded" }] } }`. The order takes its project's reservation first, then free stock; what stock can't cover comes back as `short` and is never refused | `404 "Order not found."` (also for a stage, component or route), `400 "Materials can't be used until this request is approved or this estimate is won."` (an unreleased request or estimate), `400 "This order is archived. Restore it before reserving materials."`, `400 "That component isn't part of this order"`, `404 "A BOM line references a material that can't be found"` |
+| `POST /bom-line/order/{id}/reserve` | `{ itemIds?, shares?, componentId? }`. `shares` is a quantity per item id for one component's share, with `componentId` | `200` with `{ "value": { "items": [{ "itemId", "fromProject", "fromStock", "short", "transferNeeded" }] } }`. The order takes its project's reservation first, then free stock; what stock can't cover comes back as `short` and is never refused | `404 "Order not found"` (also for a stage, component or route), `400 "Materials can't be used until this request is approved or this estimate is won."` (an unreleased request or estimate), `400 "This order is archived. Restore it before reserving materials."`, `400 "That component isn't part of this order"`, `404 "A BOM line references a material that can't be found"` |
 | `POST /bom-line/project/{id}/reserve` | `{ itemIds? }`; no body reserves every item on the estimate | `200` with `{ "value": { "items": [{ "itemId", "fromStock", "short" }] } }` | `404 "Project not found"`, `400 "This project is archived. Restore it before reserving materials."` |
-| `POST /bom-line/order/{id}/release` | `{ items: [{ itemId, qty }], destination? }`, `destination` `project` or `stock` | `200` with `{ "value": { "items": [{ "itemId", "released", "toProject", "toStock", "projectId" }] } }`. Without `destination` the material goes to the order's managed project, else to stock | `404 "Order not found."`, `400 "Materials can't be used until this request is approved or this estimate is won."` (an unreleased request or estimate) |
+| `POST /bom-line/order/{id}/release` | `{ items: [{ itemId, qty }], destination? }`, `destination` `project` or `stock` | `200` with `{ "value": { "items": [{ "itemId", "released", "toProject", "toStock", "projectId" }] } }`. Without `destination` the material goes to the order's managed project, else to stock | `404 "Order not found"`, `400 "Materials can't be used until this request is approved or this estimate is won."` (an unreleased request or estimate) |
 | `POST /bom-line/project/{id}/release` | `{ items: [{ itemId, qty }] }`, `qty` above 0 in base units | `200` with `{ "value": { "items": [{ "itemId", "released" }] } }`; it goes to stock | `404 "Project not found"` |
 
 A count under what is reserved posts anyway. Items then show `overReserved` and `reservedMoreThanOnHand`; see [items](/resources/item).
