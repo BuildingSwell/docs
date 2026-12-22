@@ -55,7 +55,7 @@ Leave `identifier` out for automatic numbering. A taken `identifier` is refused 
 
 ### bswl_instantiate_order_from_route
 
-Creates one order in a project and builds the route's structure under it: phases, stages, steps and QC steps, and linked routes recursively. It writes. It calls `POST /concepts/orders/from-route` and answers the new order's context, in the shape `bswl_get_order_context` answers. It is read the moment the order is made, so its `dueDate` can be `null`, the order can lack `project`, `risk` can be `no-risk` and the rollup's counts can be `0`: call `bswl_get_order_context` a moment later for those values. The order keeps the route as `originTemplateId`.
+Creates one order in a project and builds the route's structure under it: phases, stages, steps and QC steps, and linked routes recursively. It writes. It calls `POST /concepts/orders/from-route` and answers the new order's context, in the shape `bswl_get_order_context` answers. Its `dueDate`, `project`, `risk` and rollup counts are worked out before it answers, so it matches a `bswl_get_order_context` read right after. The order keeps the route as `originTemplateId`.
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
