@@ -462,6 +462,9 @@ or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
 {/* api-check: code 400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects." -- packages/server/src/features/purchase-order/model.ts */}
 {/* api-check: skip 400 "Purchase order {name} is for this order and already has lines on deliveries, so the order can't change projects" -- quoted in the rows as "Purchase order <name> …", the same message with the code's placeholder */}
 {/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects" -- quoted in the rows as "Purchase order <name> …": the code fills in the purchase order's name; the deliverables spec writes <number> and the materials spec {name} */}
+{/* api-check: skip 400 "qcTemplateId: QC step requires a qcTemplateId." -- the concepts create asks for a QC form only when it creates a node of type `qcstep`, and this call creates an order */}
+{/* api-check: skip 400 "QC template \"<id>\" not found" -- the concepts create checks the QC form only when it creates a node of type `qcstep`, and this call creates an order */}
+{/* api-check: skip 400 "QC template \"<id>\" not found" -- the concepts update checks the QC form only on a node of type `qcstep`, and this call edits an order */}
 
 ## Related
 

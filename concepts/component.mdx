@@ -289,6 +289,9 @@ API key.
 {/* api-check: skip 400 "Create estimates from the Estimates hub" -- only a create with `type` `estimate` is refused this way, and this call sends `type` `component` */}
 {/* api-check: skip permission `stage` read -- only a stage node's create, or an update of a stage node's `data.stageId`, reads a Stage Master, and these calls create and edit a component */}
 {/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects" -- only an order root is checked for purchase orders when its `data.projectId` changes */}
+{/* api-check: skip 400 "qcTemplateId: QC step requires a qcTemplateId." -- the concepts create asks for a QC form only when it creates a node of type `qcstep`, and this call creates a component */}
+{/* api-check: skip 400 "QC template \"<id>\" not found" -- the concepts create checks the QC form only when it creates a node of type `qcstep`, and this call creates a component */}
+{/* api-check: skip 400 "QC template \"<id>\" not found" -- the concepts update checks the QC form only on a node of type `qcstep`, and this call edits a component */}
 
 ## Related
 
