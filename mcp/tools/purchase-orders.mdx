@@ -287,7 +287,7 @@ It answers `200`, an event stream whose result carries `ok`, `purchaseOrder`, `d
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every `/purchase-order` call also needs Purchasing on the organization. The lookups of a vendor by name (`POST /vendor/query`) and of a location by name (`POST /location/query`) are also refused with `403 "Access denied to vendor"` or `403 "Access denied to location"`, and with `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` for a filter they can't hold. A caller without **View costs** gets `unitPrice` left out of every purchase order answer.
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. Every `/purchase-order` call also needs Purchasing on the organization. The lookups of a vendor by name (`POST /vendor/query`) and of a location by name (`POST /location/query`) are also refused with `403 "Access denied to vendor"` or `403 "Access denied to location"`, and with `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort"` for a filter they can't hold. A caller without **View costs** gets `unitPrice` left out of every purchase order answer.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |

@@ -56,7 +56,7 @@ type.
 
 - Progress on any node under a request, through
   `POST /deliverable/root/{rootId}/progress/{id}`, is refused with
-  `400 "Approve this request or mark this estimate won before work can start."`.
+  `400 "Approve this request or mark this estimate won before work can start"`.
 - Time can't be logged on it. Check-in refuses its stages with
   `400 "\"<name>\" is part of a request or estimate. Time can be logged once it is approved or won."`.
 - Material lines can be planned on it, but they count toward no demand, and nothing
