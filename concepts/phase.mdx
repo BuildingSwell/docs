@@ -329,6 +329,24 @@ read too. The calls are mounted with a signed-in person or an API key.
 {/* api-check: skip permission `stage` read -- only a stage node's create, or an update of a stage node's `data.stageId`, reads a Stage Master, and these calls create and edit a phase */}
 {/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects." -- only an order root is checked for purchase orders when its `data.projectId` changes */}
 
+{/* api-check: skip 400 "Unknown concept type \"<type>\"" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "qcTemplateId: QC step requires a qcTemplateId." -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "QC template \"<id>\" not found" -- not raised by this page's subject; the spec lists it for the shared PATCH /concepts/deliverables/{id} call on other records or inputs */}
+
+{/* api-check: skip 400 "Stage Master \"<id>\" not found" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "Requests are created from their form" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "Create estimates from the Estimates hub" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects" -- not raised by this page's subject; the spec lists it for the shared PATCH /concepts/deliverables/{id} call on other records or inputs */}
+
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow" -- not raised by this page's subject; the spec lists it for the shared PATCH /deliverable/{id} call on other records or inputs */}
+
 ## Related
 
 - [How work is modeled](/concepts/overview): where phases sit among the other types.

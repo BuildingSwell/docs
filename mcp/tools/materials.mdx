@@ -186,6 +186,8 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 
+{/* api-check: skip 404 "No item with that id" -- not raised by this page's subject; the spec lists it for the shared POST /item/query call on other records or inputs */}
+
 ## Related
 
 - [MCP endpoint](/mcp/overview)

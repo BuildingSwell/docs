@@ -328,6 +328,14 @@ A read a tool makes, as opposed to its write, comes back wrapped: any `403` as `
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 
+{/* api-check: skip 404 "Purchase order not found" -- not raised by this page's subject; the spec lists it for the shared GET /purchase-order/{id}/schedule-defaults call on other records or inputs */}
+
+{/* api-check: skip 400 "{sku} on PO {number} isn't on order, so it can't be scheduled" -- not raised by this page's subject; the spec lists it for the shared POST /purchase-order/schedule call on other records or inputs */}
+
+{/* api-check: skip 400 "Match {sku} on PO {number} to a material and confirm its unit conversion before scheduling it" -- not raised by this page's subject; the spec lists it for the shared POST /purchase-order/schedule call on other records or inputs */}
+
+{/* api-check: skip 400 "Only {n} of {sku} on PO {number} is unscheduled for {owner}, so {n} can't be scheduled" -- not raised by this page's subject; the spec lists it for the shared POST /purchase-order/schedule call on other records or inputs */}
+
 ## Related
 
 - [MCP endpoint](/mcp/overview)

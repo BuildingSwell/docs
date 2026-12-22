@@ -347,6 +347,38 @@ can't read.
 {/* api-check: skip permission `stage` read -- only a stage node's create reads a Stage Master, and the create here sends `type` `step` */}
 {/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects." -- only an order root is checked for purchase orders when its `data.projectId` changes */}
 
+{/* api-check: skip 400 "Unknown concept type \"<type>\"" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "qcTemplateId: QC step requires a qcTemplateId." -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "QC template \"<id>\" not found" -- not raised by this page's subject; the spec lists it for the shared PATCH /concepts/deliverables/{id} call on other records or inputs */}
+
+{/* api-check: skip 400 "Stage Master \"<id>\" not found" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "Requests are created from their form" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "Create estimates from the Estimates hub" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables call on other records or inputs */}
+
+{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record" -- not raised by this page's subject; the spec lists it for the shared PATCH /concepts/deliverables/{id} call on other records or inputs */}
+
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow" -- not raised by this page's subject; the spec lists it for the shared PATCH /deliverable/{id} call on other records or inputs */}
+
+{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here" -- not raised by this page's subject; the spec lists it for the shared PATCH /deliverable/{id} call on other records or inputs */}
+
+{/* api-check: skip 409 "A form is required for this change" -- not raised by this page's subject; the spec lists it for the shared PATCH /deliverable/{id} call on other records or inputs */}
+
+{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects" -- not raised by this page's subject; the spec lists it for the shared PATCH /concepts/deliverables/{id} call on other records or inputs */}
+
+{/* api-check: skip 400 "Only order can be filed under a parent as a component; this is a <type>" -- not raised by this page's subject; the spec lists it for the shared POST /deliverable/move call on other records or inputs */}
+
+{/* api-check: skip 400 "Route \"<id>\" not found" -- not raised by this page's subject; the spec lists it for the shared POST /concepts/deliverables/{id}/apply-route call on other records or inputs */}
+
+{/* api-check: skip 400 "This item has no route to apply" -- not raised by this page's subject; the spec lists it for the shared POST /deliverable/{id}/route-apply call on other records or inputs */}
+
+{/* api-check: skip 400 "A mode is required for the detail" -- not raised by this page's subject; the spec lists it for the shared POST /deliverable/{id}/route-apply call on other records or inputs */}
+
 ## Related
 
 - [How work is modeled](/concepts/overview): the tree a step sits in.

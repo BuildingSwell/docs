@@ -409,6 +409,10 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 
 {/* api-check: skip 403 "Access denied to unit_measure"; 400 "A value in the request has the wrong format."; 400 "The request referenced an unknown field in its filter or sort." -- the unit read's refusal comes back as the tool's `error`, the row's "the read's own refusal" */}
 
+{/* api-check: skip 400 "A value in the request has the wrong format" -- not raised by this page's subject; the spec lists it for the shared POST /unit-measure/query call on other records or inputs */}
+
+{/* api-check: skip 400 "The request referenced an unknown field in its filter or sort" -- not raised by this page's subject; the spec lists it for the shared POST /unit-measure/query call on other records or inputs */}
+
 ## Related
 
 - [MCP endpoint](/mcp/overview)

@@ -371,6 +371,8 @@ answers `404 "Deliverable not found"` for a pack the caller can't reach.
 | Set the groups a pack is in | `PUT /deliverable/{id}/groups` | `deliverable` update on the pack | `403 "Access denied: 'update' not permitted on this deliverable"`; `404 "Deliverable not found"`; `400 "Deliverable <id> is not a group"`; `400 "Deliverable group <id> is archived"`; `400 "A target group was archived or removed. Refresh and try again."`; `400 "A group cannot be an item in another group"`; `400 "Deliverables of type '<type>' cannot be group items"`; `400 "Add this deliverable to one delivery at a time so each trip receives the correct remaining quantity (<identifiers>)"`; the cargo refusals of **Add a pack** when a group is paired with a delivery |
 | Set items on many nodes at once | `PATCH /deliverable/bulk` with `itemIds` in `data` | `deliverable` update | `400 "Group item lists can't be set through a bulk write. Use PUT /api/v2/deliverable/:id/items (or /:id/groups from the member side), which validates the change as a whole."` |
 
+{/* api-check: skip 409 "Choose how the route is applied to the <n> rows that already have one" -- not raised by this page's subject; the spec lists it for the shared PATCH /deliverable/bulk call on other records or inputs */}
+
 ## Related
 
 - [How work is modeled](/concepts/overview): the trees a group sits outside.

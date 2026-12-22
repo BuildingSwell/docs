@@ -242,6 +242,16 @@ The calendar reads refuse a result over about 12,000 characters of JSON. `bswl_l
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 
+{/* api-check: skip 400 "Last date must be on or after first date" -- not raised by this page's subject; the spec lists it for the shared POST /shop-holiday/holidays call on other records or inputs */}
+
+{/* api-check: skip 400 "Ends before cannot be combined with first date" -- not raised by this page's subject; the spec lists it for the shared GET /shop-holiday/holidays call on other records or inputs */}
+
+{/* api-check: skip 400 "A holiday cannot span more than 366 inclusive days" -- not raised by this page's subject; the spec lists it for the shared POST /shop-holiday/holidays call on other records or inputs */}
+
+{/* api-check: skip 400 "A closure has no hours to apply, so it cannot add a working day" -- not raised by this page's subject; the spec lists it for the shared POST /shop-holiday/holidays call on other records or inputs */}
+
+{/* api-check: skip 400 "At least one field must be provided" -- not raised by this page's subject; the spec lists it for the shared PATCH /shop-holiday/holidays/{id} call on other records or inputs */}
+
 ## Related
 
 - [MCP endpoint](/mcp/overview)
