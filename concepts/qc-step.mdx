@@ -56,12 +56,13 @@ a phase, a component or another stage.
 ### The concepts API requires a QC form
 
 `POST /concepts/deliverables` with `type` `qcstep` refuses a body whose `data` has no
-`qcTemplateId` with `400 "qcTemplateId: Required"`, and one whose `qcTemplateId` is an
-empty string with `400 "qcTemplateId: QC step requires a qcTemplateId."`. Send it inside
-`data`, never at the top of the body.
+`qcTemplateId`, or one that is null, not a string or an empty string, with one message:
+`400 "qcTemplateId: QC step requires a qcTemplateId."`. A `qcTemplateId` that isn't a UUID
+answers `400 "qcTemplateId: QC step qcTemplateId must be a QC template id (a UUID)."`. A UUID
+that names no live QC template of your company, or one that is archived, answers
+`400 "QC template \"<id>\" not found"`. Send it inside `data`, never at the top of the body.
 
-The call checks only that `qcTemplateId` is a string that isn't empty. It doesn't check
-that the value is a UUID or names a QC form, so a wrong id is stored as sent.
+`PATCH /concepts/deliverables/<id>` runs the same checks when its `data` carries `qcTemplateId`.
 
 - `POST /deliverable` and `PATCH /deliverable/{id}` don't check for a QC form: a QC step written there can have none.
 - A QC step with no QC form pairs, on a route apply, only with the node it was copied from. The one exception is an order built before nodes recorded where they were copied from: there, a re-apply also pairs a QC step with no form with a route QC step of exactly the same name that has no form either.

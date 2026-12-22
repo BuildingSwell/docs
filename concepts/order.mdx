@@ -268,10 +268,8 @@ curl -X POST "https://app.buildingswell.com/api/v2/concepts/orders/from-route" \
 
 It answers `201` with the order's context, in the shape
 [Read where an order stands](#read-where-an-order-stands) shows. The 201 body is read
-the moment the order is made, usually before BuildingSwell has worked out the values
-that come from the order's computed fields: its `dueDate` can be `null`, it can lack
-`project`, `risk` can be `no-risk` and the rollup's counts can be `0`. Read the context
-again a moment later for those values. Reading that context
+after BuildingSwell has worked out the order's computed fields, so its `dueDate`,
+`project`, `risk` and the rollup's counts are final. Reading that context
 takes **Orders** read: without it the order is still made, and the call answers
 `404 "Deliverable not found"`. Don't send it again, or you make a second order;
 find the new one with `GET /deliverable` instead.
