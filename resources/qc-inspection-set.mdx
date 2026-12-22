@@ -403,11 +403,11 @@ curl -X POST "https://app.buildingswell.com/api/v2/qc-inspection" \
   -d '{ "qcTemplateVersionId": "<versionId>", "qcInspectionSetV2Id": "<entryId>", "quantity": 1 }'
 ```
 
-It answers `201` with `{ "qcInspection": ... }`, the inspection. Its fields are in the table below. `quantity` is required and takes a whole number: a fraction fails with `500`.
+It answers `201` with `{ "qcInspection": ... }`, the inspection. Its fields are in the table below. `quantity` is required and takes a positive whole number: a fraction fails with `400 "Expected integer, received float"`, and `0` or a negative number with `400 "Number must be greater than 0"`.
 
 ### Save an inspection
 
-`PATCH /qc-inspection/<id>` saves any of `answers`, `comment`, `quantity`, `passed`, `qcTemplateVersionId`, `reason`, `submittedAt`, `locationCapture` and `originInteractionId`. A save carrying `passed` records the saving person as reviewer, with the time. A save carrying `submittedAt` records the time of the save, not the value sent. A field the schema doesn't list is dropped.
+`PATCH /qc-inspection/<id>` saves any of `answers`, `comment`, `quantity` (a positive whole number, refused as on `POST /qc-inspection`), `passed`, `qcTemplateVersionId`, `reason`, `submittedAt`, `locationCapture` and `originInteractionId`. A save carrying `passed` records the saving person as reviewer, with the time. A save carrying `submittedAt` records the time of the save, not the value sent. A field the schema doesn't list is dropped.
 
 ```bash
 curl -X PATCH "https://app.buildingswell.com/api/v2/qc-inspection/<inspectionId>" \
@@ -441,7 +441,7 @@ Among them:
 | `qcTemplateVersionId` | UUID | The template version it was filled on. |
 | `answers` | object[] \| null | `null` until a save sends answers. One per question: `questionId`, `options` (each `optionId` and `value`), `rows`, `images` (each `key`, `name` and an optional `uploadedAt`) and `signature` (`{ key }`). Who uploaded a photo comes from the session. |
 | `passed` | boolean \| null | The Pass/Fail result. Once recorded it can be switched: a write takes only `true` or `false` and can't clear it. An approver's reopen of the set clears it. |
-| `quantity` | integer | How many units were inspected. Send a whole number: a fraction such as `1.5` fails with `500` and saves nothing. `0` and negative numbers are stored as sent. |
+| `quantity` | integer | How many units were inspected. Send a positive whole number: a fraction such as `1.5` fails with `400 "Expected integer, received float"`, and `0` or a negative number with `400 "Number must be greater than 0"`. Nothing is saved. |
 | `comment`, `reason` | string \| null | Free text. |
 | `reviewedBy`, `reviewedAt` | UUID, date-time \| null | Set by a save carrying `passed`. |
 | `submittedAt` | date-time \| null | When it was submitted. |
