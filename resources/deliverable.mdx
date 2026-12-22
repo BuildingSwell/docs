@@ -419,7 +419,7 @@ To commit, send `mode` and the `stateToken` from the preview, without `dryRun`. 
 - `400 "Preview the apply first"`, with no `stateToken`.
 - `400 "Choose a mode to apply the route"`, with no `mode`.
 - `404 "Deliverable not found"`.
-- `400 "A route can only be applied to an order, phase, or component (got <type>)."`
+- `400 "A route can only be applied to an order, phase, or component (got <type>)"`
 - `400 "This item has no route to apply again"`
 - `404 "Route not found"`, and `400 "\"<routeId>\" is not a route"`, for a `routeId` that isn't a route.
 - `409 "Confirm that the new route's materials replace the ones already here"` with the code `ROUTE_MATERIALS_PROMPT` and `context.routeMaterials`, when the route change meets materials. Send the commit again with `materialsOnRouteChange: "replace"` and its `materialsVersion`.

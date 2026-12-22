@@ -153,7 +153,7 @@ With Form entry numbering on, a set gets its `identifier` the moment it is creat
 
 ### Deleting voids a numbered set
 
-With Form entry numbering on for the organization, `DELETE /qc-inspection-set/<id>` voids the set: it keeps its number and reads as voided (`isArchived` true). With it off, the call deletes the set for good and detaches its links. A voided set is hidden by default: `GET /qc-inspection-set` lists it only with `isArchived=true`, while `GET /qc-inspection-set/<id>` answers `404 "No qc_inspection_set_v2 with that id."` and the approval and link calls answer `404 "No form entry with that id"`. It takes no new inspection (`POST /qc-inspection` answers `404 "Form entry not found"`), none of its inspections can be saved, and voiding is one way. A `PATCH` that sets `isArchived` true voids it the same way, and needs the same setting.
+With Form entry numbering on for the organization, `DELETE /qc-inspection-set/<id>` voids the set: it keeps its number and reads as voided (`isArchived` true). With it off, the call deletes the set for good and detaches its links. A voided set is hidden by default: `GET /qc-inspection-set` lists it only with `isArchived=true`, while `GET /qc-inspection-set/<id>` answers `404 "No qc_inspection_set_v2 with that id"` and the approval and link calls answer `404 "No form entry with that id"`. It takes no new inspection (`POST /qc-inspection` answers `404 "Form entry not found"`), none of its inspections can be saved, and voiding is one way. A `PATCH` that sets `isArchived` true voids it the same way, and needs the same setting.
 
 ```text
 409 "This entry was voided, so it can't be changed"
