@@ -255,7 +255,9 @@ function main() {
   for (const f of findings) console.log(`${f.level}: ${f.page}: ${f.call}: ${f.text}`);
   const errors = findings.filter((f) => f.level === "error").length;
   console.log(`${pages.length} page(s), ${errors} error(s), ${findings.length - errors} warning(s)`);
-  process.exit(errors ? 1 : 0);
+  // exitCode, not an exit call: on Linux, exiting at once cuts a piped stdout past ~120 KB, and
+  // the docs agent's check then never sees the summary.
+  process.exitCode = errors ? 1 : 0;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();

@@ -1,5 +1,6 @@
 // node --test scripts/check-api-tables.test.mjs
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { cells, checkPage, codeRefusals, normalize, skips, specOperations } from "./check-api-tables.mjs";
 
@@ -120,4 +121,13 @@ test("a refusal from the code passes once declared with the file that raises it"
   assert.deepEqual(codeRefusals(declared), ['403 "No shop access"']);
   assert.deepEqual(errors(page(row, declared)), []);
   assert.deepEqual(codeRefusals('{/* api-check: code 403 "No shop access" -- trust me */}'), []);
+});
+
+test("the summary line is never cut: the script sets exitCode instead of exiting at once", () => {
+  // On Linux, process.exit() right after a large console.log cuts a piped stdout (~120 KB), so
+  // the docs agent's check lost the summary on a branch with many findings (Dec 22).
+  const source = readFileSync(new URL("./check-api-tables.mjs", import.meta.url), "utf8");
+  const tail = source.slice(source.indexOf("warning(s)`"));
+  assert.match(tail, /process\.exitCode = errors \? 1 : 0;/);
+  assert.doesNotMatch(tail, /process\.exit\(/);
 });
