@@ -282,7 +282,7 @@ Another action union, rather than a patch of the `progress` object:
 { "type": "set-actual-dates", "startedAt": "2026-11-03T13:00:00Z", "completedAt": "2026-11-05T21:00:00Z" }
 ```
 
-`start-work` records the node as started with nothing completed. `close` sets the node and everything beneath it that is not `done` to `closed`; `done` work stays `done`. `reopen` makes closed work live again. A closed node accepts only `reopen`, `close` and `set-actual-dates`: `start-work` on it answers `400 "Reopen the work before starting it."`, and any other action `400 "Reopen the work before changing it."`. `start-work` on a `done` node answers `400 "This work is already complete, so it can't be started."`, and on an `on-hold` node `400 "Resume work before starting it."`.
+`start-work` records the node as started with nothing completed. `close` sets the node and everything beneath it that is not `done` to `closed`; `done` work stays `done`. `reopen` makes closed work live again. A closed node accepts only `reopen`, `close` and `set-actual-dates`: `start-work` on it answers `400 "Reopen the work before starting it"`, and any other action `400 "Reopen the work before changing it"`. `start-work` on a `done` node answers `400 "This work is already complete, so it can't be started"`, and on an `on-hold` node `400 "Resume work before starting it"`.
 
 Add `?returnLeftovers=false` to keep the order's reservations when it turns `done` or `closed`. Left out, the query reads `true`.
 
@@ -291,7 +291,7 @@ Add `?returnLeftovers=false` to keep the order's reservations when it turns `don
 `set-actual-dates` corrects the actual dates and changes nothing else: send
 `startedAt`, `completedAt` or both. It needs the **Edit actual dates** company
 setting, which is on unless turned off, and answers
-`403 "Editing actual dates is not enabled for this organization."` without it. A
+`403 "Editing actual dates is not enabled for this organization"` without it. A
 start date needs a node that has started and a finish date a node that is `done`,
 or the call answers `400 "The actual start date can only be edited once work has started"`
 or `400 "The actual completion date can only be edited on a completed deliverable"`.
@@ -304,7 +304,7 @@ an Integration Hub connector key gets a prompt before the change runs, and nothi
 changes:
 
 ```text
-409 "A form is required for this change."
+409 "A form is required for this change"
 ```
 
 Responds `200` with `{ "kickedWorkers": [...], ... }`, among them `bypassedRequiredQcSteps` (the required QC steps that were passed over, each `{ id, name }`) and, when the call returned leftovers or recorded work, their fields. `kickedWorkers` holds the ids of anyone whose open work
@@ -367,7 +367,7 @@ Needs `deliverable` update on the node and on the new parent, and `deliverable` 
 - `400 "Provide either newParentId or extractToRootOrder, not both"`
 - `400 "stateToken is required when dryRun is false"`
 - `404 "Deliverable to move not found"` and `404 "Destination parent not found"`, when an id doesn't exist.
-- `400 "Only order can be filed under a parent as a component; this is a <type>."`, for `demoteToComponent: true` on a node that isn't an order. A dry run answers it too.
+- `400 "Only order can be filed under a parent as a component; this is a <type>"`, for `demoteToComponent: true` on a node that isn't an order. A dry run answers it too.
 - `400 "An order cannot be reparented as-is. Pass demoteToComponent to file it under a parent as a component."`
 - `400` with the preview's `errors` messages joined by a space, on a commit (`dryRun: false`) whose preview has errors. The same texts come back in `errors` on the dry run. The intake rules among them: `"Work from a request or estimate can't be made into its own order. Approve the request or mark the estimate won first."`, `"An order can't be filed under a request or estimate."`, `"Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` and `"A canceled or declined request can't be changed, so work can't be moved into or out of it."`
 - The commit judges the intake rules once more after it locks both orders, so a request approved, canceled or declined while the move waited answers `400` with those same intake texts, after the `409` and dependency checks.
@@ -386,11 +386,11 @@ X-API-Key: <your-api-key>
 { "projectId": "<projectId>", "reservations": "keep" }
 ```
 
-Send `projectId: null` to take the order out of its project. `reservations` is `keep` (the default) or `return`. Answers `200` with `{ "value": { "fromProjectId", "returned": [{ "itemId", "quantity" }] } }`. Needs `deliverable` update, with `projectId` writable for your role, and **Projects** and **Departments** read (a role without them gets `403 "No project access"` or `403 "No shop access"`). Refusals: `404 "Order not found."`, `404 "Project not found."`, `400 "Only an order can move to another project."`, `400 "That project is archived. Restore it or pick another project."`, `400 "Purchase order {name} is for this order and already has lines on deliveries, so the order can't change projects."`, `403 "Your role can't change this order's project, so nothing changed."`, and, when `deliverable` update is refused, `403 "Action 'update' not allowed on deliverable"` or, for an order outside your `deliverable` update rows, `403 "Access denied: 'update' not permitted on this deliverable"`. With `reservations: "return"` and an archived current project, `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`.
+Send `projectId: null` to take the order out of its project. `reservations` is `keep` (the default) or `return`. Answers `200` with `{ "value": { "fromProjectId", "returned": [{ "itemId", "quantity" }] } }`. Needs `deliverable` update, with `projectId` writable for your role, and **Projects** and **Departments** read (a role without them gets `403 "No project access"` or `403 "No shop access"`). Refusals: `404 "Order not found"`, `404 "Project not found"`, `400 "Only an order can move to another project"`, `400 "That project is archived. Restore it or pick another project."`, `400 "Purchase order {name} is for this order and already has lines on deliveries, so the order can't change projects"`, `403 "Your role can't change this order's project, so nothing changed"`, and, when `deliverable` update is refused, `403 "Action 'update' not allowed on deliverable"` or, for an order outside your `deliverable` update rows, `403 "Access denied: 'update' not permitted on this deliverable"`. With `reservations: "return"` and an archived current project, `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`.
 
 ### Change a node's route
 
-`PATCH /deliverable/<id>` takes `originTemplateId` to link a route. To apply the node's current route again, send `originTemplateId` (the node's current route) with `reapplyRoute: true`: `{ "reapplyRoute": true }` alone applies nothing and answers `200`. An `order`, `phase` or `component` on an order that has a route and gets a new `originTemplateId`, or the current one with `reapplyRoute: true`, without `routeApplyMode`, is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT` and `context.routeApply` (an Integration Hub key is never asked and goes straight to the default mode), which holds `byMode` (what each mode would do), `defaultMode` and a `stateToken`. Send the same `PATCH` again with `routeApplyMode` (`append`, `merge` or `replace`) and `routeApplyStateToken`. A `routeApplyStateToken` that no longer matches is answered `409 "Choose how the route is applied to what is already here."` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh token.
+`PATCH /deliverable/<id>` takes `originTemplateId` to link a route. To apply the node's current route again, send `originTemplateId` (the node's current route) with `reapplyRoute: true`: `{ "reapplyRoute": true }` alone applies nothing and answers `200`. An `order`, `phase` or `component` on an order that has a route and gets a new `originTemplateId`, or the current one with `reapplyRoute: true`, without `routeApplyMode`, is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT` and `context.routeApply` (an Integration Hub key is never asked and goes straight to the default mode), which holds `byMode` (what each mode would do), `defaultMode` and a `stateToken`. Send the same `PATCH` again with `routeApplyMode` (`append`, `merge` or `replace`) and `routeApplyStateToken`. A `routeApplyStateToken` that no longer matches is answered `409 "Choose how the route is applied to what is already here"` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh token.
 
 A route change that meets materials is answered `409` with the code `ROUTE_MATERIALS_PROMPT` and `context.routeMaterials`. Send the `PATCH` again with `materialsOnRouteChange: "replace"` and its `materialsVersion`. The body has no `routeId`: a field the schema does not know is dropped and the call answers `200` having done nothing.
 
@@ -409,21 +409,21 @@ Needs `deliverable` update. The preview's refusals:
 
 - `403 "Action 'update' not allowed on deliverable"`, for a role with no `deliverable` update, and `403 "Access denied: 'update' not permitted on this deliverable"`, for a node your role can't update. Only the preview checks update before the lookup, so a row-limited role gets `403` for an id outside its rows, never `404`. The preview's `404` and `400` texts follow.
 - `404 "Deliverable not found"`, when the node isn't found, and when the `routeId` doesn't exist.
-- `400 "\"<routeId>\" is not a route."`, when the `routeId` is not a route.
-- `400 "A route can only be applied to an order, phase, or component."`
-- `400 "This item has no route to apply."`
-- `400 "A mode is required for the detail."`
+- `400 "\"<routeId>\" is not a route"`, when the `routeId` is not a route.
+- `400 "A route can only be applied to an order, phase, or component"`
+- `400 "This item has no route to apply"`
+- `400 "A mode is required for the detail"`
 
 To commit, send `mode` and the `stateToken` from the preview, without `dryRun`. The commit answers `200` with `deliverable`, the updated node, and `counts`, `{ "added", "updated", "archived", "kept" }`: how many nodes the apply added, changed, archived and left alone. The commit's refusals:
 
-- `400 "Preview the apply first."`, with no `stateToken`.
-- `400 "Choose a mode to apply the route."`, with no `mode`.
+- `400 "Preview the apply first"`, with no `stateToken`.
+- `400 "Choose a mode to apply the route"`, with no `mode`.
 - `404 "Deliverable not found"`.
-- `400 "A route can only be applied to an order, phase, or component (got <type>)."`
-- `400 "This item has no route to apply again."`
-- `404 "Route not found"`, and `400 "\"<routeId>\" is not a route."`, for a `routeId` that isn't a route.
-- `409 "Confirm that the new route's materials replace the ones already here."` with the code `ROUTE_MATERIALS_PROMPT` and `context.routeMaterials`, when the route change meets materials. Send the commit again with `materialsOnRouteChange: "replace"` and its `materialsVersion`.
-- `409 "Choose how the route is applied to what is already here."` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh `stateToken`, when the `stateToken` no longer matches.
+- `400 "A route can only be applied to an order, phase, or component (got <type>)"`
+- `400 "This item has no route to apply again"`
+- `404 "Route not found"`, and `400 "\"<routeId>\" is not a route"`, for a `routeId` that isn't a route.
+- `409 "Confirm that the new route's materials replace the ones already here"` with the code `ROUTE_MATERIALS_PROMPT` and `context.routeMaterials`, when the route change meets materials. Send the commit again with `materialsOnRouteChange: "replace"` and its `materialsVersion`.
+- `409 "Choose how the route is applied to what is already here"` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh `stateToken`, when the `stateToken` no longer matches.
 - The commit reads the node as you first: it needs **Projects** and **Departments** read as well, or it answers `403 "No project access"` or `403 "No shop access"`, and a node outside your read rows answers `404 "Deliverable not found"`. Its update `403`s (`403 "Action 'update' not allowed on deliverable"`, `403 "Access denied: 'update' not permitted on this deliverable"`) come after these lookups, not before.
 
 ### Apply a route to many nodes
@@ -431,8 +431,8 @@ To commit, send `mode` and the `stateToken` from the preview, without `dryRun`. 
 Three calls, in order. Each takes the route's id in the path.
 
 1. `GET /deliverable/routes/<routeId>/usages?search=&offset=&limit=` lists the nodes the route is directly on, leaving out archived nodes and every node of an order your role can't update, so `total` and `orderTotal` count only those. It takes `search`, `offset` and `limit` (1 or more, up to 15000). It answers `200` with `rows`, `total` and `orderTotal`, a row being `id`, `type`, `name`, `orderId`, `orderName`, `identifier` (the order's identifier), `projectName`, `parentName` and `depth`. Refusals: `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach (both come before the lookup, so they win over `404`), and `404 "Route not found"` when the id doesn't exist or isn't a route.
-2. `POST /deliverable/routes/<routeId>/apply-preview` with `{ "targetIds": ["<id>"] }` answers `200` with `rows` (`targetId`, `orderId`, `label`, `byMode`, `stateToken`) and `skipped` (`targetId`, `reason`, one of `not-found`, `not-authorized`, `no-longer-uses-route`). Refusals: `400 "Apply a route to up to 500 items at a time."`, `404 "Route not found"`, `400 "\"<routeId>\" is not a route."`, `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach, and `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all.
-3. `POST /deliverable/routes/<routeId>/apply` with `{ "targetIds": ["<id>"], "mode": "merge", "stateTokens": { "<orderId>": "<stateToken>" } }` queues the run and answers `202` with `runId` and `activityId`. The run applies order by order in the background, and an order that changed since its token is recorded as failed. An integration (connector) key can't start it; an ordinary API key can. Refusals: `403 "Applying a route to orders needs a signed-in user."` for an integration key or a call with no user, `404 "Route not found"`, `400 "\"<routeId>\" is not a route."`, `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach, `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `409 "You already have a route being applied to orders. Wait for it to finish, then try again."`, `400 "None of the picked items can be changed."`, `400 "Some of the picked items weren't in the preview. Preview them again."`, `400 "Apply a route to up to 500 items at a time."`.
+2. `POST /deliverable/routes/<routeId>/apply-preview` with `{ "targetIds": ["<id>"] }` answers `200` with `rows` (`targetId`, `orderId`, `label`, `byMode`, `stateToken`) and `skipped` (`targetId`, `reason`, one of `not-found`, `not-authorized`, `no-longer-uses-route`). Refusals: `400 "Apply a route to up to 500 items at a time"`, `404 "Route not found"`, `400 "\"<routeId>\" is not a route"`, `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach, and `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all.
+3. `POST /deliverable/routes/<routeId>/apply` with `{ "targetIds": ["<id>"], "mode": "merge", "stateTokens": { "<orderId>": "<stateToken>" } }` queues the run and answers `202` with `runId` and `activityId`. The run applies order by order in the background, and an order that changed since its token is recorded as failed. An integration (connector) key can't start it; an ordinary API key can. Refusals: `403 "Applying a route to orders needs a signed-in user"` for an integration key or a call with no user, `404 "Route not found"`, `400 "\"<routeId>\" is not a route"`, `403 "Access denied: 'update' not permitted on this deliverable"` for a route your role's row filters don't reach, `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `409 "You already have a route being applied to orders. Wait for it to finish, then try again."`, `400 "None of the picked items can be changed"`, `400 "Some of the picked items weren't in the preview. Preview them again."`, `400 "Apply a route to up to 500 items at a time"`.
 
 All three need `deliverable` update on the route.
 
@@ -445,7 +445,7 @@ X-API-Key: <your-api-key>
 { "name": "Frame" }
 ```
 
-Renames a `component` on a route and its copies on the orders built from it. Copies on orders you can't edit keep their name. Answers `200` with `renamedOrderNodes` and `skippedOrders`. Needs `deliverable` update on the route. Refusals: `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `403 "Access denied: 'update' not permitted on this deliverable"` for a route you can't update (both come before the lookup, so they win over `404`), `404 "Route not found"` when the id doesn't exist or isn't a route, `404 "Component not found on this route"`, `400 "Only a component can be renamed this way."`, `400 "A component needs a name."` for a name of only spaces. An empty `name` fails the body's validation first and answers `400 "String must contain at least 1 character(s)"` with code `VALIDATION`.
+Renames a `component` on a route and its copies on the orders built from it. Copies on orders you can't edit keep their name. Answers `200` with `renamedOrderNodes` and `skippedOrders`. Needs `deliverable` update on the route. Refusals: `403 "Action 'update' not allowed on deliverable"` with no `deliverable` update at all, `403 "Access denied: 'update' not permitted on this deliverable"` for a route you can't update (both come before the lookup, so they win over `404`), `404 "Route not found"` when the id doesn't exist or isn't a route, `404 "Component not found on this route"`, `400 "Only a component can be renamed this way"`, `400 "A component needs a name"` for a name of only spaces. An empty `name` fails the body's validation first and answers `400 "String must contain at least 1 character(s)"` with code `VALIDATION`.
 
 ## What you can write
 

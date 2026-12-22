@@ -51,8 +51,8 @@ A published version refuses every change to the version itself. `bswl_update_qc_
 409 "This template has a published version. Chat only authors entirely unpublished new forms; use the form editor to manage versions of an existing live form."
 409 "Archived form templates cannot be changed through chat. Restore in the form editor first."
 409 "Only the latest form draft can be edited or published through chat. Read the latest form, or use the form editor for older versions."
-404 "Form version not found."
-404 "Form template not found."
+404 "Form version not found"
+404 "Form template not found"
 ```
 
 `bswl_publish_qc_form` applies the same checks before it publishes. Nothing returns a published version to draft.
@@ -62,7 +62,7 @@ A published version refuses every change to the version itself. `bswl_update_qc_
 Saving or publishing a version with the name another live template shows now is refused:
 
 ```text
-409 "QC Template with this name already exists."
+409 "QC Template with this name already exists"
 ```
 
 A template shows two names: its latest version's, a draft included, and its latest published version's. Both count as taken. An archived template's name is free. Names compare exactly, so `Weld check` and `weld check` can both exist.
@@ -73,7 +73,7 @@ A publish refuses a draft that can't work, and says nothing was published:
 
 ```text
 400 "The draft has no questions yet. Add questions before publishing. Nothing was published."
-400 "The draft isn't ready to publish. <question>: <problems>. <what to do> Nothing was published."
+400 "The draft isn't ready to publish. <question>: <problems>. <what to do> Nothing was published"
 400 "This draft is too large for chat to read in full, so chat cannot safely replace or publish its questions. Use the form editor. No changes were saved."
 ```
 
@@ -99,7 +99,7 @@ Reads one version with its complete questions and the template's archive state. 
 | `templateId` | UUID, optional | The template. Send this or `versionId`, not both. |
 | `versionId` | UUID, optional | The version. Send this or `templateId`, not both. |
 
-Refused with `Provide exactly one templateId or versionId.` for none or both, with `404 "Form version not found."`, `404 "Form template not found."` and `404 "Form template has no version."` for an id that isn't there, and with this when the form is too large to return in full. A read never leaves questions out:
+Refused with `Provide exactly one templateId or versionId.` for none or both, with `404 "Form version not found"`, `404 "Form template not found"` and `404 "Form template has no version"` for an id that isn't there, and with this when the form is too large to return in full. A read never leaves questions out:
 
 ```text
 400 "Form exceeds the safe chat read size. Use the form editor; no questions were omitted from a successful read."
@@ -209,18 +209,18 @@ These tools make no `/api/v2` call. Each checks the key's permissions in the ser
 {/* api-check: code 400 "Form exceeds the safe chat read size. Use the form editor; no questions were omitted from a successful read." -- packages/server/src/features/ai/setup/qc-forms.ts */}
 {/* api-check: skip 409 "Published form versions cannot be edited. Use the form editor to create a new version." -- the check that the template has a published version refuses first, so no call reaches this one */}
 {/* api-check: code 409 "Only the latest form draft can be edited or published through chat. Read the latest form, or use the form editor for older versions." -- packages/server/src/features/ai/setup/qc-forms.ts */}
-{/* api-check: code 404 "Form version not found." -- packages/server/src/features/ai/setup/qc-forms.ts */}
-{/* api-check: code 404 "Form template not found." -- packages/server/src/features/ai/setup/qc-forms.ts */}
-{/* api-check: code 404 "Form template has no version." -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 404 "Form version not found" -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 404 "Form template not found" -- packages/server/src/features/ai/setup/qc-forms.ts */}
+{/* api-check: code 404 "Form template has no version" -- packages/server/src/features/ai/setup/qc-forms.ts */}
 {/* api-check: code 400 "The draft has no questions yet. Add questions before publishing. Nothing was published." -- packages/server/src/features/ai/setup/qc-forms.ts */}
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
 | `bswl_list_qc_form_drafts` | none; runs in the server | `qc_template_version` read (**Form Templates**) or `qc_inspection_set_v2` any action (**Form Entries**) | `403 "Forbidden"` |
-| `bswl_get_qc_form` | none; runs in the server | the same read | `403 "Forbidden"`; `404 "Form version not found."`; `404 "Form template not found."`; `404 "Form template has no version."`; `400 "Form exceeds the safe chat read size. Use the form editor; no questions were omitted from a successful read."` |
+| `bswl_get_qc_form` | none; runs in the server | the same read | `403 "Forbidden"`; `404 "Form version not found"`; `404 "Form template not found"`; `404 "Form template has no version"`; `400 "Form exceeds the safe chat read size. Use the form editor; no questions were omitted from a successful read."` |
 | `bswl_create_qc_form_draft` | none; runs in the server | `qc_template_version` create, update or delete (**Form Templates**) or `qc_inspection_set_v2` create, update or delete (**Form Entries**) | `403 "Forbidden"` |
-| `bswl_update_qc_form_draft` | none; runs in the server | the same write | `403 "Forbidden"`; the `409` and `404` refusals in Rules; `409 "QC Template with this name already exists."`; the question list refusals |
-| `bswl_publish_qc_form` | none; runs in the server | the same write | `403 "Forbidden"`; the `409` and `404` refusals in Rules; `409 "QC Template with this name already exists."`; the publish refusals |
+| `bswl_update_qc_form_draft` | none; runs in the server | the same write | `403 "Forbidden"`; the `409` and `404` refusals in Rules; `409 "QC Template with this name already exists"`; the question list refusals |
+| `bswl_publish_qc_form` | none; runs in the server | the same write | `403 "Forbidden"`; the `409` and `404` refusals in Rules; `409 "QC Template with this name already exists"`; the publish refusals |
 
 ## Related
 

@@ -68,7 +68,7 @@ department (shop)
 A department is created with a name and a time zone. The server makes a shift named `<department name> Shift` with Monday to Friday 09:00 to 17:00, and makes it both `shiftId` and `defaultShiftId`. When your role is limited to chosen departments, the new department is added to it. A role that reaches every department keeps reaching every department.
 
 ```text
-400 "Timezone value is invalid."
+400 "Timezone value is invalid"
 ```
 
 ### A department's name is unique
@@ -76,7 +76,7 @@ A department is created with a name and a time zone. The server makes a shift na
 Two departments in an organization can't share a name, compared without regard to capital letters. Archiving a department adds a suffix to its name, so only that suffixed name can clash with a new one.
 
 ```text
-409 "A resource with these values already exists."
+409 "A resource with these values already exists"
 ```
 
 ### An update changes only what it names
@@ -84,7 +84,7 @@ Two departments in an organization can't share a name, compared without regard t
 An update sends only the fields to change. A field left out keeps its value. An archived department refuses every update except one that restores it. `POST /shop/<id>/hours` is refused for an archived department too.
 
 ```text
-400 "Can't update an archived department."
+400 "Can't update an archived department"
 ```
 
 ### Settings have ranges
@@ -92,12 +92,12 @@ An update sends only the fields to change. A field left out keeps its value. An 
 A value outside its range is refused with a `400` carrying the setting's message, and nothing is saved.
 
 ```text
-400 "Cost code cannot be empty."
-400 "Auto check-out time must be HH:mm."
-400 "First payday must be a date (yyyy-MM-dd)."
-400 "Grace periods must be zero or more seconds."
-400 "Dead time threshold must be zero or more minutes."
-400 "Auto-stop threshold must be 16, 18, 20, or 24 hours."
+400 "Cost code cannot be empty"
+400 "Auto check-out time must be HH:mm"
+400 "First payday must be a date (yyyy-MM-dd)"
+400 "Grace periods must be zero or more seconds"
+400 "Dead time threshold must be zero or more minutes"
+400 "Auto-stop threshold must be 16, 18, 20, or 24 hours"
 ```
 
 Setting `autoStopSessionHours` to a number on a department that had none sets `autoStopSessionCutoffAt` to seven days ago. Setting it to `null` clears the cutoff. Changing one number to another keeps the cutoff.
@@ -107,7 +107,7 @@ Setting `autoStopSessionHours` to a number on a department that had none sets `a
 `defaultShiftId` is `null` or the id of a shift in this department. Changing the default shift recomputes Route durations in the background after the save commits. The recompute is queued, not part of the save: a failure to queue is logged and the save still stands.
 
 ```text
-400 "Default shift must belong to this department."
+400 "Default shift must belong to this department"
 ```
 
 ### Hours are a week of shifts
@@ -119,8 +119,8 @@ Setting `autoStopSessionHours` to a number on a department that had none sets `a
 - A week that moves the average working seconds per day or the working days per week recomputes Route durations after the save commits.
 
 ```text
-400 "Can't have a shop with no working days."
-400 "Can't update an archived department."
+400 "Can't have a shop with no working days"
+400 "Can't update an archived department"
 400 "Start time must be in HH:mm format"
 400 "End time must be in HH:mm format"
 400 "Break start time must be in HH:mm format"
@@ -131,7 +131,7 @@ Setting `autoStopSessionHours` to a number on a department that had none sets `a
 A department can be archived only when every team and every stage in it is archived. Archive with `PATCH` and `isArchived` true, or with `DELETE`, which archives. Its shifts don't block it, and archiving does not archive its default shift.
 
 ```text
-400 "Archive all teams and stages from the shop first."
+400 "Archive all teams and stages from the shop first"
 ```
 
 <Note>
@@ -148,7 +148,7 @@ Archiving adds ` - (archived <time>)` to the name, with the time as milliseconds
 
 ```text
 405 "Departments are written one at a time."
-403 "Not allowed to delete many records."
+403 "Not allowed to delete many records"
 ```
 
 ## Common tasks
@@ -294,13 +294,13 @@ Writing a department needs the **Departments** permission, which grants the `sho
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| List, count, query or group departments | `GET /shop`, `POST /shop/query`, `GET /shop/count`, `POST /shop/count`, `POST /shop/group-and-count` | **Departments**, or a module that requires it (`shop` read) | `403 "Access denied to shop"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
-| Read one department | `GET /shop/<id>` | **Departments**, or a module that requires it (`shop` read) | `404 "No shop with that id."`, also for an archived department; `403 "Access denied to shop"`; `400 "Invalid uuid"` |
-| Add a department | `POST /shop` | **Departments** (`shop` create) | `400 "Timezone value is invalid."`; `409 "A resource with these values already exists."`; `403 "Action 'create' not allowed on shop"` |
-| Change, archive or restore a department | `PATCH /shop/<id>` | **Departments** (`shop` update, and `shop` delete as well when the body sets `isArchived` true) | `400 "Timezone value is invalid."`; `400 "Can't update an archived department."`; `400 "Default shift must belong to this department."`; `400 "Archive all teams and stages from the shop first."`; `409 "A resource with these values already exists."`; `404 "Entity with id <id> not found"` when the body has `isArchived`, otherwise `404 "Department with id <id> not found"`, for an id that doesn't exist when your role reaches every department; `403 "Action 'update' not allowed on shop"`; `403 "Action 'delete' not allowed on shop"`; `403 "Access denied: 'update' not permitted on this shop"` and `403 "Access denied: 'delete' not permitted on this shop"` when your role reaches only some departments and this one is not among them, an id that doesn't exist included |
-| Archive a department | `DELETE /shop/<id>` | **Departments** (`shop` update and `shop` delete: the call archives with an update) | `400 "Archive all teams and stages from the shop first."`; `400 "Can't update an archived department."` for a department already archived; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on shop"`; `403 "Action 'delete' not allowed on shop"`; `403 "Access denied: 'update' not permitted on this shop"` and `403 "Access denied: 'delete' not permitted on this shop"` for a department outside your role's departments |
-| Save a department's weekly hours | `POST /shop/<id>/hours` | **Departments** (`shop` update) and `shift` update, which no permission module grants | `400 "Can't have a shop with no working days."`; `400 "Can't update an archived department."`; `400 "Start time must be in HH:mm format"`; `404 "Shop not found. <id>"` for an id that doesn't exist when your role reaches every department; `403 "Action 'update' not allowed on shop"`; `403 "Action 'update' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shop"` for a department outside your role's departments, or an id that doesn't exist when your role reaches only some departments; `403 "Access denied: 'update' not permitted on this shift"` when your role reaches only some shifts and the hours shift is not among them |
-| Delete many departments | `DELETE /shop/bulk` | Signed in | `403 "Not allowed to delete many records."` for every caller |
+| List, count, query or group departments | `GET /shop`, `POST /shop/query`, `GET /shop/count`, `POST /shop/count`, `POST /shop/group-and-count` | **Departments**, or a module that requires it (`shop` read) | `403 "Access denied to shop"`; `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` |
+| Read one department | `GET /shop/<id>` | **Departments**, or a module that requires it (`shop` read) | `404 "No shop with that id"`, also for an archived department; `403 "Access denied to shop"`; `400 "Invalid uuid"` |
+| Add a department | `POST /shop` | **Departments** (`shop` create) | `400 "Timezone value is invalid"`; `409 "A resource with these values already exists"`; `403 "Action 'create' not allowed on shop"` |
+| Change, archive or restore a department | `PATCH /shop/<id>` | **Departments** (`shop` update, and `shop` delete as well when the body sets `isArchived` true) | `400 "Timezone value is invalid"`; `400 "Can't update an archived department"`; `400 "Default shift must belong to this department"`; `400 "Archive all teams and stages from the shop first"`; `409 "A resource with these values already exists"`; `404 "Entity with id <id> not found"` when the body has `isArchived`, otherwise `404 "Department with id <id> not found"`, for an id that doesn't exist when your role reaches every department; `403 "Action 'update' not allowed on shop"`; `403 "Action 'delete' not allowed on shop"`; `403 "Access denied: 'update' not permitted on this shop"` and `403 "Access denied: 'delete' not permitted on this shop"` when your role reaches only some departments and this one is not among them, an id that doesn't exist included |
+| Archive a department | `DELETE /shop/<id>` | **Departments** (`shop` update and `shop` delete: the call archives with an update) | `400 "Archive all teams and stages from the shop first"`; `400 "Can't update an archived department"` for a department already archived; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on shop"`; `403 "Action 'delete' not allowed on shop"`; `403 "Access denied: 'update' not permitted on this shop"` and `403 "Access denied: 'delete' not permitted on this shop"` for a department outside your role's departments |
+| Save a department's weekly hours | `POST /shop/<id>/hours` | **Departments** (`shop` update) and `shift` update, which no permission module grants | `400 "Can't have a shop with no working days"`; `400 "Can't update an archived department"`; `400 "Start time must be in HH:mm format"`; `404 "Shop not found. <id>"` for an id that doesn't exist when your role reaches every department; `403 "Action 'update' not allowed on shop"`; `403 "Action 'update' not allowed on shift"`; `403 "Access denied: 'update' not permitted on this shop"` for a department outside your role's departments, or an id that doesn't exist when your role reaches only some departments; `403 "Access denied: 'update' not permitted on this shift"` when your role reaches only some shifts and the hours shift is not among them |
+| Delete many departments | `DELETE /shop/bulk` | Signed in | `403 "Not allowed to delete many records"` for every caller |
 | Update, upsert or write many | `PATCH /shop/bulk`, `PUT /shop/bulk`, `PUT /shop/<id>` | Signed in | `405 "Departments are written one at a time."` |
 
 The department switcher calls, `GET /shop/selectable`, `GET /shop/selected` and `PUT /shop/selected`, serve the app's department picker for the signed-in person. They are not part of this reference.
@@ -315,7 +315,7 @@ The department switcher calls, `GET /shop/selectable`, `GET /shop/selected` and 
 
 {/* api-check: skip 403 "Access denied to <subject>" -- the page gives it with the subject filled in: 403 "Access denied to shop" */}
 {/* api-check: skip 404 "No <subject> with that id." -- the page gives it with the subject filled in: 404 "No shop with that id." */}
-{/* api-check: code 404 "No shop with that id." -- packages/server/src/platform/api/factory/index.ts */}
+{/* api-check: code 404 "No shop with that id" -- packages/server/src/platform/api/factory/index.ts */}
 {/* api-check: code 403 "Access denied to shop" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this shop" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'delete' not permitted on this shop" -- packages/server/src/core/model/index.ts */}

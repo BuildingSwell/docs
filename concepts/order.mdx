@@ -63,7 +63,7 @@ archived nodes included. You can set one on any type. When you don't, the server
 takes the next number in that type's own sequence: `ORD-00012`. Numbers can skip.
 None is handed out twice. A taken identifier is refused by `POST /deliverable`,
 `POST /concepts/deliverables` and `POST /concepts/orders/from-route` with
-`409 "A resource with these values already exists."`.
+`409 "A resource with these values already exists"`.
 
 An order that was a request keeps its `REQ-` identifier, and an order extracted from
 a component keeps its `SUB-` one. A duplicate gets a new identifier.
@@ -71,7 +71,7 @@ a component keeps its `SUB-` one. A duplicate gets a new identifier.
 ### A request or an estimate takes no progress until it is released
 
 An action on a node under a request or an estimate is refused with
-`400 "Approve this request or mark this estimate won before work can start."`.
+`400 "Approve this request or mark this estimate won before work can start"`.
 Once released, the root is an `order` and its nodes take actions like any other
 order's. A list filtered on `type` `order` then finds it, and
 `computed.intakeOrigin` says where it came from.
@@ -134,8 +134,8 @@ work stays Done. A Closed node is left out of its parent's percentage, units, st
 and readiness, so an order with one closed phase and three finished ones reads Done.
 
 A Closed node accepts `reopen`, `close` and `set-actual-dates` and nothing else.
-`start-work` on it is refused with `400 "Reopen the work before starting it."`, and
-any other action with `400 "Reopen the work before changing it."`. `reopen` sets the
+`start-work` on it is refused with `400 "Reopen the work before starting it"`, and
+any other action with `400 "Reopen the work before changing it"`. `reopen` sets the
 target and every Closed node beneath it live again.
 
 ### Hold pauses a branch and resume lifts it
@@ -146,9 +146,9 @@ from the target, from every held node beneath it and from every held ancestor ab
 it.
 
 `start-work` is refused on Done work with
-`400 "This work is already complete, so it can't be started."`, on work On Hold with
-`400 "Resume work before starting it."`, and on Closed work with
-`400 "Reopen the work before starting it."`.
+`400 "This work is already complete, so it can't be started"`, on work On Hold with
+`400 "Resume work before starting it"`, and on Closed work with
+`400 "Reopen the work before starting it"`.
 
 ### A stage needs its required QC step started before it is Done
 
@@ -162,7 +162,7 @@ not refused, and the steps it skipped come back as `bypassedRequiredQcSteps`.
 ### A form can stop Rework and On Hold
 
 When a form is set for Rework or On Hold, `rework` and `put-on-hold` answer
-`409 { error: { code: "FORM_TRIGGER_PROMPT", message: "A form is required for this change." }, context: { formTrigger } }`
+`409 { error: { code: "FORM_TRIGGER_PROMPT", message: "A form is required for this change" }, context: { formTrigger } }`
 and nothing changes. `context.formTrigger` names the form. Fill it in and send it
 with `POST /form-triggers/submit`, which makes the change. An integration key can't
 start a form: it skips the form, the action applies, and the answer lists
@@ -172,7 +172,7 @@ start a form: it skips the form, the action applies, and the answer lists
 
 An action on a tree where a child's quantity isn't a whole multiple of its parent's
 is refused with
-`400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)."`.
+`400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)"`.
 
 ### Finishing an order settles its materials
 
@@ -231,7 +231,7 @@ It refuses an archived project with
   refusal.
 
 Any project change, by any of these calls, is refused with
-`400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects."`
+`400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects"`
 when a purchase order for the order has lines on a live delivery.
 
 ### Archiving cascades and frees the identifier
@@ -408,8 +408,8 @@ scope is answered by each call in its own way: a read answers `404`; `PATCH /del
 checks update on the order first, so an order outside the caller's scope answers
 `403 "Access denied: 'update' not permitted on this deliverable"`; `POST /deliverable/{id}/project`
 reads the order as the caller first, so an order the caller can't read answers
-`404 "Order not found."`, and one they can read but not update answers that `403`; the
-concepts calls answer `400 "Deliverable \"<id>\" not found."`.
+`404 "Order not found"`, and one they can read but not update answers that `403`; the
+concepts calls answer `400 "Deliverable \"<id>\" not found"`.
 
 `deliverable` permissions on an order's tree come from the **Orders** module, and on
 a route's tree from **Routes**. A call that reads the order, its parent or a route
@@ -423,20 +423,20 @@ or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
-| List, count or read orders | `GET /deliverable`, `POST /deliverable/query`, `GET /deliverable/count`, `GET /deliverable/{id}` | `deliverable` read (**Orders** read, which includes **Projects** and **Departments** read) | `404 "No deliverable with that id."`; `403 "No project access"`; `403 "No shop access"` |
+| List, count or read orders | `GET /deliverable`, `POST /deliverable/query`, `GET /deliverable/count`, `GET /deliverable/{id}` | `deliverable` read (**Orders** read, which includes **Projects** and **Departments** read) | `404 "No deliverable with that id"`; `403 "No project access"`; `403 "No shop access"` |
 | Read an order's tree | `GET /deliverable/{id}/hierarchy` | `deliverable` read (**Orders** read, which includes **Projects** and **Departments** read) | `404 "Deliverable not found"`; `403 "No project access"`; `403 "No shop access"` |
 | Read an order's standing | `GET /concepts/orders/{id}/context` | `deliverable` read (**Orders** read) | `404 "Deliverable not found"` |
-| Start an order from a route | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` for a taken `identifier` |
-| Create an order | `POST /concepts/deliverables` with `type` `order` | `deliverable` create (**Orders** create); `deliverable` read on a `parentId` it names, which the call reads as the caller | `400 "Parent deliverable \"<id>\" not found."` when `parentId` names a missing record; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."` when `parentId` names a parent that can't hold it; `400 "<field>: <reason>"` for each `data` key that fails, such as `"projectId: Required"`; `400 "Requests and estimates change status through their own actions, not by editing the record."` when `data` carries `fieldRequest` or `estimate`; `409 "A resource with these values already exists."` for a taken `identifier`; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types |
-| Change an order's name, cost code or `data` | `PATCH /concepts/deliverables/{id}` | `deliverable` update and `deliverable` read (**Orders** update and read) | `400 "Deliverable \"<id>\" not found."`; `400 "<field>: <reason>"` for each `data` key that fails once merged with what the order holds, such as `projectId` set to `null`; `400 "Requests and estimates change status through their own actions, not by editing the record."` when it sets or changes `data.fieldRequest` or `data.estimate`; `400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects."`; `400 "Changing stageId on deliverable update is not supported"` when `data.stageId` changes from one Stage Master to another |
-| Apply an action | `POST /deliverable/root/{rootId}/progress/{id}`, with `?returnLeftovers=false` to keep reservations | `deliverable` update on `{id}` (**Orders** update) | `400` for a body that isn't one of the eleven actions or an id that isn't a uuid; `404 "Deliverable hierarchy could not be resolved"`; `404 "Target deliverable not found in hierarchy"`; `400 "Approve this request or mark this estimate won before work can start."`; `400 "Reopen the work before changing it."`; `400 "Reopen the work before starting it."`; `400 "Resume work before starting it."`; `400 "This work is already complete, so it can't be started."`; `400 "set-percentage is only allowed on leaf steps"`; `400 "set-percentage is only allowed when quantity is 1"`; `400 "set-percentage is not allowed on QC steps"`; `400 "This stage can't be completed yet. The required QC form \"<name>\" hasn't been started."`; `400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)."`; `409 FORM_TRIGGER_PROMPT "A form is required for this change."`, after which nothing has changed: submit the form with `POST /form-triggers/submit` |
-| Correct actual dates | `POST /deliverable/root/{rootId}/progress/{id}` with `{ "type": "set-actual-dates" }` | `deliverable` update on `{id}` (**Orders** update); the Edit actual dates company setting on | `403 "Editing actual dates is not enabled for this organization."`; `400 "No actual dates were provided"`; `400 "The actual start date can only be edited once work has started"`; `400 "The actual completion date can only be edited on a completed deliverable"`; `400 "The actual start date can't be after the actual completion date"`; `400 "Invalid date"` |
-| Edit one node's planned dates or length | `POST /deliverable/root/{rootId}/schedule/{id}` | `deliverable` update on the node (**Orders** update), and update on its `schedule.startDate` and `schedule.endDate` | `403 "Access denied: 'update' not permitted on schedule.startDate, schedule.endDate of this deliverable"`; `400 "The end can't be before the start."`; `400 "The end is too far from the start."`; `404 "Target deliverable not found in hierarchy"` |
+| Start an order from a route | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found"`; `400 "Deliverable \"<id>\" is not a route"`; `400 "Due date \"<value>\" is not a valid date"`; `409 "A resource with these values already exists"` for a taken `identifier` |
+| Create an order | `POST /concepts/deliverables` with `type` `order` | `deliverable` create (**Orders** create); `deliverable` read on a `parentId` it names, which the call reads as the caller | `400 "Parent deliverable \"<id>\" not found"` when `parentId` names a missing record; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."` when `parentId` names a parent that can't hold it; `400 "<field>: <reason>"` for each `data` key that fails, such as `"projectId: Required"`; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries `fieldRequest` or `estimate`; `409 "A resource with these values already exists"` for a taken `identifier`; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types |
+| Change an order's name, cost code or `data` | `PATCH /concepts/deliverables/{id}` | `deliverable` update and `deliverable` read (**Orders** update and read) | `400 "Deliverable \"<id>\" not found"`; `400 "<field>: <reason>"` for each `data` key that fails once merged with what the order holds, such as `projectId` set to `null`; `400 "Requests and estimates change status through their own actions, not by editing the record"` when it sets or changes `data.fieldRequest` or `data.estimate`; `400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects"`; `400 "Changing stageId on deliverable update is not supported"` when `data.stageId` changes from one Stage Master to another |
+| Apply an action | `POST /deliverable/root/{rootId}/progress/{id}`, with `?returnLeftovers=false` to keep reservations | `deliverable` update on `{id}` (**Orders** update) | `400` for a body that isn't one of the eleven actions or an id that isn't a uuid; `404 "Deliverable hierarchy could not be resolved"`; `404 "Target deliverable not found in hierarchy"`; `400 "Approve this request or mark this estimate won before work can start"`; `400 "Reopen the work before changing it"`; `400 "Reopen the work before starting it"`; `400 "Resume work before starting it"`; `400 "This work is already complete, so it can't be started"`; `400 "set-percentage is only allowed on leaf steps"`; `400 "set-percentage is only allowed when quantity is 1"`; `400 "set-percentage is not allowed on QC steps"`; `400 "This stage can't be completed yet. The required QC form \"<name>\" hasn't been started."`; `400 "A child's quantity must be a whole multiple of its parent's (child <child quantity>, parent <parent quantity>)"`; `409 FORM_TRIGGER_PROMPT "A form is required for this change."`, after which nothing has changed: submit the form with `POST /form-triggers/submit` |
+| Correct actual dates | `POST /deliverable/root/{rootId}/progress/{id}` with `{ "type": "set-actual-dates" }` | `deliverable` update on `{id}` (**Orders** update); the Edit actual dates company setting on | `403 "Editing actual dates is not enabled for this organization"`; `400 "No actual dates were provided"`; `400 "The actual start date can only be edited once work has started"`; `400 "The actual completion date can only be edited on a completed deliverable"`; `400 "The actual start date can't be after the actual completion date"`; `400 "Invalid date"` |
+| Edit one node's planned dates or length | `POST /deliverable/root/{rootId}/schedule/{id}` | `deliverable` update on the node (**Orders** update), and update on its `schedule.startDate` and `schedule.endDate` | `403 "Access denied: 'update' not permitted on schedule.startDate, schedule.endDate of this deliverable"`; `400 "The end can't be before the start"`; `400 "The end is too far from the start"`; `404 "Target deliverable not found in hierarchy"` |
 | Edit several nodes in one save | `POST /deliverable/schedule/batch`, an array of `{ rootParentId, targetId, action }` | the same, on every target | as one edit; any refusal refuses the whole batch |
-| Move an order to another project | `POST /deliverable/{id}/project` | `deliverable` update (**Orders** update), with `projectId` writable for the role | `404 "Order not found."` for an order that is missing or that the caller can't read; `403 "Access denied: 'update' not permitted on this deliverable"` for one they can read but not update; `404 "Project not found."`; `400 "Only an order can move to another project."`; `400 "That project is archived. Restore it or pick another project."`; `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`; `403 "Your role can't change this order's project, so nothing changed."`; `400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects."` |
+| Move an order to another project | `POST /deliverable/{id}/project` | `deliverable` update (**Orders** update), with `projectId` writable for the role | `404 "Order not found"` for an order that is missing or that the caller can't read; `403 "Access denied: 'update' not permitted on this deliverable"` for one they can read but not update; `404 "Project not found"`; `400 "Only an order can move to another project"`; `400 "That project is archived. Restore it or pick another project."`; `400 "The old project is archived, so the reservations can't go back to it. Keep them with the order."`; `403 "Your role can't change this order's project, so nothing changed"`; `400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects"` |
 | Archive | `POST /deliverable/archive/batch`, or `PATCH /deliverable/{id}` with `{ "isArchived": true }` | `deliverable` update (**Orders** update) | none of its own |
 | Restore | `POST /deliverable/restore/batch`, or `PATCH /deliverable/{id}` with `{ "isArchived": false }` | `deliverable` update (**Orders** update) | none of its own |
-| Delete for good | `DELETE /deliverable/{id}` | `deliverable` delete (**Orders** delete) | `400 "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to."`; `400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to."` |
+| Delete for good | `DELETE /deliverable/{id}` | `deliverable` delete (**Orders** delete) | `400 "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to"`; `400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to"` |
 
 {/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
@@ -464,7 +464,7 @@ or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
 {/* api-check: skip 404 "Order \"<id>\" not found." -- the read loads the order's tree first, which answers `404 "Deliverable not found"` for an id it can't find, so this later check is never reached */}
 {/* api-check: skip 400 "Color must be one of the palette colors." -- an archive PATCH sends only isArchived */}
 {/* api-check: skip 400 "Assigned people must be worker ids." -- an archive PATCH sends only isArchived */}
-{/* api-check: code 400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects." -- packages/server/src/features/purchase-order/model.ts */}
+{/* api-check: code 400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects" -- packages/server/src/features/purchase-order/model.ts */}
 {/* api-check: skip 400 "Purchase order {name} is for this order and already has lines on deliveries, so the order can't change projects." -- quoted in the rows as "Purchase order <name> …", the same message with the code's placeholder */}
 {/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects." -- quoted in the rows as "Purchase order <name> …": the code fills in the purchase order's name; the deliverables spec writes <number> and the materials spec {name} */}
 
