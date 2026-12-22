@@ -32,7 +32,7 @@ The Projects group has two tools that write `project` records: `bswl_create_proj
 A new project gets an `identifier` of the form PROJ, a dash and the company's next project number, padded to five digits. A create that sends its own `identifier` keeps it. IDs are unique across the company, archived projects included, and a clash is refused:
 
 ```text
-409 "A resource with these values already exists."
+409 "A resource with these values already exists"
 ```
 
 ### A start can't be after the end
@@ -193,8 +193,8 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_create_project` | `POST /project` | `project_v2` create (**Projects** create) | `403 "Action 'create' not allowed on project_v2"`; `409 "A resource with these values already exists."`; `Project planned start must be on or before planned end.` |
-| `bswl_update_project` | `PATCH /project/{id}`, and `GET /project/{id}` when a date is sent | `project_v2` update (**Projects** update); `project_v2` read (**Projects** read) when a date is sent | `403 "Action 'update' not allowed on project_v2"`; `409 "A resource with these values already exists."`; the issue `message` `Supply at least one project field to update.`; `Project planned start must be on or before planned end.`; `Cannot verify existing project dates. Read access is required before changing planned dates; nothing was changed.` |
+| `bswl_create_project` | `POST /project` | `project_v2` create (**Projects** create) | `403 "Action 'create' not allowed on project_v2"`; `409 "A resource with these values already exists"`; `Project planned start must be on or before planned end.` |
+| `bswl_update_project` | `PATCH /project/{id}`, and `GET /project/{id}` when a date is sent | `project_v2` update (**Projects** update); `project_v2` read (**Projects** read) when a date is sent | `403 "Action 'update' not allowed on project_v2"`; `409 "A resource with these values already exists"`; the issue `message` `Supply at least one project field to update.`; `Project planned start must be on or before planned end.`; `Cannot verify existing project dates. Read access is required before changing planned dates; nothing was changed.` |
 
 A failed call is a tool result with `isError: true`, not an HTTP error. When a write's answer was lost, the result says `outcomeUnknown: true`: read the project before you try again. See [errors and limits](/mcp/errors-and-limits).
 

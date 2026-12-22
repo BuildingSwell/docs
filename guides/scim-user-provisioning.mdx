@@ -48,7 +48,7 @@ A SCIM token is an API key limited to the SCIM routes. Send it only as a Bearer 
 | Update selected attributes | `PATCH /Users/<id>` | `scim_user` update |
 | Deprovision a user | `DELETE /Users/<id>` | `scim_user` delete |
 
-The tokens made by setup hold all four permissions. Without the permission a call answers `403 "The token cannot read SCIM users."`, and likewise `create`, `update` and `delete`. Any other path or method answers `404 "Cannot <METHOD> <path>."`. Groups, bulk operations, sorting and password changes are not supported.
+The tokens made by setup hold all four permissions. Without the permission a call answers `403 "The token cannot read SCIM users."`, and likewise `create`, `update` and `delete`. Any other path or method answers `404 "Cannot <METHOD> <path>"`. Groups, bulk operations, sorting and password changes are not supported.
 
 ## The User
 
@@ -92,7 +92,7 @@ Answers `201` with the User and a `Location` header holding its URL.
 - An existing login that belongs to no other organization is marked verified, its pending invitations are removed, and a name you send renames it. The name written is `displayName`, else `name.formatted`, else `name.givenName` and `name.familyName` joined, else `userName`, so a request with no name renames the login to its `userName`. A login that also belongs to another organization keeps its status, its name and its invitations.
 - A new address must be able to sign in: its domain is one of your organization's registered domains, or routes to a single sign-on connection. Otherwise `400 "BuildingSwell can't sign in addresses on <domain> yet. Ask BuildingSwell to add the domain to your organization's single sign-on, then retry."`. An address that already has a login is not checked.
 - A new member gets the default role. An existing member, active or deactivated, is reused and a deactivated one is reactivated. Their role does not change.
-- A staff or API-key account answers `400 "A staff or API-key account cannot be provisioned as a member."`.
+- A staff or API-key account answers `400 "A staff or API-key account cannot be provisioned as a member"`.
 - `active: false` adds the member and deactivates them at once.
 
 ### Find a user

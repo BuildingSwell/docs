@@ -129,7 +129,7 @@ first, some are refused outright.
 | Deliveries | Archive with POST `/delivery/{id}/archive` and restore with `/restore`; generic PATCH rejects archive fields. `DELETE /delivery/{id}` is not an archive: it removes the delivery for good, with its manifest lines, stops, legs and cargo spans, and leaves the paired group. See [Deliveries](/resources/delivery). |
 | Inventory stock and allocations | Generic delete/write routes are not registered. Stock has empty-row cleanup actions. |
 | Inventory transactions | Append-only posting; no PATCH, upsert, or DELETE. |
-| Teams, shifts, departments | `DELETE` archives, as `PATCH` with `isArchived` true does. A department needs its teams and stages archived first, or it answers `400 "Archive all teams and stages from the shop first."`, and the default shift of a live department can't be archived. The name takes an archive suffix, and restoring picks a free name. See [Departments](/resources/shop), [Shifts](/resources/shift) and [Teams](/resources/team). |
+| Teams, shifts, departments | `DELETE` archives, as `PATCH` with `isArchived` true does. A department needs its teams and stages archived first, or it answers `400 "Archive all teams and stages from the shop first"`, and the default shift of a live department can't be archived. The name takes an archive suffix, and restoring picks a free name. See [Departments](/resources/shop), [Shifts](/resources/shift) and [Teams](/resources/team). |
 | Item vendors and project contacts | DELETE removes the relationship, preserving the linked entities. |
 
 ### Deleting a deliverable relinks before it removes
@@ -151,7 +151,7 @@ if the subtree has any work sessions or QC entries:
 ```json
 {
   "error": {
-    "message": "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to.",
+    "message": "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to",
     "code": "VALIDATION"
   }
 }
@@ -180,7 +180,7 @@ you are deleting, and the database is protecting it:
 }
 ```
 
-The answer is to archive, or to remove the referencing records first. Other `409`s carry their own message: archiving a shift that is a department's default shift answers `409 "This shift is set as the default shift for a department and cannot be archived."`, and deleting an approved QC inspection set answers `409 "This form was approved, so it can't be deleted."` (a set with approval signatures: `409 "This form carries approval signatures, so it can't be deleted."`).
+The answer is to archive, or to remove the referencing records first. Other `409`s carry their own message: archiving a shift that is a department's default shift answers `409 "This shift is set as the default shift for a department and cannot be archived"`, and deleting an approved QC inspection set answers `409 "This form was approved, so it can't be deleted"` (a set with approval signatures: `409 "This form carries approval signatures, so it can't be deleted"`).
 
 ## Picking between them
 

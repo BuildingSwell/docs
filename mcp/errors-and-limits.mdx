@@ -78,7 +78,7 @@ assume the write failed. That happens when:
 | `Accept` doesn't list both `application/json` and `text/event-stream` | `406`, JSON-RPC error `-32000 "Not Acceptable: Client must accept both application/json and text/event-stream"` |
 | `Content-Type` isn't `application/json` | `415`, JSON-RPC error `-32000 "Unsupported Media Type: Content-Type must be application/json"` |
 | Valid JSON that isn't a JSON-RPC message | `400`, JSON-RPC error `-32700` |
-| `GET /api/v2/mcp` | `405`, JSON-RPC error `-32000 "Method not allowed."` |
+| `GET /api/v2/mcp` | `405`, JSON-RPC error `-32000 "Method not allowed"` |
 
 A request that carries only notifications answers `202` with no body.
 

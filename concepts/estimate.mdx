@@ -50,19 +50,19 @@ root. It needs a name, a project and an estimator, and nothing under it. See
 starts at **Lead**.
 
 - The project must exist and not be archived:
-  `404 "Project not found."`, or
+  `404 "Project not found"`, or
   `400 "This project is archived. Pick an active project for the estimate."`.
 - The estimator must be an active member of the organization: not a crew member, an
   API key or a deactivated member. Anyone else is refused with
-  `400 "The estimator has to be an active member of your organization."`.
+  `400 "The estimator has to be an active member of your organization"`.
 - It may start with one first deliverable under the root, a phase or a component,
   or with none.
 
 Only `POST /estimate` makes one. Neither `POST /deliverable` nor
 `POST /concepts/deliverables` makes one: a create of `type` `estimate` is refused
-with `400 "Create estimates from the Estimates hub."`, and a create of any type
+with `400 "Create estimates from the Estimates hub"`, and a create of any type
 that carries `data.estimate` with
-`400 "Requests and estimates change status through their own actions, not by editing the record."`.
+`400 "Requests and estimates change status through their own actions, not by editing the record"`.
 Through `POST /concepts/deliverables`, the check of `data` can answer first with
 `400 "<field>: <reason>"`, naming the missing `data.estimate`.
 
@@ -86,7 +86,7 @@ An estimate moves through **Lead**, **Qualified**, **Estimating**,
   `PATCH /deliverable/{id}`, `PUT /deliverable/{id}`, `PATCH /deliverable/bulk`,
   `PUT /deliverable/bulk`, the imports or `PATCH /concepts/deliverables/{id}`) is
   refused with
-  `400 "Requests and estimates change status through their own actions, not by editing the record."`.
+  `400 "Requests and estimates change status through their own actions, not by editing the record"`.
 
 <Note>
   An API key can never be an estimator, since an estimator is an active member. A
@@ -101,7 +101,7 @@ Mark won is never a status. The status call refuses `won` with
 
 - Mark won needs an open estimate with at least one live deliverable directly under
   its root, or it is refused with
-  `400 "Add at least one deliverable to this estimate before marking it won."`.
+  `400 "Add at least one deliverable to this estimate before marking it won"`.
 - A closed estimate is refused with
   `409 "This estimate is closed. Reopen it before marking it won."` until it is
   reopened.
@@ -125,7 +125,7 @@ one. A refusal leaves the estimate as it was.
   `computed.intakeOrigin` `estimate` still finds it.
 - Every node starts at To Do, times roll up, and the order is scheduled.
 - For a caller with **Orders** read, winning a won estimate is refused as already
-  done: `409 "This estimate is already won."`.
+  done: `409 "This estimate is already won"`.
 - The decision names who marked it won and when. The estimator stays as it was.
 - Nothing turns an order back into an estimate.
 
@@ -144,7 +144,7 @@ out. Closed estimates stay out too, since they never change type.
 
 - Progress on any node under an estimate, through
   `POST /deliverable/root/{rootId}/progress/{id}`, is refused with
-  `400 "Approve this request or mark this estimate won before work can start."`.
+  `400 "Approve this request or mark this estimate won before work can start"`.
 - Time can't be logged on an estimate at all until it is won. There are no
   estimate-only hours. Check-in refuses its stages with
   `400 "\"<name>\" is part of a request or estimate. Time can be logged once it is approved or won."`.
@@ -176,7 +176,7 @@ won estimate is production work.
 ### Estimates are behind an organization setting
 
 Every `/estimate` call is refused for everyone with
-`403 "Estimates is not enabled for this organization."` while the organization has
+`403 "Estimates is not enabled for this organization"` while the organization has
 **Planning: Estimates** off. The `/deliverable` calls aren't behind it. A caller
 without the permission a call needs gets `403 "Forbidden"` with
 `missingPermissions`. A body of the wrong shape is a `400` carrying the failed
@@ -309,7 +309,7 @@ It answers `200` with `{ value }`: the root `deliverable` record, the same shape
 ## In the API
 
 Every `/estimate` call needs a signed-in caller (an API key counts) and is refused
-with `403 "Estimates is not enabled for this organization."` while
+with `403 "Estimates is not enabled for this organization"` while
 **Planning: Estimates** is off; the `/deliverable` rows aren't behind that switch. A
 call without its permission is refused with `403 "Forbidden"` and
 `missingPermissions`.
@@ -321,13 +321,13 @@ or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
-| List or read estimates | `GET /deliverable` with `type` `estimate` until won and `computed.intakeOrigin` `estimate` once won; `GET /deliverable/{id}`, which takes no filter | `deliverable` read, which only **Manage estimates** or **View budgets** grants on an unreleased estimate; **Orders** read once won | `404 "No deliverable with that id."` for an unknown id |
-| Create an estimate | `POST /estimate` `{ name, projectId, estimatorId, firstDeliverable }` | `manage_estimates` create (**Manage estimates**) | `404 "Project not found."`; `400 "This project is archived. Pick an active project for the estimate."`; `400 "The estimator has to be an active member of your organization."`; `400` for an empty `name` |
-| Read an estimate's pipeline | `GET /estimate/{id}/summary` | `deliverable` read of the estimate root (**Manage estimates** or **View budgets**; **Orders** read once won) | `403` when the caller can read no deliverables at all; `404 "Estimate not found."` |
-| Move to a pipeline status | `POST /estimate/{id}/status` `{ status }` | the estimate's estimator, or `manage_estimates` update (**Manage estimates**); and `deliverable` read of the estimate root, as the summary | `400 "Won isn't a status you can pick. Use Mark won on the estimate."`; `403` when the caller can read no deliverables at all; `403 "Only this estimate's estimator or someone who manages estimates can do that."`; `404 "Estimate not found."`; `409 "This estimate is already won, so it can't change."` for a caller with **Orders** read (anyone else gets the `404`) |
-| Change the estimator | `PUT /estimate/{id}/estimator` `{ estimatorId }` | `manage_estimates` update (**Manage estimates**); `deliverable` read of the estimate root, as the summary | `400 "The estimator has to be an active member of your organization."`; `403 "Forbidden"` naming `manage_estimates:update`; `403` when the caller can read no deliverables at all; `404 "Estimate not found."`; `409 "This estimate is already won, so it can't change."` for a caller with **Orders** read (anyone else gets the `404`) |
-| Mark won | `POST /estimate/{id}/won` | as a status move | `403` when the caller can read no deliverables at all; `403 "Only this estimate's estimator or someone who manages estimates can do that."`; `404 "Estimate not found."`; `409 "This estimate is already won."`; `409 "This estimate is closed. Reopen it before marking it won."`; `400 "Add at least one deliverable to this estimate before marking it won."` |
-| Create an estimate directly | `POST /deliverable` with `type` `estimate` | not allowed, whatever the caller's permissions: the type is refused before `deliverable` create is checked | `400 "Create estimates from the Estimates hub."` |
+| List or read estimates | `GET /deliverable` with `type` `estimate` until won and `computed.intakeOrigin` `estimate` once won; `GET /deliverable/{id}`, which takes no filter | `deliverable` read, which only **Manage estimates** or **View budgets** grants on an unreleased estimate; **Orders** read once won | `404 "No deliverable with that id"` for an unknown id |
+| Create an estimate | `POST /estimate` `{ name, projectId, estimatorId, firstDeliverable }` | `manage_estimates` create (**Manage estimates**) | `404 "Project not found"`; `400 "This project is archived. Pick an active project for the estimate."`; `400 "The estimator has to be an active member of your organization"`; `400` for an empty `name` |
+| Read an estimate's pipeline | `GET /estimate/{id}/summary` | `deliverable` read of the estimate root (**Manage estimates** or **View budgets**; **Orders** read once won) | `403` when the caller can read no deliverables at all; `404 "Estimate not found"` |
+| Move to a pipeline status | `POST /estimate/{id}/status` `{ status }` | the estimate's estimator, or `manage_estimates` update (**Manage estimates**); and `deliverable` read of the estimate root, as the summary | `400 "Won isn't a status you can pick. Use Mark won on the estimate."`; `403` when the caller can read no deliverables at all; `403 "Only this estimate's estimator or someone who manages estimates can do that"`; `404 "Estimate not found"`; `409 "This estimate is already won, so it can't change"` for a caller with **Orders** read (anyone else gets the `404`) |
+| Change the estimator | `PUT /estimate/{id}/estimator` `{ estimatorId }` | `manage_estimates` update (**Manage estimates**); `deliverable` read of the estimate root, as the summary | `400 "The estimator has to be an active member of your organization"`; `403 "Forbidden"` naming `manage_estimates:update`; `403` when the caller can read no deliverables at all; `404 "Estimate not found"`; `409 "This estimate is already won, so it can't change"` for a caller with **Orders** read (anyone else gets the `404`) |
+| Mark won | `POST /estimate/{id}/won` | as a status move | `403` when the caller can read no deliverables at all; `403 "Only this estimate's estimator or someone who manages estimates can do that"`; `404 "Estimate not found"`; `409 "This estimate is already won"`; `409 "This estimate is closed. Reopen it before marking it won."`; `400 "Add at least one deliverable to this estimate before marking it won"` |
+| Create an estimate directly | `POST /deliverable` with `type` `estimate` | not allowed, whatever the caller's permissions: the type is refused before `deliverable` create is checked | `400 "Create estimates from the Estimates hub"` |
 
 ## Related
 

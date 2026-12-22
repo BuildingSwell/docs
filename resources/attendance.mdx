@@ -35,8 +35,8 @@ A new check-in stamps the person's shift hours for that day and department onto 
 
 ```text
 400 "This department is archived. Refresh the page and check in to an active department."
-404 "Shop not found."
-404 "Worker not found."
+404 "Shop not found"
+404 "Worker not found"
 ```
 
 ### Check-out ends the check-ins and the sessions together
@@ -44,7 +44,7 @@ A new check-in stamps the person's shift hours for that day and department onto 
 Every open check-in of the person ends at the given minute, and every open work session of the person ends at the same minute. The person's plan stays. A check-in that started after the given end ends at its own start, so no check-in has negative hours. A person with nothing open is not an error: they add no row to the answer. A call with `workers: []` answers `200` with `{ "values": [] }` and writes nothing.
 
 ```text
-404 "Shop not found."
+404 "Shop not found"
 ```
 
 ### Check-in and check-out take the attendance action
@@ -105,8 +105,8 @@ This lists the open check-ins, and needs the **Timesheets** module (`timesheet_r
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| Check people in | `POST /attendance/check-in` | `attendance` create, and `attendance` update when `override: true` moves a check-in the person already has open here | `400 "This person is already checked in at another department. Check them out there before checking in again."`; `400 "This person is already checked in. Check them out before checking in again."`; `400 "This department is archived. Refresh the page and check in to an active department."`; `404 "Shop not found."`; `404 "Worker not found."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `403 "Action 'create' not allowed on attendance"`; `403 "Action 'update' not allowed on attendance"` when `override: true` moves an open check-in; `403 "Access denied: 'create' not permitted on this attendance"`; `403 "Access denied: 'update' not permitted on this attendance"` with `override: true`, for a role whose `attendance` update is limited to some rows and the check-in it moves is outside them |
-| Check people out | `POST /attendance/check-out` | `attendance` update | `404 "Shop not found."`; `400 "Not a valid shop id."`; `400 "Not a valid worker id."`; `403 "Action 'update' not allowed on attendance"`; `403 "Access denied: 'update' not permitted on this attendance"` |
+| Check people in | `POST /attendance/check-in` | `attendance` create, and `attendance` update when `override: true` moves a check-in the person already has open here | `400 "This person is already checked in at another department. Check them out there before checking in again."`; `400 "This person is already checked in. Check them out before checking in again."`; `400 "This department is archived. Refresh the page and check in to an active department."`; `404 "Shop not found"`; `404 "Worker not found"`; `400 "Not a valid shop id"`; `400 "Not a valid worker id"`; `403 "Action 'create' not allowed on attendance"`; `403 "Action 'update' not allowed on attendance"` when `override: true` moves an open check-in; `403 "Access denied: 'create' not permitted on this attendance"`; `403 "Access denied: 'update' not permitted on this attendance"` with `override: true`, for a role whose `attendance` update is limited to some rows and the check-in it moves is outside them |
+| Check people out | `POST /attendance/check-out` | `attendance` update | `404 "Shop not found"`; `400 "Not a valid shop id"`; `400 "Not a valid worker id"`; `403 "Action 'update' not allowed on attendance"`; `403 "Access denied: 'update' not permitted on this attendance"` |
 
 ## Related
 
