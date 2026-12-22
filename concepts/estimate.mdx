@@ -176,7 +176,7 @@ won estimate is production work.
 ### Estimates are behind an organization setting
 
 Every `/estimate` call is refused for everyone with
-`403 "Estimates is not enabled for this organization."` while the organization has
+`403 "Estimates is not enabled for this organization"` while the organization has
 **Planning: Estimates** off. The `/deliverable` calls aren't behind it. A caller
 without the permission a call needs gets `403 "Forbidden"` with
 `missingPermissions`. A body of the wrong shape is a `400` carrying the failed
@@ -309,7 +309,7 @@ It answers `200` with `{ value }`: the root `deliverable` record, the same shape
 ## In the API
 
 Every `/estimate` call needs a signed-in caller (an API key counts) and is refused
-with `403 "Estimates is not enabled for this organization."` while
+with `403 "Estimates is not enabled for this organization"` while
 **Planning: Estimates** is off; the `/deliverable` rows aren't behind that switch. A
 call without its permission is refused with `403 "Forbidden"` and
 `missingPermissions`.

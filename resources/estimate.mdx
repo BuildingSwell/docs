@@ -5,7 +5,7 @@ description: "The calls that create an estimate, move it through its pipeline, m
 
 An estimate (**Estimate** in the app, `type` `estimate`) is work being priced, waiting to be won. It is a root held out of production, with an identifier like `EST-00012`, a pipeline status and an estimator. The calls on this page live under `/estimate`. They create an estimate, move it through its pipeline, change its estimator, mark it won and work its budget of lines and links. The concept is on [Estimate](/concepts/estimate). You read the estimate record itself with `GET /deliverable`.
 
-Base path: `/estimate` (relative to your instance's `/api/v2`). Every call needs a signed-in caller and **Planning: Estimates** turned on for your organization. When it is off, every `/estimate` call answers `403 "Estimates is not enabled for this organization."`. The setting guards `/estimate` only, never `/deliverable`. Every call authenticates with the `X-API-Key` header.
+Base path: `/estimate` (relative to your instance's `/api/v2`). Every call needs a signed-in caller and **Planning: Estimates** turned on for your organization. When it is off, every `/estimate` call answers `403 "Estimates is not enabled for this organization"`. The setting guards `/estimate` only, never `/deliverable`. Every call authenticates with the `X-API-Key` header.
 
 Reads answer the data bare. Writes answer `{ value }`. A refusal is `{ error: { code, message, requestId } }`, with `missingPermissions` when a permission is missing. An id that isn't a UUID answers `400 "Invalid uuid"`.
 
@@ -151,7 +151,7 @@ It answers an object keyed by estimate id, each with the totals and `lineCount`.
 
 ## In the API
 
-Every call needs a signed-in caller and **Planning: Estimates** on, and so refuses `403 "Estimates is not enabled for this organization."`. In the rows below, "estimate access" means `404 "Estimate not found"`, `403 "Access denied to deliverable"` and the budget refusals above.
+Every call needs a signed-in caller and **Planning: Estimates** on, and so refuses `403 "Estimates is not enabled for this organization"`. In the rows below, "estimate access" means `404 "Estimate not found"`, `403 "Access denied to deliverable"` and the budget refusals above.
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
