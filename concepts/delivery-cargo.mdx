@@ -266,7 +266,7 @@ It answers `200 { "value": ... }` with the delivery, as `GET /delivery/{id}` sho
 `id`, `identifier`, `direction`, `status`, `deliverableGroupId`, `plannedStartAt` and
 `plannedEndAt`. The trip starts Scheduled, with a load stop at its origin, an unload stop at
 its destination and one transit leg between them. Planned start must come before planned
-end: `400 "Planned end must be after planned start."`
+end: `400 "Planned end must be after planned start"`
 
 ### Add a pack to a trip
 
@@ -356,7 +356,7 @@ answers `404 "Deliverable not found"` for a pack the caller can't reach.
 | ------------- | ---- | ---------- | ------------ |
 | Find the groups | `GET /deliverable` with `type` `group` | `deliverable` read, **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
 | Read one group | `GET /deliverable/{id}` | `deliverable` read, **Projects** read and **Departments** read | `404 "No deliverable with that id"`; `403 "No project access"`; `403 "No shop access"` |
-| Make an outbound or transfer delivery with its group | `POST /delivery/outbound`; `POST /delivery/planned` | `delivery` create (**Logistics** create) | `400 "Planned end must be after planned start."` |
+| Make an outbound or transfer delivery with its group | `POST /delivery/outbound`; `POST /delivery/planned` | `delivery` create (**Logistics** create) | `400 "Planned end must be after planned start"` |
 | Find a group's delivery | `GET /delivery/paired-group/{groupId}` | `delivery` read, row filtered | none of its own |
 | Find which groups have a delivery | `POST /delivery/paired-groups` | `delivery` read, row filtered | none of its own |
 | Read a cargo plan | `GET /delivery/{id}/cargo-plan` | `delivery` read | `404 "Delivery not found"` |

@@ -253,6 +253,8 @@ which only **Timesheets** grants: a role with only **Build** is refused them. Ev
 | Set hours by task and day | `POST /deliverable/work-sessions/office-time` | `timesheets` update (**Timesheets** update) and `deliverable_work_session` update | `400 "Nothing to apply"`; `400 "A task in this change was not found, or you don't have access to it. Refresh the page and try again."`; `400 "A person in this change was not found, or you don't have access to them. Refresh the page and try again."`; `403 "Access denied: this session's hours may not be changed"`; the four time-on-a-task messages above |
 | Stop sessions | `POST /deliverable/work-sessions/stop` | `deliverable_work_session` update | `400 "Workers to be removed, worker, session or deliverable must be provided"` |
 
+{/* api-check: skip 400 "qcTemplateId: QC step requires a qcTemplateId." -- only a create with `type` `qcstep` checks `data.qcTemplateId`, and this page's create sends `type` `overhead` */}
+{/* api-check: skip 400 "QC template \"<id>\" not found" -- only a create with `type` `qcstep`, or a PATCH that changes a qcstep's `data.qcTemplateId`, looks up the QC template, and this page's calls write a `overhead` */}
 {/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
 {/* api-check: code 400 "A canceled or declined request can't be changed, so work can't be moved into or out of it" -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
