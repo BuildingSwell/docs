@@ -132,7 +132,7 @@ GET /qc-inspection-set?status=failed
 
 ### A set is filed by its deliverable
 
-A set may name a deliverable, its root and a project. The server fills the stage and phase from the deliverable. A set with no deliverable keeps the stage its creator sent and has no phase. A `stageId` must be a UUID.
+A set may name a deliverable, its root and a project. The server fills the stage and phase from the deliverable. A set on an order takes the order's project, on create and on any update that names its order; an order with no project leaves `projectId` as sent. A set with no deliverable keeps the stage its creator sent and has no phase. A `stageId` must be a UUID.
 
 ```text
 400 "That stage isn't the stage of this entry's deliverable"
