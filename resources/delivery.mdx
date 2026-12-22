@@ -104,7 +104,7 @@ Receiving records each counted line's `quantityCounted`, `quantityDamaged` and l
 `POST /delivery/<deliveryId>/cancel` takes an optional `{ "reason": "no_show" }` or `{ "reason": "cancelled" }` (the default) and stores it in `cancelReason`. It needs `delivery` update permission and answers `200 { value }` with the delivery; without the permission it answers `403 "Action 'update' not allowed on delivery"`. An id that is missing or outside your `delivery` update rows answers as the lifecycle calls below say. `no_show` is for an inbound delivery that has not arrived.
 
 ```text
-400 "This delivery is already {status}."
+400 "This delivery is already {status}"
 400 "Only an inbound delivery can be marked as a no-show"
 400 "This delivery has already arrived. Receive what came, or Post and close to finish it short."
 400 "Materials have already been received on this delivery. Use Post and close to finish it short."
@@ -119,7 +119,7 @@ Receiving records each counted line's `quantityCounted`, `quantityDamaged` and l
 
 Use `POST /delivery/{id}/start`, `/complete`, or `/cancel` for lifecycle transitions so cargo and the paired group stay synchronized.
 
-`/start`, `/complete` and `/cancel` need `delivery` update permission and answer `403 "Action 'update' not allowed on delivery"` without it. When the caller's `delivery` update is limited by row filters, an id that is missing or outside those rows answers `403 "Access denied: 'update' not permitted on this delivery"`. When the caller's update has no row filter, a missing id answers `404 "Delivery not found"`. `/start` and `/complete` also answer `400 "This action applies to outbound/transfer deliveries; inbound deliveries are received instead"` for an inbound delivery. On an outbound or transfer delivery already in a final status, `/start` and `/complete` answer `400 "This delivery is already {status}."`, with `{status}` the delivery's `delivered` or `cancelled`.
+`/start`, `/complete` and `/cancel` need `delivery` update permission and answer `403 "Action 'update' not allowed on delivery"` without it. When the caller's `delivery` update is limited by row filters, an id that is missing or outside those rows answers `403 "Access denied: 'update' not permitted on this delivery"`. When the caller's update has no row filter, a missing id answers `404 "Delivery not found"`. `/start` and `/complete` also answer `400 "This action applies to outbound/transfer deliveries; inbound deliveries are received instead"` for an inbound delivery. On an outbound or transfer delivery already in a final status, `/start` and `/complete` answer `400 "This delivery is already {status}"`, with `{status}` the delivery's `delivered` or `cancelled`.
 
 A role gets `delivery` and `delivery_line` permissions from the **Logistics** module or the **Materials** module. **Logistics** includes `deliverable` read; **Materials** has no such requirement.
 

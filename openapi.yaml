@@ -2034,7 +2034,7 @@ paths:
                   items:
                     type: string
                     format: uuid
-                  description: Nodes to preview. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time."`.
+                  description: Nodes to preview. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time"`.
       responses:
         '200':
           description: One row per usable target, and the targets left out.
@@ -2118,7 +2118,7 @@ paths:
                   items:
                     type: string
                     format: uuid
-                  description: Nodes to apply the route to. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time."`.
+                  description: Nodes to apply the route to. More than 500 distinct ids is refused with `400 "Apply a route to up to 500 items at a time"`.
                 mode:
                   type: string
                   enum:
