@@ -319,7 +319,7 @@ paths:
       - Projects
       summary: Upsert many projects
       description: |-
-        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`. A row without an `id` is refused with `400 "Exactly one of shopId or projectId is required"`.
+        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`. A row without an `id` is refused with `400 "Every project in a bulk upsert needs its id."`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -413,7 +413,7 @@ paths:
       - Projects
       summary: Upsert a project
       description: |-
-        Insert the project, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a project that exists, send its stored `identifier` with `name`: without it the call answers `500`.
+        Insert the project, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a project that exists, a field you leave out keeps its stored value.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -647,7 +647,7 @@ paths:
 
         The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
 
-        A rename to a name another stage of the department has gives no `409` here: it fails with `500` and changes no stage. `PATCH /stage/{id}` answers `409 "Stage with that name already exists"` for the same clash.
+        A rename to a name another stage of the department has answers `409 "Stage with that name already exists"` and changes no stage, as `PATCH /stage/{id}` does.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -1486,7 +1486,7 @@ paths:
       - Deliverables
       summary: Upsert a deliverable
       description: |-
-        Insert the deliverable, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a deliverable that exists, send its stored `identifier`: without it the call answers `500`.
+        Insert the deliverable, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a deliverable that exists, a field you leave out keeps its stored value.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'

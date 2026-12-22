@@ -41,7 +41,7 @@ The properties the API returns for a work session.
 | `description` | string \| null | The note on why the time went where it did. `null` until somebody writes one. Send `null` to clear it. Through `save-day`, an empty text clears it too. |
 | `externalSource` | string \| null | System the session came from, for example `quickbase`. |
 | `externalSync` | string | Sync state for the external system. Defaults to `not synced`. |
-| `metadata` | object \| null | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some sessions carry `null` instead of an object. A create that sends `null` stores an object: `{}`, with the resolved `costCode` when there is one. A `PATCH` merges the object you send into the stored one, one level deep, so a `PATCH` that sends `null` or `{}` leaves a stored object as it was and turns a stored `null` into `{}`. |
+| `metadata` | object \| null | Free-form key-value store. No key is guaranteed to be present, and a missing key is not the same as a `null` one. See the resource guide for which paths populate `costCode` and `unionCode`. Some sessions carry `null` instead of an object. A create that sends `null` stores an object: `{}`, with the resolved `costCode` when there is one. A `PATCH` merges the object you send into the stored one, one level deep, so a `PATCH` that sends `{}` leaves a stored object as it was and turns a stored `null` into `{}`. A `PATCH` that sends `null` clears it to `{}`, whatever the session held before, and keeps the keys your role can only read. |
 | `createdAt` | date-time | When the record was created. Server-managed: a create or `PATCH` that sends it is refused with `400 "Invalid input"`. |
 | `updatedAt` | date-time | When the record last changed. Server-managed: a create or `PATCH` that sends it is refused with `400 "Invalid input"`. |
 
@@ -323,6 +323,10 @@ Everything else in the table above is set by BuildingSwell.
 | `externalSync` | Optional | Yes |
 | `metadata` | Optional | Yes |
 | `description` | Optional | Yes |
+
+A create or an update on the list routes (`POST`, `PATCH`, `PUT`, bulk included) whose `endDate` is earlier than its `startDate` is refused with `400 "A session can't end before it starts."`. An `endDate` equal to the `startDate` passes, and so does a session with no `endDate`. A `PATCH` that sends only one of the two times is checked against the other one stored on the session.
+
+{/* api-check: code 400 "A session can't end before it starts." -- packages/server/src/features/deliverable/work-session/model.ts */}
 
 ## Deleting
 

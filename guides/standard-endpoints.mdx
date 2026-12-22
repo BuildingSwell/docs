@@ -40,8 +40,8 @@ Pass it as a repeated parameter. A single comma-separated value is not accepted.
 
 The body is a create body even when the row exists, so it must hold every field the
 record can't be stored without. On projects and deliverables, BuildingSwell fills
-in a missing `identifier` only for a new record: on an existing one, send its stored
-`identifier` too, or the call answers `500`.
+in a missing `identifier` only for a new record: on an existing one, a field you leave
+out keeps its stored value.
 
 ```http
 PUT /project/<id>?update=name&update=costCode
@@ -72,8 +72,8 @@ updating an entire table by accident. In that one answer `error` is a string, no
 object with `message`.
 
 A `PATCH /bulk` that would give a record a value another record already holds in a
-unique field, such as a stage's name, fails with `500` and changes nothing. A
-single-record `PATCH /{id}` answers `409` for the same clash.
+unique field, such as a stage's name, answers `409` and changes nothing, as a
+single-record `PATCH /{id}` does.
 
 ```http
 PATCH /project/bulk?isArchived=false
@@ -139,15 +139,13 @@ Whole numbers, such as counts and seconds, come back as numbers. Each resource p
 ## Fields BuildingSwell sets
 
 The resource pages mark some fields read only or server-managed. BuildingSwell sets
-them, so leave them out of a write. Most writes don't refuse them, though, and a
-value you send can be stored or can break the call:
+them, so leave them out of a write. Most writes don't refuse them, though:
 
-- A create that sends `createdAt` or `updatedAt` stores the value as sent, on most
-  resources.
-- A `PATCH` that sends `createdAt` or `archivedAt` stores the value as sent, on
-  most resources.
-- A `PATCH` that sends `id` or `updatedAt` fails with `500` on resources whose
-  `PATCH` takes them, such as projects and trucks.
+- A `POST`, `PATCH` or `PUT` that sends `createdAt`, `updatedAt` or `archivedAt`
+  ignores the value and stores the one BuildingSwell sets, on most resources.
+- A `PATCH` that sends `id` ignores it: the id is the one in the path.
+- A `PUT` whose `?update=` names `id`, `createdAt`, `updatedAt` or `archivedAt` is
+  refused with `400 "The update query can't name <columns>: the server sets it"`.
 - Work sessions refuse `createdAt` and `updatedAt`, on a create and on a `PATCH`,
   with `400 "Invalid input"`.
 

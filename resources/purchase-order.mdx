@@ -45,7 +45,7 @@ A scheduled line becomes a line on an inbound [delivery](/resources/delivery). O
 | Field | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | Unique record ID. Optional on create. |
-| `identifier` | string | The system ID, `PO-00012`. Minted when not sent or sent as `""`; an edit that sends `""` mints it again. A value of only spaces isn't blank: it is stored as sent. |
+| `identifier` | string | The system ID, `PO-00012`. Minted when not sent or sent as `""`; an edit that sends `""` mints it again. A value of only spaces is blank too and is minted; a typed value is stored trimmed. |
 | `name` | string | `"{number} · {vendor}"`, or the number alone while there is no vendor. Worked out and ignored when sent. |
 | `number` | string \| null | PO number. Blank takes the minted `PO-00012` style number. |
 | `vendorId` | uuid \| null | The vendor. |
@@ -112,7 +112,7 @@ A PO's `number` is unique among the organization's live POs, across every depart
 
 `400 "Another purchase order already has the number {number}."`
 
-A PO made with no number takes the minted `PO-00012` style number. Clearing the number on an edit falls back to the minted one. Archived POs don't hold a number: restoring one refuses with the same message when a live PO has taken its number.
+A PO made with no number takes the minted `PO-00012` style number. A number of only spaces is blank too. Clearing the number on an edit falls back to the minted one. Archived POs don't hold a number: restoring one refuses with the same message when a live PO has taken its number.
 
 <Note>
   Most ERP systems scope a PO number to the vendor. Here it is one list for the whole organization.
