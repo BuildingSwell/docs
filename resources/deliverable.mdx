@@ -8,7 +8,7 @@ domain concept it represents, from an order at the top down to a single step.
 
 **Search columns:** `name`, `identifier`
 
-Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints). `PUT /deliverable/<id>` on a deliverable that exists still takes a create body: send its stored `identifier`, or the call answers `500`.
+Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints). `PUT /deliverable/<id>` on a deliverable that exists still takes a create body: send its stored `identifier`, or the call answers `500`. A `POST` or `PUT` body that sends `createdAt`, `updatedAt` or `archivedAt` has them ignored, not stored and not refused. `PUT /deliverable/<id>?update=<field>` that names `id`, `createdAt`, `updatedAt` or `archivedAt` is refused with `400 "The update query can't name <columns>: the server sets it"`.
 
 <Warning>
   These raw endpoints do not enforce the concept rules. A `step` under an `order`,
