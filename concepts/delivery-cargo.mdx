@@ -56,11 +56,12 @@ itinerary, so moving or resizing the group on the schedule moves the whole itine
 - An inbound delivery has no cargo group.
 - The group, the status and the driver link are set by the server. A body that sends them on a create or an edit doesn't set them.
 - `workerIds` on the create put crew on the cargo group, and `itemIds` is an initial list of packs, checked by the cargo rules below.
+- `returnToOrigin` on the create ends the itinerary with a Return stop and the leg home. Left out, an outbound trip on your own trucks is a round trip, and one on a third-party carrier or a transfer is one-way. The delivery's planned start and end leave out the Return stop and the leg into it.
 
 ### A group paired with a delivery follows the delivery
 
 - A rename is refused: `400 "This group is the cargo of delivery <identifier or name>, which owns its name. Change it on the delivery."`
-- The group can't be archived or restored alone: `400 "This group is the cargo of delivery <identifier or name> and must be archived from the delivery."`, or `must be restored from the delivery.`
+- The group can't be archived or restored alone: `400 "This group is the cargo of delivery <identifier or name> and must be archived from the delivery"`, or `must be restored from the delivery`
 - Archiving or restoring the delivery archives or restores its group in the same step.
 
 ### Only inbound deliveries come from the plain create

@@ -18539,6 +18539,9 @@ paths:
                   items:
                     type: string
                     format: uuid
+                returnToOrigin:
+                  type: boolean
+                  description: End the itinerary with a Return stop back at the origin. Left out, an outbound trip on your own trucks is a round trip, and one on a third-party carrier or a transfer is one-way.
               required:
               - name
   /delivery/{id}/outbound:
