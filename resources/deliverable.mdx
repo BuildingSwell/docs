@@ -208,7 +208,8 @@ POST /deliverable/crew-time
 ```
 
 Returns a map keyed by deliverable id. Set `breakdown` to split the totals out per
-person and station.
+person and station. A session still running counts from its start up to now, with no
+break deducted until it ends.
 
 <Warning>
   `GET /deliverable/crew-time` is deprecated. Repeating `deliverableId` in the

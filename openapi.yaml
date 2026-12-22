@@ -2330,7 +2330,7 @@ paths:
       - Deliverables
       summary: Get crew time for deliverables
       description: |-
-        Crew time rolled up for each deliverable you ask about. Use this form rather than the `GET` below: it takes the ids in the body, so it does not run into URL length limits.
+        Crew time rolled up for each deliverable you ask about. A session still running counts from its start up to now, with no break deducted until it ends. Use this form rather than the `GET` below: it takes the ids in the body, so it does not run into URL length limits.
       requestBody:
         required: true
         content:
