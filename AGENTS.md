@@ -29,7 +29,7 @@ The sections below are the whole format. For a worked page, read `concepts/stage
 2. Two or three sentences: what it is in shop terms, and which API records carry it.
 3. **Words we use:** a table of the API name, the label in the app, and what it means.
 4. **How it fits:** a small diagram or the nesting, only when the concept has a shape.
-5. **Rules:** one `###` heading per rule, the rule in plain words, then its refusal in code: `409 "Stage with that name already exists."`. A rule that breaks what most ERP systems do gets a `<Note>`.
+5. **Rules:** one `###` heading per rule, the rule in plain words, then its refusal in code: `409 "Stage with that name already exists"`. A rule that breaks what most ERP systems do gets a `<Note>`.
 6. **Common tasks:** a verb-phrase heading each, with a full request and its response. Placeholders look like `<stageId>`.
 7. **In the API:** a table of what you want, the call, the permission and what it's refused with.
 8. **Related:** links to the resource page and guides.
@@ -57,7 +57,7 @@ The sections below are the whole format. For a worked page, read `concepts/stage
 19. Each term in **Words we use** gives the field it lives on in the API (`data.estimate.status`, not only "status"), and which reads return it when not every read does (`risk` comes from the concepts reads; `GET /deliverable` answers `alertType`).
 20. Every write in **Common tasks** ends with its answer: the status and the body, as rule 13 says.
 21. Every field a page sends, in an example or in a sentence ("send `originTemplateId`"), is one the route's schema on main accepts: the `validateRequest` body or query, or for `PATCH /deliverable/{id}` the model's create schema made partial, which drops an unknown field and answers 200 having done nothing. A field name is never taken from the spec's prose: "given a route" is `originTemplateId`, not `routeId`. Every example authenticates with `X-API-Key`; `/api/v2` takes no `Authorization: Bearer`. The one Bearer surface is SCIM at `/api/scim/v2`, with a SCIM token, on the SCIM guide only.
-22. A refusal for an id the caller can't reach is the one that call gives, never one sentence for all: a read answers `404`, a call that checks update on the row first (`PATCH /deliverable/{id}`, rename, `route-apply` with `dryRun`) answers `403 "Access denied: 'update' not permitted on this deliverable"`, and the concepts calls answer `400 "Deliverable \"<id>\" not found."`.
+22. A refusal for an id the caller can't reach is the one that call gives, never one sentence for all: a read answers `404`, a call that checks update on the row first (`PATCH /deliverable/{id}`, rename, `route-apply` with `dryRun`) answers `403 "Access denied: 'update' not permitted on this deliverable"`, and the concepts calls answer `400 "Deliverable \"<id>\" not found"`.
 
 ## Checks before a PR
 

@@ -417,7 +417,7 @@ missing or outside the caller's scope is answered by each call in its own way:
 
 - The plain reads (`GET /concepts/routes/{id}`, `GET /concepts/orders/{id}/context`) answer `404 "Deliverable not found"`.
 - The calls that check update on the row first (the plan, `route-apply` with `dryRun`, the usages, Rename and `PATCH /deliverable/{id}`) answer `403 "Access denied: 'update' not permitted on this deliverable"` for a row outside the caller's scope.
-- `apply-preview` and `apply` look the route up first: a missing route answers `404 "Route not found"`, an id that isn't a route answers `400 "\"<id>\" is not a route."`, and only an existing route the caller can't update answers that `403`.
+- `apply-preview` and `apply` look the route up first: a missing route answers `404 "Route not found"`, an id that isn't a route answers `400 "\"<id>\" is not a route"`, and only an existing route the caller can't update answers that `403`.
 - `route-apply` with `mode` and `stateToken` reads the node as the caller first, so a node that is missing or outside the caller's read scope answers `404 "Deliverable not found"`.
 - The other concepts calls read the row first and answer `400 "Deliverable \"<id>\" not found"`, or `400 "Route \"<id>\" not found"` for the route.
 

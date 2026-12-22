@@ -30,7 +30,7 @@ A department is created with a name and a time zone. Creating one also makes a s
 
 ### A department's time zone is fixed
 
-`bswl_create_department` takes `timezone`, an IANA time zone such as `America/Chicago`, and `bswl_update_department` takes no `timezone`. An unrecognized `timezone` is refused with `400`, and its `error` is a JSON list of issues, one with the `message` `Timezone value is invalid.` at `path` `["timezone"]`.
+`bswl_create_department` takes `timezone`, an IANA time zone such as `America/Chicago`, and `bswl_update_department` takes no `timezone`. An unrecognized `timezone` is refused with `400`, and its `error` is a JSON list of issues, one with the `message` `Timezone value is invalid` at `path` `["timezone"]`.
 
 A refusal from the server's input schema always comes back this way: this page quotes it by the issue's `message`. An update that sends no field, for example, answers `400` with this `error`:
 
@@ -76,16 +76,16 @@ Use a 24-hour HH:mm time.
 
 An `endTime` earlier than the `startTime` is an overnight day that ends the next day. Breaks must fall inside the working hours and not overlap; each has a `startTime` and `durationMinutes` from 1 to 720, at most 10 to a day. The server's setup command refuses a week that breaks these rules with `400` and the issue `message`:
 
-- `A working day cannot start and end at the same time.`
-- `Breaks must start and end within the working hours.`
-- `Breaks cannot overlap.`
+- `A working day cannot start and end at the same time`
+- `Breaks must start and end within the working hours`
+- `Breaks cannot overlap`
 
 ### The default shift is one of the department's own
 
-`defaultShiftId` is the id of a shift of the same department. A shift of another department is refused with `Default shift must belong to this department.`, and an archived shift of the department with:
+`defaultShiftId` is the id of a shift of the same department. A shift of another department is refused with `Default shift must belong to this department`, and an archived shift of the department with:
 
 ```text
-409 "An archived shift cannot be the department's default shift."
+409 "An archived shift cannot be the department's default shift"
 ```
 
 Changing the default shift recalculates the durations of the department's routes after the change is saved. A save that leaves the average working seconds per day and the working days per week as they were recalculates nothing; `bswl_update_shift` answers `routeRecalculationTriggered` `false` then.
@@ -192,7 +192,7 @@ It answers `ok`, `department`, `defaultShift` and `readBack`. `readBack` is `ok`
 
 ### bswl_update_department
 
-Renames a department, sets its **Shop location** or cost code, or chooses its default shift. It writes. Only the fields you send change. At least one field is required, or the call is refused with `400` and the issue `message` `At least one field must be provided.`
+Renames a department, sets its **Shop location** or cost code, or chooses its default shift. It writes. Only the fields you send change. At least one field is required, or the call is refused with `400` and the issue `message` `At least one field must be provided`
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -218,7 +218,7 @@ It answers `ok` and `shift`.
 
 ### bswl_update_shift
 
-Renames a shift, replaces its week, or both. It writes. At least one of `name` and `week` is required, or the call is refused with `400` and the issue `message` `At least one field must be provided.`
+Renames a shift, replaces its week, or both. It writes. At least one of `name` and `week` is required, or the call is refused with `400` and the issue `message` `At least one field must be provided`
 
 | Argument | Type | Means |
 | -------- | ---- | ----- |
@@ -328,7 +328,7 @@ The write tools also run the same model the **Departments** screen uses, which c
 {/* api-check: code 409 "This department is archived. Restore it before changing its setup." -- packages/server/src/features/ai/setup/shop.ts */}
 {/* api-check: code 409 "This department is archived. Restore it before changing its shifts." -- packages/server/src/features/ai/setup/shift.ts */}
 {/* api-check: code 409 "This shift is archived. Restore it before changing it." -- packages/server/src/features/ai/setup/shift.ts */}
-{/* api-check: code 409 "An archived shift cannot be the department's default shift." -- packages/server/src/features/ai/setup/shop.ts */}
+{/* api-check: code 409 "An archived shift cannot be the department's default shift" -- packages/server/src/features/ai/setup/shop.ts */}
 {/* api-check: code 404 "Workers not found or not accessible: <ids>" -- packages/server/src/features/ai/setup/shift.ts */}
 {/* api-check: code 409 "Archived workers cannot be assigned: <names>" -- packages/server/src/features/ai/setup/shift.ts */}
 
@@ -338,10 +338,10 @@ The write tools also run the same model the **Departments** screen uses, which c
 | `bswl_get_department_setup` | none, runs in the server | `shop` read (**Departments** read); the shift list needs `shop`, `team` or `worker` read | `403 "Forbidden"`; `404 "Department not found"`; the shift list's own refusal in `shifts.error` |
 | `bswl_list_shifts` | none, runs in the server | `shop`, `team` or `worker` read (**Departments**, **Teams** or **People** read) | `403 "Forbidden"`; `404 "Department not found"` |
 | `bswl_get_shift` | none, runs in the server | `shop`, `team` or `worker` read (**Departments**, **Teams** or **People** read) | `403 "Forbidden"`; `404 "Shift not found"` |
-| `bswl_create_department` | none, runs in the server | `shop` create, update or delete (**Departments** create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on shop"`; `400` with the issue `message` `Timezone value is invalid.`; `409 "A resource with these values already exists"` |
-| `bswl_update_department` | none, runs in the server | `shop` create, update or delete (**Departments** update) | `403 "Forbidden"`; `403 "Action 'update' not allowed on shop"`; `404 "Department not found"`; `400` with the issue `message` `At least one field must be provided.`; `409 "This department is archived. Restore it before changing its setup."`; `409 "This name is already in use. Choose another name or reuse the existing record."`; `400 "Default shift must belong to this department"`; `409 "An archived shift cannot be the department's default shift."` |
+| `bswl_create_department` | none, runs in the server | `shop` create, update or delete (**Departments** create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on shop"`; `400` with the issue `message` `Timezone value is invalid`; `409 "A resource with these values already exists"` |
+| `bswl_update_department` | none, runs in the server | `shop` create, update or delete (**Departments** update) | `403 "Forbidden"`; `403 "Action 'update' not allowed on shop"`; `404 "Department not found"`; `400` with the issue `message` `At least one field must be provided`; `409 "This department is archived. Restore it before changing its setup."`; `409 "This name is already in use. Choose another name or reuse the existing record."`; `400 "Default shift must belong to this department"`; `409 "An archived shift cannot be the department's default shift"` |
 | `bswl_create_shift` | none, runs in the server | `shop` or `team` create, update or delete (**Departments** or **Teams** create) | `403 "Forbidden"`; `403 "Action 'create' not allowed on shift"`; `404 "Department not found"`; `409 "This department is archived. Restore it before changing its shifts."`; `409 "A resource with these values already exists"` |
-| `bswl_update_shift` | none, runs in the server | `shop` or `team` create, update or delete (**Departments** or **Teams** update) | `403 "Forbidden"`; `403 "Action 'update' not allowed on shift"`; `404 "Shift not found"`; `400` with the issue `message` `At least one field must be provided.`; `409 "This department is archived. Restore it before changing its shifts."`; `409 "This shift is archived. Restore it before changing it."`; `409 "This name is already in use. Choose another name or reuse the existing record."` |
+| `bswl_update_shift` | none, runs in the server | `shop` or `team` create, update or delete (**Departments** or **Teams** update) | `403 "Forbidden"`; `403 "Action 'update' not allowed on shift"`; `404 "Shift not found"`; `400` with the issue `message` `At least one field must be provided`; `409 "This department is archived. Restore it before changing its shifts."`; `409 "This shift is archived. Restore it before changing it."`; `409 "This name is already in use. Choose another name or reuse the existing record."` |
 | `bswl_assign_workers_to_shift` | none, runs in the server | `shop` or `team` create, update or delete (**Departments** or **Teams** update); `worker` read for the workers | `403 "Forbidden"`; `403 "Action 'delete' not allowed on worker_shift"`; `403 "Action 'create' not allowed on worker_shift"`; `404 "Shift not found"`; `404 "Workers not found or not accessible: <ids>"`; `409 "Archived workers cannot be assigned: <names>"`; `409 "This department is archived. Restore it before changing its shifts."`; `409 "This shift is archived. Restore it before changing it."` |
 
 A failed call is a tool result with `isError: true`, not an HTTP error. A setup tool that fails with a `5xx` says `outcomeUnknown: true`: read the record before you try again. See [errors and limits](/mcp/errors-and-limits).

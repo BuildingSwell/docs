@@ -75,7 +75,7 @@ A route applies to an order, a phase or a component. On a step, `originTemplateI
 names a step, which marks a duplicate, never a route.
 
 - `POST /deliverable` and `PATCH /deliverable/{id}` refuse an `originTemplateId` that isn't a node of the same type with `400 "Cannot apply a Route to a deliverable of type \"step\""`. `POST /concepts/deliverables` refuses it the same way when its body sends one.
-- `POST /concepts/deliverables/{id}/apply-route` refuses a step with `400 "A route can only be applied to an order, phase, or component (got step)."`, and `POST /deliverable/{id}/route-apply` with `400 "A route can only be applied to an order, phase, or component"`.
+- `POST /concepts/deliverables/{id}/apply-route` refuses a step with `400 "A route can only be applied to an order, phase, or component (got step)"`, and `POST /deliverable/{id}/route-apply` with `400 "A route can only be applied to an order, phase, or component"`.
 - A route apply still copies a route's steps onto the order, under the stages it adds. That is the route's apply, not a route on the step.
 
 ### A Stage Master's steps are copied onto a stage once

@@ -61,7 +61,7 @@ When the department's own schedule has no hours on a day, a holiday leaves it em
 ]
 ```
 
-An update that sends only `workHours: null` for a holiday that already has the flag reaches the API, which refuses it with `400 "Validation failed"` and the detail `A closure has no hours to apply, so it cannot add a working day.`
+An update that sends only `workHours: null` for a holiday that already has the flag reaches the API, which refuses it with `400 "Validation failed"` and the detail `A closure has no hours to apply, so it cannot add a working day`
 
 On update the check reads the values the record will have, so clearing the hours of a flagged holiday is refused too.
 
@@ -219,7 +219,7 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 | `bswl_list_department_calendar` | `GET /shop-holiday/holidays`, after a department read when `departmentId` is sent | `shop` read (**Departments**) | `403 "Forbidden"`; the department read's refusal |
 | `bswl_get_department_calendar_entry` | `GET /shop-holiday/holidays/{id}` | `shop` read (**Departments**) | `403 "Forbidden"` for an id that doesn't exist or is outside the key's departments |
 | `bswl_create_department_calendar_entries` | `POST /shop-holiday/holidays` | `shop` create, update or delete (**Departments**) | `403 "Forbidden"`; `400 "A referenced record wasn't found"` for a department that doesn't exist |
-| `bswl_update_department_calendar_entry` | `PATCH /shop-holiday/holidays/{id}` | `shop` create, update or delete (**Departments**) | `409 "This department already has a holiday overlapping those dates"`; `400 "Validation failed"` with the detail `A closure has no hours to apply, so it cannot add a working day.` for `workHours` null on a holiday that has `appliesWhenUnscheduled`; `404 "Holiday not found"` for a key that reaches every department; `403 "Forbidden"` |
+| `bswl_update_department_calendar_entry` | `PATCH /shop-holiday/holidays/{id}` | `shop` create, update or delete (**Departments**) | `409 "This department already has a holiday overlapping those dates"`; `400 "Validation failed"` with the detail `A closure has no hours to apply, so it cannot add a working day` for `workHours` null on a holiday that has `appliesWhenUnscheduled`; `404 "Holiday not found"` for a key that reaches every department; `403 "Forbidden"` |
 
 The tools check their arguments before any call, so these refusals can't come from the API and are skipped here. Their own checks answer instead. A zero-length day, breaks that don't fit within the hours or overlap, a missing `workHours` and a `pageSize` over 10 are input validation results. Dates in the wrong order or more than 366 days (the issue `message` `The inclusive range must contain 1–366 days.`), a closure with `appliesWhenUnscheduled` when the call sends both fields, and an update with no change come back as a JSON list of issues.
 

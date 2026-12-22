@@ -239,7 +239,7 @@ Reading shifts needs `shift` read, which **Departments** and **Teams** both incl
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | List, count, query or group shifts | `GET /shift`, `POST /shift/query`, `GET /shift/count`, `POST /shift/count`, `POST /shift/group-and-count` | `shift` read | `403 "Access denied to shift"`; `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` |
-| Read one shift | `GET /shift/<id>` | `shift` read | `404 "No shift with that id."`, also for an archived shift; `403 "Access denied to shift"`; `400 "Invalid uuid"` |
+| Read one shift | `GET /shift/<id>` | `shift` read | `404 "No shift with that id"`, also for an archived shift; `403 "Access denied to shift"`; `400 "Invalid uuid"` |
 | List, count, query or group worker shifts | `GET /worker-shift`, `POST /worker-shift/query`, `GET /worker-shift/count`, `POST /worker-shift/count`, `POST /worker-shift/group-and-count` | `worker_shift` read | `403 "Access denied to worker_shift"`; `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` |
 | Read one worker shift | `GET /worker-shift/<id>` | Signed in | `405 "Worker shifts are listed, not read by id"` |
 | Add a shift | `POST /shift` | `shift` create | `400 "At least one work day must be defined"`; `400 "Start time must be in HH:mm format"`; `409 "A resource with these values already exists"`; `403 "Action 'create' not allowed on shift"` |
@@ -258,9 +258,9 @@ Reading shifts needs `shift` read, which **Departments** and **Teams** both incl
 - [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.
 
 {/* api-check: skip 403 "Access denied to <subject>" -- the page gives it with the subject filled in: 403 "Access denied to shift" and 403 "Access denied to worker_shift" */}
-{/* api-check: skip 404 "No <subject> with that id" -- the page gives it with the subject filled in: 404 "No shift with that id." */}
+{/* api-check: skip 404 "No <subject> with that id" -- the page gives it with the subject filled in: 404 "No shift with that id" */}
 {/* api-check: skip 405 "Team leads are listed, not read by id" -- the call is GET /worker-shift/<id>, which answers the worker shift message; the team lead message belongs to GET /team-lead/<id> on the Teams page */}
-{/* api-check: code 404 "No shift with that id." -- packages/server/src/platform/api/factory/index.ts */}
+{/* api-check: code 404 "No shift with that id" -- packages/server/src/platform/api/factory/index.ts */}
 {/* api-check: code 403 "Access denied to shift" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied to worker_shift" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Action 'delete' not allowed on shift" -- packages/server/src/core/model/index.ts */}
