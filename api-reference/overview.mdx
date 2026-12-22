@@ -56,9 +56,8 @@ endpoint, it is written up once:
 ## Reading the field tables
 
 - **Read-only** and **server-managed** fields are set by BuildingSwell: leave them
-  out of a write. Most writes don't refuse them. On most resources a `createdAt` or
-  `updatedAt` sent on a create is stored as sent, and a `PATCH` that sends `id` or
-  `updatedAt` can fail with `500`. [Fields BuildingSwell sets](/guides/standard-endpoints#fields-buildingswell-sets)
+  out of a write. A write doesn't refuse them: the server ignores a
+  `createdAt`, `updatedAt` or `archivedAt` you send, and an `id` on a `PATCH`. [Fields BuildingSwell sets](/guides/standard-endpoints#fields-buildingswell-sets)
   says what each case does.
 - **Required on create** marks the few fields you must send. Everything else falls
   back to a default.
