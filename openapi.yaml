@@ -2910,7 +2910,7 @@ paths:
       tags:
       - Work sessions
       summary: Update a work session
-      description: Change one work session. Only the fields you send are touched. An `endDate` before the start is refused with `400 "A session can't end before it starts"`. `"metadata": null` clears the metadata to `{}`.
+      description: 'Change one work session. Only the fields you send are touched. An `endDate` before the start is refused with `400 "A session can''t end before it starts"`. `"metadata": null` clears the metadata to `{}`.'
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
