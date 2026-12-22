@@ -40,14 +40,15 @@ Pass it as a repeated parameter. A single comma-separated value is not accepted.
 
 The body is a create body even when the row exists, so it must hold every field the
 record can't be stored without. On projects and deliverables, BuildingSwell fills
-in a missing `identifier` only for a new record: on an existing one, send its stored
-`identifier` too, or the call answers `500`.
+in a missing `identifier` only for a new record: on an existing one, a body without
+`identifier` keeps the stored one. A whitespace-only `identifier` counts as blank and
+gets a generated one.
 
 ```http
 PUT /project/<id>?update=name&update=costCode
 Content-Type: application/json
 
-{ "name": "Warehouse A", "identifier": "<identifier>", "costCode": "WH-A" }
+{ "name": "Warehouse A", "costCode": "WH-A" }
 ```
 
 Give every row of a `PUT /bulk` its `id`. On a row whose `id` exists, the fields

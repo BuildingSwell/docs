@@ -413,7 +413,7 @@ paths:
       - Projects
       summary: Upsert a project
       description: |-
-        Insert the project, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a project that exists, send its stored `identifier` with `name`: without it the call answers `500`.
+        Insert the project, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a project that exists, a body without `identifier` keeps the stored one.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -1486,7 +1486,7 @@ paths:
       - Deliverables
       summary: Upsert a deliverable
       description: |-
-        Insert the deliverable, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a deliverable that exists, send its stored `identifier`: without it the call answers `500`.
+        Insert the deliverable, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without. On a deliverable that exists, a body without `identifier` keeps the stored one.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
