@@ -152,7 +152,7 @@ A PO may name an order, or a component of one, in `deliverableId`. Its `projectI
 
 `400 "That order is archived. Restore it or pick another order."`
 
-The second refusal applies when you newly name an archived order. When an order moves to another project, every PO naming the order or one of its components moves with it in the same write, unless such a PO already has lines on deliveries: the order's project change is then refused with `400 "Purchase order {number} is for this order and already has lines on deliveries, so the order can't change projects."`.
+The second refusal applies when you newly name an archived order. When an order moves to another project, every PO naming the order or one of its components moves with it in the same write, unless such a PO already has lines on deliveries: the order's project change is then refused with `400 "Purchase order {number} is for this order and already has lines on deliveries, so the order can't change projects"`.
 
 ### Assignments hold a PO's order and project in place
 
