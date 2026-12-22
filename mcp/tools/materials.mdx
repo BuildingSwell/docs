@@ -172,7 +172,7 @@ The tool reads these with `POST /item/query` and `POST /inventory-stock/query`, 
 
 ## In the API
 
-Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. The lookups of units (`POST /unit-measure/query`) and locations (`POST /location/query`) are also refused with `403 "Access denied to unit_measure"` or `403 "Access denied to location"`, and with `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort"` for a filter they can't hold. The **Materials** module holds `item`, `unit_measure`, `delivery`, `delivery_line`, `location` and `vendor`, and includes the `inventory_stock`, `inventory_transaction` and `inventory_allocation` reads.
+Each tool calls `/api/v2` with the caller's own key, so it needs what those calls need. The lookups of units (`POST /unit-measure/query`) and locations (`POST /location/query`) are also refused with `403 "Access denied to unit_measure"` or `403 "Access denied to location"`, and with `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` for a filter they can't hold. The **Materials** module holds `item`, `unit_measure`, `delivery`, `delivery_line`, `location` and `vendor`, and includes the `inventory_stock`, `inventory_transaction` and `inventory_allocation` reads.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |

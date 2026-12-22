@@ -87,8 +87,8 @@ The calls for an order, a route and a project all answer `200` with `{ "value": 
 404 "That item doesn't exist"
 400 "Pick an item that's still active"
 400 "{sku} already has use recorded or a pick on this order, so its item can't change. Use Substitute to swap it."
-400 "{sku} already has use recorded or a pick on this order, so its item can't change."
-403 "Your role can't change this line's {what}, so Edit changed nothing."
+400 "{sku} already has use recorded or a pick on this order, so its item can't change"
+403 "Your role can't change this line's {what}, so Edit changed nothing"
 ```
 
 `POST /bom-line/{id}/item` gives the first "already has use recorded" text, which ends with "Use Substitute to swap it."; `POST /bom-line/output/{id}/item` gives the second, without that sentence.

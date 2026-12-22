@@ -114,7 +114,7 @@ Everything else in the table above is set by BuildingSwell.
 
 Everything else is not refused, though: a `createdAt`, `updatedAt` or `archivedAt` you send is ignored, and a `PATCH` that sends `id` ignores it. See [Fields BuildingSwell sets](/guides/standard-endpoints#fields-buildingswell-sets).
 
-`PUT /project/<id>` on a project that exists still takes a create body, and a field you leave out, `identifier` included, keeps its stored value. Every row of `PUT /project/bulk` needs its `id`: a row without one is refused with `400 "Every project in a bulk upsert needs its id."`.
+`PUT /project/<id>` on a project that exists still takes a create body, and a field you leave out, `identifier` included, keeps its stored value. Every row of `PUT /project/bulk` needs its `id`: a row without one is refused with `400 "Every project in a bulk upsert needs its id"`.
 
 ### A name can't be empty, and the start can't be after the end
 

@@ -324,9 +324,9 @@ Everything else in the table above is set by BuildingSwell.
 | `metadata` | Optional | Yes |
 | `description` | Optional | Yes |
 
-A create or an update on the list routes (`POST`, `PATCH`, `PUT`, bulk included) whose `endDate` is earlier than its `startDate` is refused with `400 "A session can't end before it starts."`. An `endDate` equal to the `startDate` passes, and so does a session with no `endDate`. A `PATCH` that sends only one of the two times is checked against the other one stored on the session.
+A create or an update on the list routes (`POST`, `PATCH`, `PUT`, bulk included) whose `endDate` is earlier than its `startDate` is refused with `400 "A session can't end before it starts"`. An `endDate` equal to the `startDate` passes, and so does a session with no `endDate`. A `PATCH` that sends only one of the two times is checked against the other one stored on the session.
 
-{/* api-check: code 400 "A session can't end before it starts." -- packages/server/src/features/deliverable/work-session/model.ts */}
+{/* api-check: code 400 "A session can't end before it starts" -- packages/server/src/features/deliverable/work-session/model.ts */}
 
 ## Deleting
 

@@ -28,8 +28,8 @@ A login holds at most one person. A person is held by at most one active login: 
 400 "Archived crew members cannot be linked"
 400 "Terminated crew members cannot be linked"
 404 "Crew member not found"
-409 "<Person> is already linked to <Login>."
-409 "<Person> was just linked to someone else."
+409 "<Person> is already linked to <Login>"
+409 "<Person> was just linked to someone else"
 ```
 
 A link to a person who became archived or terminated reads as no link everywhere, so the login is asked again.
@@ -147,14 +147,14 @@ It answers `200` with `{ "values": [ { "appUserId", "outcome", "workerId", "work
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | Read who you are linked to and whether to ask | `GET /crew-link/me` | Signed in | None |
-| Link yourself to a person | `PUT /crew-link/me` | A signed-in member, not an API key | `403 "Linking yourself to a crew member is turned off for this company"`; `404 "User is not an active member of this organization"`; `404 "Crew member not found"`; `409 "<Login> is already linked to <Person>."`; `409 "<Person> is already linked to <Login>."`; `409 "<Person> was just linked to someone else."`; `400 "Archived crew members cannot be linked"`; `400 "Terminated crew members cannot be linked"` |
-| Add yourself to People and link | `POST /crew-link/me` | `worker` create | `403 "Forbidden"`; `403 "Linking yourself to a crew member is turned off for this company"`; `404 "User is not an active member of this organization"`; `404 "Department not found"`; `400 "<name> is an email address, not a name, so it can't be added to People."`; `400 "A name is required to create a crew member"`; `409 "Someone named <name> is already in People. Link to them instead."`; `409 "Someone named <name> is already in People, maybe archived."`; `409 "<Login> is already linked to <Person>."` |
+| Link yourself to a person | `PUT /crew-link/me` | A signed-in member, not an API key | `403 "Linking yourself to a crew member is turned off for this company"`; `404 "User is not an active member of this organization"`; `404 "Crew member not found"`; `409 "<Login> is already linked to <Person>"`; `409 "<Person> is already linked to <Login>"`; `409 "<Person> was just linked to someone else"`; `400 "Archived crew members cannot be linked"`; `400 "Terminated crew members cannot be linked"` |
+| Add yourself to People and link | `POST /crew-link/me` | `worker` create | `403 "Forbidden"`; `403 "Linking yourself to a crew member is turned off for this company"`; `404 "User is not an active member of this organization"`; `404 "Department not found"`; `400 "<name> is an email address, not a name, so it can't be added to People"`; `400 "A name is required to create a crew member"`; `409 "Someone named <name> is already in People. Link to them instead."`; `409 "Someone named <name> is already in People, maybe archived"`; `409 "<Login> is already linked to <Person>"` |
 | Find people to link | `GET /crew-link/candidates?q=<text>` | Signed in; it lists only the people your `worker` read shows, and none without it | `400 "String must contain at most 200 character(s)"` |
-| Find a person to link yourself to | `GET /crew-link/candidates?self=1&q=<text>` | A signed-in member with no link, not an API key | `403 "Linking yourself to a crew member is turned off for this company"`; `404 "User is not an active member of this organization"`; `409 "<Login> is already linked to <Person>."`; `400 "Invalid enum value. Expected '1', received '<value>'"` |
+| Find a person to link yourself to | `GET /crew-link/candidates?self=1&q=<text>` | A signed-in member with no link, not an API key | `403 "Linking yourself to a crew member is turned off for this company"`; `404 "User is not an active member of this organization"`; `409 "<Login> is already linked to <Person>"`; `400 "Invalid enum value. Expected '1', received '<value>'"` |
 | List every active login and its person | `GET /crew-link/users` | **Users** read or `worker` read | `403 "Forbidden"` |
 | Suggest a person for one login | `GET /crew-link/users/<appUserId>/match` | **Users** read or `worker` read | `403 "Forbidden"`; `404 "User is not an active member of this organization"`; `400 "Invalid uuid"` |
 | Propose a person for each unlinked login | `GET /crew-link/proposals` | **Users** edit | `403 "Forbidden"` |
-| Set or clear a person's login | `PUT /crew-link/workers/<workerId>/user` | `worker` update | `403 "Forbidden"`; `403 "Access denied: 'update' not permitted on this worker"`; `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them."`; `404 "User is not an active member of this organization"`; `404 "Crew member not found"` (only when `appUserId` is set); `400 "Archived crew members cannot be linked"`; `400 "Terminated crew members cannot be linked"` |
+| Set or clear a person's login | `PUT /crew-link/workers/<workerId>/user` | `worker` update | `403 "Forbidden"`; `403 "Access denied: 'update' not permitted on this worker"`; `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them"`; `404 "User is not an active member of this organization"`; `404 "Crew member not found"` (only when `appUserId` is set); `400 "Archived crew members cannot be linked"`; `400 "Terminated crew members cannot be linked"` |
 | Link or add many logins | `POST /crew-link/batch` | **Users** edit, and `worker` create for an item that creates | `403 "Forbidden"`, for a role without **Users** edit; `400 "A user appears more than once in the batch"`; `403 "Creating crew members needs People create"`; `404 "Shift not found"` |
 
 ## Related
