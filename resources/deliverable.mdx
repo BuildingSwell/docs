@@ -367,7 +367,7 @@ Needs `deliverable` update on the node and on the new parent, and `deliverable` 
 - `400 "Provide either newParentId or extractToRootOrder, not both"`
 - `400 "stateToken is required when dryRun is false"`
 - `404 "Deliverable to move not found"` and `404 "Destination parent not found"`, when an id doesn't exist.
-- `400 "Only order can be filed under a parent as a component; this is a <type>."`, for `demoteToComponent: true` on a node that isn't an order. A dry run answers it too.
+- `400 "Only order can be filed under a parent as a component; this is a <type>"`, for `demoteToComponent: true` on a node that isn't an order. A dry run answers it too.
 - `400 "An order cannot be reparented as-is. Pass demoteToComponent to file it under a parent as a component."`
 - `400` with the preview's `errors` messages joined by a space, on a commit (`dryRun: false`) whose preview has errors. The same texts come back in `errors` on the dry run. The intake rules among them: `"Work from a request or estimate can't be made into its own order. Approve the request or mark the estimate won first."`, `"An order can't be filed under a request or estimate."`, `"Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` and `"A canceled or declined request can't be changed, so work can't be moved into or out of it."`
 - The commit judges the intake rules once more after it locks both orders, so a request approved, canceled or declined while the move waited answers `400` with those same intake texts, after the `409` and dependency checks.
