@@ -76,7 +76,7 @@ The computed fields above come back on every read.
 
 ## Choose the creation workflow
 
-`POST /delivery` creates an **inbound** header. For outbound or transfer trips use `POST /delivery/outbound`, which creates the paired deliverable group and public token. It accepts `name`, optional `direction` (`outbound` or `transfer`), `itemIds` (cargo deliverable IDs), `workerIds`, truck/contact references, source/destination fields, and planned start/end times. A planned end must be after the planned start. Component cargo additionally requires `deliveryComponentCargoEnabled`; the service validates cargo eligibility.
+`POST /delivery` creates an **inbound** header. For outbound or transfer trips use `POST /delivery/outbound`, which creates the paired deliverable group and public token. It accepts `name`, optional `direction` (`outbound` or `transfer`), `itemIds` (cargo deliverable IDs), `workerIds`, truck/contact references, source/destination fields, planned start/end times, and optional `returnToOrigin` (boolean). `returnToOrigin` ends the itinerary with a Return stop and the leg home: left out, an outbound trip on your own trucks is a round trip, and one on a third-party carrier or a transfer is one-way. The delivery's planned start and end leave out the Return stop and the leg into it. A planned end must be after the planned start. Component cargo additionally requires `deliveryComponentCargoEnabled`; the service validates cargo eligibility.
 
 Generic inbound creation uses `expected`; `direction` cannot be changed later.
 Inbound statuses are `expected`, `in_transit`, `received`, and `cancelled`.

@@ -233,6 +233,10 @@ identifier back, or, when a live node already holds it, the next free form, such
 `"ORD-00012 (1)"`. If you match records on `identifier`, read it again after a
 restore.
 
+Restoring a component takes its route share again on the order's lines and outputs.
+What the component already used or made counts toward that share, not on top of it:
+a line with 1 used of the component's 2 reads 2 for it after a restore, not 3.
+
 <Note>
   A document number stays with its record for good in most ERP systems.
   BuildingSwell releases an identifier while the record is archived.

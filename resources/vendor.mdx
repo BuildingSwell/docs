@@ -20,7 +20,7 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `isArchived` | boolean | Optional on create; see constraints below. |
 | `archivedAt` | date-time \| null | Read-only. |
 | `name` | string | Required on create. |
-| `identifier` | string \| null | Optional on create; minted as `VND-00001` when left out. Vendors created before identifiers were minted have `null`. |
+| `identifier` | string \| null | Optional on create; minted as `VND-00001` when left out or only spaces; a typed value is stored trimmed. Vendors created before identifiers were minted have `null`. |
 | `code` | string \| null | Optional on create; see constraints below. |
 | `type` | string | `supplier`, `manufacturer`, `subcontractor`. Optional on create; see constraints below. |
 | `status` | string | `active`, `inactive`. Optional on create; see constraints below. |

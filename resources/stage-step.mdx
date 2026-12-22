@@ -57,7 +57,7 @@ stage (type stage)
 The live steps of a stage are one chain: one first step, each step followed by one other, one last. No write names a position. The server keeps the chain.
 
 - Creating a step puts it last.
-- Archiving a step takes it out and closes the gap. Restoring it, by `PATCH` with `isArchived` false, puts it last.
+- Archiving a step takes it out and closes the gap. Restoring it, by `PATCH` with `isArchived` false, puts it last, and that `PATCH` answers the step with its new `nextStepId` (`null`, as the last step).
 - A step moves only through `POST /stage-step/<stepId>/move`.
 - Writes on one stage's chain run one at a time. When the chain still isn't one chain after a write, the write is refused.
 

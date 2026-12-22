@@ -8,7 +8,7 @@ domain concept it represents, from an order at the top down to a single step.
 
 **Search columns:** `name`, `identifier`
 
-Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints). `PUT /deliverable/<id>` on a deliverable that exists still takes a create body: send its stored `identifier`, or the call answers `500`. A `POST` or `PUT` body that sends `createdAt`, `updatedAt` or `archivedAt` has them ignored, not stored and not refused. `PUT /deliverable/<id>?update=<field>` that names `id`, `createdAt`, `updatedAt` or `archivedAt` is refused with `400 "The update query can't name <columns>: the server sets it"`.
+Standard CRUD applies. See [standard endpoints](/guides/standard-endpoints). `PUT /deliverable/<id>` on a deliverable that exists still takes a create body; its stored `identifier` is kept when you leave it out. A `POST` or `PUT` body that sends `createdAt`, `updatedAt` or `archivedAt` has them ignored, not stored and not refused. `PUT /deliverable/<id>?update=<field>` that names `id`, `createdAt`, `updatedAt` or `archivedAt` is refused with `400 "The update query can't name <columns>: the server sets it"`.
 
 <Warning>
   These raw endpoints do not enforce the concept rules. A `step` under an `order`,
@@ -40,7 +40,7 @@ The properties the API returns for a deliverable. A response can carry a few mor
 | ----- | ---- | ----- |
 | `id` | UUID | Unique id. Generated on create unless you supply one. Server-managed. |
 | `organizationId` | UUID | Your organization. Taken from the API key, never from the request body. Read-only. |
-| `identifier` | string | Human-readable id, unique within your organization. Generated for you when you leave it out. |
+| `identifier` | string | Human-readable id, unique within your organization. Generated for you when you leave it out or send only spaces; a typed value is stored trimmed. |
 | `name` | string | Display name. **Required on create.** |
 | `isArchived` | boolean | Archived records are hidden from list results unless you ask for them. Set this to archive or restore the record. Defaults to `false`. |
 | `archivedAt` | date-time \| null | When the record was archived. Set automatically when `isArchived` flips to `true`, and cleared on restore. Server-managed. |
