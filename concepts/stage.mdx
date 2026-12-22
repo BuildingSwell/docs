@@ -369,9 +369,10 @@ permission covers only some rows is refused on any other row with
 of each call.
 
 A `deliverable` read of a stage node needs **Orders** read, or **Routes** read on a
-route's tree, or the request and estimate modules, and **Projects** read and
-**Departments** read, or it answers `403 "No project access"` or
-`403 "No shop access"`. **Routes** doesn't include **Projects** read. The
+route's tree, or the request and estimate modules, and **Departments** read, or it
+answers `403 "No shop access"`. Without **Projects** read, the stages of an order in a
+project are outside the caller's read rows, while the stages of a route or of an order
+with no project stay readable; **Routes** doesn't need **Projects** read. The
 `/concepts/deliverables` calls answer `400 "Deliverable \"<id>\" not found"` for a
 row that is missing or that the caller can't read, and `PATCH /deliverable/{id}`
 answers `403 "Access denied: 'update' not permitted on this deliverable"` for a row

@@ -285,9 +285,11 @@ Branch on `error.code`, not on the message. See
 [response format](/guides/response-format). Besides the refusals in its row, a call
 answers `403` with `missingPermissions` when the caller lacks the permission in its
 row, and `400` with `details` for a body or query of the wrong shape. A call that
-reads a phase as the caller also answers `403 "No project access"` or
-`403 "No shop access"`, with no `missingPermissions`, when the caller has no
-**Projects** read or no **Departments** read. `GET /deliverable/{id}/hierarchy`
+reads a phase as the caller also answers `403 "No shop access"`, with no
+`missingPermissions`, when the caller has no **Departments** read. Without
+**Projects** read, a phase of an order in a project is outside the caller's read
+rows: a list leaves it out and a read of it answers as for any such row, while the
+phases of a route or of an order with no project stay readable. `GET /deliverable/{id}/hierarchy`
 answers `404` for an id that is missing or that the caller can't read.
 `PATCH /deliverable/{id}`, `POST /deliverable/move` and the edits under
 `/concepts/deliverables` answer
@@ -301,15 +303,15 @@ on an order's tree, **Routes** on a route's tree (which also turns on read of
 **Stages** and **Departments**). Under a request or an estimate, read comes from
 **View requests**, or from **Manage estimates** or **View budgets** (either one),
 and writes come from **Review requests** or **Manage estimates**. Every
-`deliverable` read also needs **Projects** read and **Departments** read. Orders,
-View requests, Manage estimates and View budgets include both; Routes doesn't
-include Projects read, so a role that reads a route's phases needs **Projects**
-read too. The calls are mounted with a signed-in person or an API key.
+`deliverable` read also needs **Departments** read, and **Projects** read to see the
+phases of an order in a project. Orders, View requests, Manage estimates and View
+budgets include both; Routes includes **Departments** read, which is all a route's
+phases need. The calls are mounted with a signed-in person or an API key.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
-| Find phases | `GET /deliverable` with `type` `phase` | `deliverable` read (**Orders** or **Routes** read, or the request and estimate modules above), and **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
-| Read the whole tree a phase belongs to | `GET /deliverable/{id}/hierarchy` | `deliverable` read (**Orders** or **Routes** read, or the request and estimate modules above), and **Projects** read and **Departments** read | `404 "Deliverable not found"`; `403 "No project access"`; `403 "No shop access"` |
+| Find phases | `GET /deliverable` with `type` `phase` | `deliverable` read (**Orders** or **Routes** read, or the request and estimate modules above), and **Departments** read, and **Projects** read to see the ones in a project | `403 "No shop access"` |
+| Read the whole tree a phase belongs to | `GET /deliverable/{id}/hierarchy` | `deliverable` read (**Orders** or **Routes** read, or the request and estimate modules above), and **Departments** read, and **Projects** read to see the ones in a project | `404 "Deliverable not found"`; `403 "No shop access"` |
 | Create a phase with the placement checked | `POST /concepts/deliverables` with `type` `phase` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the parent, which the call reads as the caller | `400 "Parent deliverable \"<id>\" not found"` for a parent that is missing or that the caller can't read; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails, joined into one message; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Work under a request or estimate has to keep that request or estimate as its root"`; `400 "This request was canceled and can't be changed"`; `400 "This request was declined and can't be changed"`; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries a `fieldRequest` or `estimate` block; `400 "This route link would create a circular dependency"`; `409 "A resource with these values already exists"` for a taken `identifier`; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types |
 | Create a phase without the checks | `POST /deliverable` with `type` `phase` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate) | `404 "Parent deliverable not found"`; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Work under a request or estimate has to keep that request or estimate as its root"`; `400 "This request was canceled and can't be changed"`; `400 "This request was declined and can't be changed"`; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries a `fieldRequest` or `estimate` block; `400 "This route link would create a circular dependency"`; `409 "A resource with these values already exists"` for a taken `identifier`; `400 "Color must be one of the palette colors"` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids"` when `data.workerIds` isn't `null` or a list of UUIDs |
 | Change a phase's name or `data` with the grammar checked | `PATCH /concepts/deliverables/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the phase, which the call reads as the caller | `400 "Deliverable \"<id>\" not found"`; one `400` whose message joins a `"<field>: <reason>"` for each `data` key that fails; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries a `fieldRequest` or `estimate` block; `400 "Changing stageId on deliverable update is not supported"` and `400 "This stage already has steps, so a Stage Master can't be linked to it"` when `data.stageId` is sent, which the update checks on any type; `400 "This route link would create a circular dependency"` when `data.linkedRouteId` is sent |
@@ -317,7 +319,6 @@ read too. The calls are mounted with a signed-in person or an API key.
 | Preview or make a move | `POST /deliverable/move`; `dryRun` `true` previews it and `dryRun` `false` makes it | `deliverable` update on the phase and on the new parent | `400 "Provide either newParentId or extractToRootOrder, not both"`; `404 "Deliverable to move not found"`; `404 "Destination parent not found"`; `400 "Only order can be filed under a parent as a component; this is a <type>"` when `demoteToComponent` is sent on a phase; `400 "stateToken is required when dryRun is false"`; `400` with the preview's `errors` messages joined; `409 "The hierarchy changed since this move was previewed. Refresh and try again."`; `400 "This move removes <n> dependencies. Confirm removal to proceed."` |
 | Apply a route to a phase | `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the phase; `deliverable` read on the phase and on the route (**Routes** read) | `400 "Deliverable \"<id>\" not found"`; `400 "A route can only be applied to an order, phase, or component (got <type>)"`; `400 "Route \"<id>\" not found"`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
 
-{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
 {/* api-check: code 400 "A canceled or declined request can't be changed, so work can't be moved into or out of it" -- packages/server/src/features/deliverable/methods/intake-placement.ts */}

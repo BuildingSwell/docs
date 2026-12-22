@@ -224,24 +224,23 @@ Branch on `error.code`, not on the message. See
 [response format](/guides/response-format). Besides the refusals in its row, a call
 answers `403` with `missingPermissions` when the caller lacks the permission in its
 row, and `400` with `details` for a body or query of the wrong shape. A read of a
-phase template also answers `403 "No project access"` or `403 "No shop access"`,
-with no `missingPermissions`, when the caller has no **Projects** read or no
-**Departments** read. `GET /deliverable/{id}` answers `404` for an id that is
-missing or that the caller can't read. `PATCH /deliverable/{id}` answers
+phase template also answers `403 "No shop access"`, with no `missingPermissions`,
+when the caller has no **Departments** read. `GET /deliverable/{id}` answers `404`
+for an id that is missing or that the caller can't read. `PATCH /deliverable/{id}` answers
 `403 "Access denied: 'update' not permitted on this deliverable"` for a row
 outside the caller's update permission.
 
 `deliverable` permissions on a phase template come from the **Template Phases**
 module, which also turns on read of **Departments** and **People**. Every
-`deliverable` read also needs **Projects** read and **Departments** read, and
-Template Phases doesn't include Projects read, so a role that reads phase
-templates needs **Projects** read too. The calls are mounted with a signed-in
+`deliverable` read also needs **Departments** read, which Template Phases includes.
+A phase template has no project, so a role that reads phase templates needs no
+**Projects** read. The calls are mounted with a signed-in
 person or an API key.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
-| List phase templates | `GET /deliverable` with `type` `template-phase` | `deliverable` read (**Template Phases** read), and **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
-| Read a phase template | `GET /deliverable/{id}` | `deliverable` read (**Template Phases** read), and **Projects** read and **Departments** read | `404 "No deliverable with that id"`; `403 "No project access"`; `403 "No shop access"` |
+| List phase templates | `GET /deliverable` with `type` `template-phase` | `deliverable` read (**Template Phases** read), and **Departments** read | `403 "No shop access"` |
+| Read a phase template | `GET /deliverable/{id}` | `deliverable` read (**Template Phases** read), and **Departments** read | `404 "No deliverable with that id"`; `403 "No shop access"` |
 | Read how phase templates look | `GET /deliverable/phase-templates/appearance` | `deliverable` read from any module that grants it, such as **Orders** or **Routes**; **Template Phases**, **Projects** and **Departments** are not needed | none of its own |
 | Create a phase template | `POST /deliverable` with `type` `template-phase` | `deliverable` create (**Template Phases** create) | `400 "Color must be one of the palette colors"`; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries a `fieldRequest` or `estimate` block; `404 "Parent deliverable not found"`, `400 "Quantity must be a multiple of the parent's quantity"`, `400 "Work under a request or estimate has to keep that request or estimate as its root"`, `400 "This request was canceled and can't be changed"` and `400 "This request was declined and can't be changed"` for a body that sends a `parentId` or `rootParentId`, which this call doesn't check against the grammar; `400 "This route link would create a circular dependency"`; `409 "A resource with these values already exists"` for a taken `identifier`; `400 "Assigned people must be worker ids"` when `data.workerIds` isn't `null` or a list of UUIDs |
 | Update a phase template | `PATCH /deliverable/{id}` | `deliverable` update (**Template Phases** update) | `400 "Color must be one of the palette colors"`; `400 "Cannot change the type of a deliverable"`; `400 "New quantity must be a multiple of the parent's quantity"` for a template that was given a parent; `400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` and `400 "A canceled or declined request can't be changed, so work can't be moved into or out of it"` for a body that sends a `parentId`; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries a `fieldRequest` or `estimate` block; `400 "Changing stageId on deliverable update is not supported"` and `400 "This stage already has steps, so a Stage Master can't be linked to it"` when `data.stageId` is sent, which this call checks on any type; `400 "This route link would create a circular dependency"`; `409 "A resource with these values already exists"` for a taken `identifier`; `409 FORM_TRIGGER_PROMPT "A form is required for this change"` when `data.dueDate` moves or clears a date already set and a form trigger watches it (send the form); `400 "Assigned people must be worker ids"` when `data.workerIds` isn't `null` or a list of UUIDs |
@@ -254,7 +253,6 @@ person or an API key.
 - [Querying](/guides/querying): the filter syntax for `GET /deliverable`.
 - [Start an order from a route](/guides/start-an-order-from-a-route): make an order from a route with one call.
 
-{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 400 "Color must be one of the palette colors" -- packages/server/src/features/deliverable/hooks/color-checks.ts */}
 {/* api-check: code 400 "Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first." -- packages/server/src/features/deliverable/methods/intake-placement.ts */}

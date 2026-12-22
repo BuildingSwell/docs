@@ -347,15 +347,16 @@ The delivery calls need `delivery` permissions, which **Logistics** grants, and
 "Update, on the delivery" also needs update on that delivery row, and answers
 `403 "Access denied: 'update' not permitted on this delivery"` for a row outside the
 caller's update permission. Reading a group through `/deliverable` is a `deliverable`
-read: it also needs **Projects** read and **Departments** read, or it answers
-`403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both.
+read: it also needs **Departments** read, or it answers `403 "No shop access"`, and
+without **Projects** read a list leaves out the groups in a project and a read of one
+by id answers `404`. The **Orders** module includes both.
 `POST /delivery/{id}/cargo` also checks the pack as a `deliverable` for the caller, and
 answers `404 "Deliverable not found"` for a pack the caller can't reach.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
-| Find the groups | `GET /deliverable` with `type` `group` | `deliverable` read, **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
-| Read one group | `GET /deliverable/{id}` | `deliverable` read, **Projects** read and **Departments** read | `404 "No deliverable with that id"`; `403 "No project access"`; `403 "No shop access"` |
+| Find the groups | `GET /deliverable` with `type` `group` | `deliverable` read and **Departments** read, and **Projects** read to see the ones in a project | `403 "No shop access"` |
+| Read one group | `GET /deliverable/{id}` | `deliverable` read and **Departments** read, and **Projects** read for a group in a project | `404 "No deliverable with that id"`, also for a group in a project the caller can't read; `403 "No shop access"` |
 | Make an outbound or transfer delivery with its group | `POST /delivery/outbound`; `POST /delivery/planned` | `delivery` create (**Logistics** create) | `400 "Planned end must be after planned start"` |
 | Find a group's delivery | `GET /delivery/paired-group/{groupId}` | `delivery` read, row filtered | none of its own |
 | Find which groups have a delivery | `POST /delivery/paired-groups` | `delivery` read, row filtered | none of its own |
@@ -378,7 +379,6 @@ answers `404 "Deliverable not found"` for a pack the caller can't reach.
 - [Deliverable](/resources/deliverable): every field on a group node.
 - [Querying](/guides/querying): the filter syntax for `GET /deliverable`.
 
-{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this delivery" -- packages/server/src/features/delivery/router.ts (deliveryCommand) */}
 {/* api-check: code 400 "This delivery is already <status>" -- packages/server/src/features/delivery/cargo-plan.service.ts */}

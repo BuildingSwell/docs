@@ -411,15 +411,21 @@ a route's tree from **Routes**. A call that reads the order, its parent or a rou
 as you needs that read too: the concepts edit reads the order, and creating from a
 route reads the route and then the new order to answer its context.
 
-Every read of a `deliverable` also needs **Projects** read and **Departments** read,
-or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
-**View requests**, **Manage estimates** and **View budgets** include both;
-**Routes**, **Template Phases** and **Overhead** don't include **Projects** read.
+Every read of a `deliverable` also needs **Departments** read, or it answers
+`403 "No shop access"`, unless the role's `deliverable` read itself names the
+departments. **Projects** read decides which rows in a project the caller sees: a role
+without it reads only the rows that have no project (routes, overheads, phase templates
+and orders with no project), so a list, count or query leaves out every order in a
+project and everything under it, and a read of one of those rows by id answers as for
+any row outside the caller's read rows. **Orders**, **View requests**,
+**Manage estimates** and **View budgets** include both; **Routes**,
+**Template Phases** and **Overhead** include only **Departments** read, which is all
+their rows need.
 
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
-| List, count or read orders | `GET /deliverable`, `POST /deliverable/query`, `GET /deliverable/count`, `GET /deliverable/{id}` | `deliverable` read (**Orders** read, which includes **Projects** and **Departments** read) | `404 "No deliverable with that id"`; `403 "No project access"`; `403 "No shop access"` |
-| Read an order's tree | `GET /deliverable/{id}/hierarchy` | `deliverable` read (**Orders** read, which includes **Projects** and **Departments** read) | `404 "Deliverable not found"`; `403 "No project access"`; `403 "No shop access"` |
+| List, count or read orders | `GET /deliverable`, `POST /deliverable/query`, `GET /deliverable/count`, `GET /deliverable/{id}` | `deliverable` read (**Orders** read, which includes **Projects** and **Departments** read) | `404 "No deliverable with that id"`, also for an order in a project when the caller has no **Projects** read; `403 "No shop access"` |
+| Read an order's tree | `GET /deliverable/{id}/hierarchy` | `deliverable` read (**Orders** read, which includes **Projects** and **Departments** read) | `404 "Deliverable not found"`, also for an order in a project when the caller has no **Projects** read; `403 "No shop access"` |
 | Read an order's standing | `GET /concepts/orders/{id}/context` | `deliverable` read (**Orders** read) | `404 "Deliverable not found"` |
 | Start an order from a route | `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read); **Projects** read | `400 "Route \"<id>\" not found"`; `400 "Deliverable \"<id>\" is not a route"`; `400 "Due date \"<value>\" is not a valid date"`; `409 "A resource with these values already exists"` for a taken `identifier` |
 | Create an order | `POST /concepts/deliverables` with `type` `order` | `deliverable` create (**Orders** create); `deliverable` read on a `parentId` it names, which the call reads as the caller | `400 "Parent deliverable \"<id>\" not found"` when `parentId` names a missing record; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."` when `parentId` names a parent that can't hold it; `400 "<field>: <reason>"` for each `data` key that fails, such as `"projectId: Required"`; `400 "Requests and estimates change status through their own actions, not by editing the record"` when `data` carries `fieldRequest` or `estimate`; `409 "A resource with these values already exists"` for a taken `identifier`; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types |
@@ -433,7 +439,6 @@ or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
 | Restore | `POST /deliverable/restore/batch`, or `PATCH /deliverable/{id}` with `{ "isArchived": false }` | `deliverable` update (**Orders** update) | none of its own |
 | Delete for good | `DELETE /deliverable/{id}` | `deliverable` delete (**Orders** delete) | `400 "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to"`; `400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to"` |
 
-{/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: skip permission `project_v2` update -- archive/batch archives deliverables only, and never edits a project record */}
 {/* api-check: skip permission `item` update -- archive/batch archives deliverables only, and never edits an item */}
