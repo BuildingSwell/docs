@@ -39,7 +39,7 @@ On every write, `name`, `code`, `website` and each address part lose their leadi
 Two live vendors can't share a `name` (compared without regard to case) or a `code` (compared exactly). Archived vendors don't count. A write that would clash is refused:
 
 ```text
-409 "A resource with these values already exists."
+409 "A resource with these values already exists"
 ```
 
 ### A vendor is archived, never deleted
@@ -174,8 +174,8 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_create_vendor` | `POST /vendor` | `vendor` create (**Vendors** or **Materials** module) | `400 "Invalid input"`; `409 "A resource with these values already exists."`; `403 "Action 'create' not allowed on vendor"` |
-| `bswl_update_vendor` | `POST /vendor/query` to find the vendor, then `PATCH /vendor/{id}` | `vendor` read and `vendor` update (**Vendors** or **Materials** module) | `403 "Access denied to vendor"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."`; `400 "Invalid input"`; `404 "Item with id <id> not found for update."`; `409 "A resource with these values already exists."`; `403 "Action 'update' not allowed on vendor"` |
+| `bswl_create_vendor` | `POST /vendor` | `vendor` create (**Vendors** or **Materials** module) | `400 "Invalid input"`; `409 "A resource with these values already exists"`; `403 "Action 'create' not allowed on vendor"` |
+| `bswl_update_vendor` | `POST /vendor/query` to find the vendor, then `PATCH /vendor/{id}` | `vendor` read and `vendor` update (**Vendors** or **Materials** module) | `403 "Access denied to vendor"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."`; `400 "Invalid input"`; `404 "Item with id <id> not found for update."`; `409 "A resource with these values already exists"`; `403 "Action 'update' not allowed on vendor"` |
 
 {/* api-check: skip 404 "Entity with id <id> not found" -- only when the body sets isArchived, which the tool never sends */}
 {/* api-check: skip 400 "String must contain at least 1 character(s)" -- the tool's input trims every text and requires at least 1 character, so the call never sends an empty one */}

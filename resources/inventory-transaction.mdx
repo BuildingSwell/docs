@@ -39,7 +39,7 @@ Quantities use the item’s base unit. `adjust` is a signed delta at the destina
 
 `POST /inventory-transaction` accepts **one object**, with `itemId`, `type`, and `quantity` required. Only `adjust`, `transfer`, and `return` are accepted here. Supply the relevant source/destination location; the posting service resolves and validates the department and updates stock atomically. Transactions cannot be patched, upserted, or deleted through this API.
 
-Any other `type` is refused with `400 "This endpoint only accepts adjust / transfer / return transactions."`, followed for `receipt`, `consume`, `produce` and `ship` by where to post it, such as ` Post a receipt through POST /delivery/:id/receive instead.` A `quantity` of 0 is refused with `400 "The quantity can't be 0."`.
+Any other `type` is refused with `400 "This endpoint only accepts adjust / transfer / return transactions."`, followed for `receipt`, `consume`, `produce` and `ship` by where to post it, such as ` Post a receipt through POST /delivery/:id/receive instead.` A `quantity` of 0 is refused with `400 "The quantity can't be 0"`.
 
 ```json
 { "itemId": "<uuid>", "type": "transfer", "quantity": 10,
@@ -58,11 +58,11 @@ curl -X POST "https://app.buildingswell.com/api/v2/inventory-transaction/stock-c
 ```
 
 ```text
-400 "A count can't be more than 1,000,000,000."
-404 "Material not found."
+400 "A count can't be more than 1,000,000,000"
+404 "Material not found"
 ```
 
-A count below what is reserved posts anyway. The item then shows `overReserved`. `POST /inventory-transaction` with `source` `count` is refused: `400 "Post a count through POST /inventory-transaction/stock-count, which sets on hand to what was counted."`
+A count below what is reserved posts anyway. The item then shows `overReserved`. `POST /inventory-transaction` with `source` `count` is refused: `400 "Post a count through POST /inventory-transaction/stock-count, which sets on hand to what was counted"`
 
 ### Count many materials at once
 
@@ -76,10 +76,10 @@ curl -X POST "https://app.buildingswell.com/api/v2/inventory-transaction/stock-c
 ```
 
 ```text
-400 "Send at least one count."
+400 "Send at least one count"
 400 "A count can apply at most 1,000 materials at once."
-400 "Each material can be counted once per request."
-400 "That location no longer exists."
+400 "Each material can be counted once per request"
+400 "That location no longer exists"
 400 "That location is archived. Restore it or pick another."
 400 "{line}: A count can't be more than 1,000,000,000."
 404 "Line {n}: Material not found."

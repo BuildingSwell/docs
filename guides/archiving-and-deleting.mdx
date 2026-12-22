@@ -151,7 +151,7 @@ if the subtree has any work sessions or QC entries:
 ```json
 {
   "error": {
-    "message": "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to.",
+    "message": "Cannot delete a deliverable that has work sessions and no parent deliverable to re-link them to",
     "code": "VALIDATION"
   }
 }
@@ -174,13 +174,13 @@ you are deleting, and the database is protecting it:
 ```json
 {
   "error": {
-    "message": "A related resource constraint was violated.",
+    "message": "A related resource constraint was violated",
     "code": "FK_VIOLATION"
   }
 }
 ```
 
-The answer is to archive, or to remove the referencing records first. Other `409`s carry their own message: archiving a shift that is a department's default shift answers `409 "This shift is set as the default shift for a department and cannot be archived."`, and deleting an approved QC inspection set answers `409 "This form was approved, so it can't be deleted."` (a set with approval signatures: `409 "This form carries approval signatures, so it can't be deleted."`).
+The answer is to archive, or to remove the referencing records first. Other `409`s carry their own message: archiving a shift that is a department's default shift answers `409 "This shift is set as the default shift for a department and cannot be archived"`, and deleting an approved QC inspection set answers `409 "This form was approved, so it can't be deleted"` (a set with approval signatures: `409 "This form carries approval signatures, so it can't be deleted"`).
 
 ## Picking between them
 

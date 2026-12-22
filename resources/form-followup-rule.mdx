@@ -65,7 +65,7 @@ Each time a form on the source template is finished while **Scheduled forms** is
 A save that lands on another rule's pair is refused too.
 
 ```text
-409 "This template already has a follow-up rule for that target."
+409 "This template already has a follow-up rule for that target"
 ```
 
 ### A rule needs two readable templates that aren't archived
@@ -73,9 +73,9 @@ A save that lands on another rule's pair is refused too.
 Saving a rule needs both templates readable by the saver and neither archived. The target also needs a live version.
 
 ```text
-400 "You do not have access to the selected template."
+400 "You do not have access to the selected template"
 400 "That template is archived. Restore it, or pick another template."
-400 "Selected QC template must have a live version."
+400 "Selected QC template must have a live version"
 ```
 
 ### The follow-up copies the source's filing
@@ -157,9 +157,9 @@ Every row also needs **Scheduled forms** on: otherwise `403 "Scheduled forms is 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | List, read, count, query or group rules | `GET /form-followup-rules`, `GET /form-followup-rules/<id>`, `GET /form-followup-rules/count`, `POST /form-followup-rules/count`, `POST /form-followup-rules/query`, `POST /form-followup-rules/group-and-count` | **Form Follow-ups** (`form_followup_rule` read) | `403 "Scheduled forms is not enabled for this organization."`; `403 "Access denied to form_followup_rule"`; `404 "No form_followup_rule with that id."` for an id that doesn't exist or the caller can't read |
-| Save a rule | `POST /form-followup-rules` | **Form Follow-ups** (`form_followup_rule` create) | `400 "A form can't be its own follow-up."`, `409 "This template already has a follow-up rule for that target."`, `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "Selected QC template must have a live version."`, `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'create' not allowed on form_followup_rule"` with no create, `403 "Cannot create: data does not satisfy create permissions for form_followup_rule"` for a row your role's create filter doesn't allow |
-| Replace a rule | `PUT /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` update, and `form_followup_rule` read, because the call reads the rule first) | `404 "Follow-up rule not found."` for an id that doesn't exist or that your role's read rows don't reach, `403 "Access denied to form_followup_rule"` for a role with no read, `403 "Action 'update' not allowed on form_followup_rule"` with no update, `403 "Access denied: 'update' not permitted on this form_followup_rule"` for a rule your role's row filters don't reach, `400 "A form can't be its own follow-up."`, `400 "You do not have access to the selected template."`, `400 "That template is archived. Restore it, or pick another template."`, `400 "Selected QC template must have a live version."` and `409 "This template already has a follow-up rule for that target."` when another rule has the same source and target |
-| Delete a rule | `DELETE /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` delete) | `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'delete' not allowed on form_followup_rule"` with no delete, `403 "Access denied: 'delete' not permitted on this form_followup_rule"` for a rule your role's row filters don't reach, `404 "Resource not found."` for an id that doesn't exist, only when your role's delete has no row filter (with one, an id outside the rows, missing or not, answers the delete 403 above) |
+| Save a rule | `POST /form-followup-rules` | **Form Follow-ups** (`form_followup_rule` create) | `400 "A form can't be its own follow-up."`, `409 "This template already has a follow-up rule for that target"`, `400 "You do not have access to the selected template"`, `400 "That template is archived. Restore it, or pick another template."`, `400 "Selected QC template must have a live version"`, `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'create' not allowed on form_followup_rule"` with no create, `403 "Cannot create: data does not satisfy create permissions for form_followup_rule"` for a row your role's create filter doesn't allow |
+| Replace a rule | `PUT /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` update, and `form_followup_rule` read, because the call reads the rule first) | `404 "Follow-up rule not found"` for an id that doesn't exist or that your role's read rows don't reach, `403 "Access denied to form_followup_rule"` for a role with no read, `403 "Action 'update' not allowed on form_followup_rule"` with no update, `403 "Access denied: 'update' not permitted on this form_followup_rule"` for a rule your role's row filters don't reach, `400 "A form can't be its own follow-up."`, `400 "You do not have access to the selected template"`, `400 "That template is archived. Restore it, or pick another template."`, `400 "Selected QC template must have a live version"` and `409 "This template already has a follow-up rule for that target"` when another rule has the same source and target |
+| Delete a rule | `DELETE /form-followup-rules/<id>` | **Form Follow-ups** (`form_followup_rule` delete) | `403 "Scheduled forms is not enabled for this organization."`, `403 "Action 'delete' not allowed on form_followup_rule"` with no delete, `403 "Access denied: 'delete' not permitted on this form_followup_rule"` for a rule your role's row filters don't reach, `404 "Resource not found"` for an id that doesn't exist, only when your role's delete has no row filter (with one, an id outside the rows, missing or not, answers the delete 403 above) |
 
 {/* api-check: code 404 "No form_followup_rule with that id." -- packages/server/src/platform/api/factory/index.ts */}
 {/* api-check: code 403 "Access denied to form_followup_rule" -- packages/server/src/core/model/index.ts */}
