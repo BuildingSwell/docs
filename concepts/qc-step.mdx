@@ -56,12 +56,14 @@ a phase, a component or another stage.
 ### The concepts API requires a QC form
 
 `POST /concepts/deliverables` with `type` `qcstep` refuses a body whose `data` has no
-`qcTemplateId` with `400 "qcTemplateId: Required"`, and one whose `qcTemplateId` is an
-empty string with `400 "qcTemplateId: QC step requires a qcTemplateId."`. Send it inside
-`data`, never at the top of the body.
+`qcTemplateId`, or one whose `qcTemplateId` is `null` or an empty string, with
+`400 "qcTemplateId: QC step requires a qcTemplateId."`. Send it inside `data`, never at
+the top of the body.
 
-The call checks only that `qcTemplateId` is a string that isn't empty. It doesn't check
-that the value is a UUID or names a QC form, so a wrong id is stored as sent.
+The call also checks the value. A `qcTemplateId` that isn't a UUID is refused with a
+`400` for its shape, and one that names no QC template of the company, or an archived
+one, with `400 "QC template \"<id>\" not found"`. `PATCH /concepts/deliverables/{id}`
+makes the same check when its `data` carries a `qcTemplateId`.
 
 - `POST /deliverable` and `PATCH /deliverable/{id}` don't check for a QC form: a QC step written there can have none.
 - A QC step with no QC form pairs, on a route apply, only with the node it was copied from. The one exception is an order built before nodes recorded where they were copied from: there, a re-apply also pairs a QC step with no form with a route QC step of exactly the same name that has no form either.
@@ -72,7 +74,7 @@ A route applies to an order, a phase or a component. On a QC step, `originTempla
 names a QC step, which marks a duplicate, never a route.
 
 - `POST /deliverable` and `PATCH /deliverable/{id}` refuse an `originTemplateId` that isn't a node of the same type with `400 "Cannot apply a Route to a deliverable of type \"qcstep\""`. `POST /concepts/deliverables` refuses it the same way when its body sends one.
-- `POST /concepts/deliverables/{id}/apply-route` refuses a QC step with `400 "A route can only be applied to an order, phase, or component (got qcstep)."`, and `POST /deliverable/{id}/route-apply` with `400 "A route can only be applied to an order, phase, or component."`.
+- `POST /concepts/deliverables/{id}/apply-route` refuses a QC step with `400 "A route can only be applied to an order, phase, or component (got qcstep)."`, and `POST /deliverable/{id}/route-apply` with `400 "A route can only be applied to an order, phase, or component"`.
 - A route apply still copies a route's QC steps onto the order, under the stages it adds. That is the route's apply, not a route on the QC step.
 
 ### A route apply pairs QC steps by their QC form
@@ -205,7 +207,7 @@ estimates and View budgets include both; **Routes** doesn't include **Projects**
 read. `PATCH /deliverable/{id}` and `POST /deliverable/move` answer
 `403 "Access denied: 'update' not permitted on this deliverable"` for a row outside
 the caller's update permission, and the `/concepts/deliverables` calls answer
-`400 "Deliverable \"<id>\" not found."` for a row that is missing or that the caller
+`400 "Deliverable \"<id>\" not found"` for a row that is missing or that the caller
 can't read. Reading a QC form needs `qc_template_version` read, which **Form
 Templates**, **Form Entries**, **Form Triggers**, **Form Schedules**, **Form
 Follow-ups**, **Orders**, **View requests**, **Manage estimates** and **View budgets**
@@ -214,39 +216,39 @@ grant.
 | What you want | Call | Permission | Refused with |
 | ------------- | ---- | ---------- | ------------ |
 | Find the QC steps in your trees | `GET /deliverable` with `type` `qcstep` | `deliverable` read (**Orders** or **Routes** read, or the request and estimate modules above), and **Projects** read and **Departments** read | `403 "No project access"`; `403 "No shop access"` |
-| Add a QC step under a stage with the placement and form checked | `POST /concepts/deliverables` with `type` `qcstep` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the parent, which the call reads as the caller | `400 "Parent deliverable \"<id>\" not found."`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails, among them `qcTemplateId: Required` with no `qcTemplateId` and `qcTemplateId: QC step requires a qcTemplateId.` with an empty one; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""` when the body sends an `originTemplateId` that isn't a QC step; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types |
-| Add a QC step without the checks | `POST /deliverable` with `type` `qcstep` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate) | `404 "Parent deliverable not found"`; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work under a request or estimate has to keep that request or estimate as its root."`; `400 "This request was canceled and can't be changed."`; `400 "This request was declined and can't be changed."`; `409 "A resource with these values already exists."`; `400 "Color must be one of the palette colors."` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids."` when `data.workerIds` isn't `null` or a list of UUIDs |
-| Change a QC step's fields or archive it | `PATCH /deliverable/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate) | `400 "Cannot change the type of a deliverable"`; `400 "New quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Color must be one of the palette colors."` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids."` when `data.workerIds` isn't `null` or a list of UUIDs |
-| Change a QC step's name or `data` with the grammar checked | `PATCH /concepts/deliverables/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the QC step, which the call reads as the caller | `400 "Deliverable \"<id>\" not found."`; one `400` whose message joins a `"<field>: <reason>"` for each `data` key that fails |
+| Add a QC step under a stage with the placement and form checked | `POST /concepts/deliverables` with `type` `qcstep` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the parent, which the call reads as the caller | `400 "Parent deliverable \"<id>\" not found"`; `400 "<Type> cannot be placed under <Parent>. <Parent> may contain: <types>."`; `400 "<Type> cannot be a root; it must be placed under one of: <types>."`; `400 "<field>: <reason>"` for each `data` key that fails, among them `qcTemplateId: QC step requires a qcTemplateId.` with none, `null` or an empty one; `400 "QC template \"<id>\" not found"` when `qcTemplateId` names no live QC template of the company; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""` when the body sends an `originTemplateId` that isn't a QC step; `400 "Unknown parent concept type \"<type>\"."` when `parentId` names a record whose type isn't one of the concept types |
+| Add a QC step without the checks | `POST /deliverable` with `type` `qcstep` | `deliverable` create (**Orders** create, **Routes** create on a route, **Review requests** or **Manage estimates** under a request or estimate) | `404 "Parent deliverable not found"`; `400 "Quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Work under a request or estimate has to keep that request or estimate as its root"`; `400 "This request was canceled and can't be changed"`; `400 "This request was declined and can't be changed"`; `409 "A resource with these values already exists"`; `400 "Color must be one of the palette colors"` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids"` when `data.workerIds` isn't `null` or a list of UUIDs |
+| Change a QC step's fields or archive it | `PATCH /deliverable/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate) | `400 "Cannot change the type of a deliverable"`; `400 "New quantity must be a multiple of the parent's quantity"`; `400 "Cannot apply a Route to a deliverable of type \"<type>\""`; `400 "Color must be one of the palette colors"` when `data.color` isn't `null` or one of the palette colors; `400 "Assigned people must be worker ids"` when `data.workerIds` isn't `null` or a list of UUIDs |
+| Change a QC step's name or `data` with the grammar checked | `PATCH /concepts/deliverables/{id}` | `deliverable` update (**Orders** update, **Routes** update on a route, **Review requests** or **Manage estimates** under a request or estimate), and `deliverable` read on the QC step, which the call reads as the caller | `400 "Deliverable \"<id>\" not found"`; one `400` whose message joins a `"<field>: <reason>"` for each `data` key that fails; `400 "QC template \"<id>\" not found"` when `data.qcTemplateId` names no live QC template of the company |
 | Preview or make a move | `POST /deliverable/move`; `dryRun` `true` previews it and `dryRun` `false` makes it | `deliverable` update on the QC step and on the new parent | `400 "Provide either newParentId or extractToRootOrder, not both"`; `404 "Deliverable to move not found"`; `404 "Destination parent not found"`; `400 "stateToken is required when dryRun is false"`; `400` with the preview's `errors` messages joined |
-| Apply a route to a QC step | `POST /concepts/deliverables/{id}/apply-route`; `POST /deliverable/{id}/route-apply` | `deliverable` update on the QC step | `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "A route can only be applied to an order, phase, or component."` |
+| Apply a route to a QC step | `POST /concepts/deliverables/{id}/apply-route`; `POST /deliverable/{id}/route-apply` | `deliverable` update on the QC step | `400 "A route can only be applied to an order, phase, or component (got <type>)"`; `400 "A route can only be applied to an order, phase, or component"` |
 | Finish a stage that holds a required QC step | `POST /deliverable/root/{rootId}/progress/{id}` | `deliverable` update on `{id}` | `400 "This stage can't be completed yet. The required QC form \"<name>\" hasn't been started."`; `400 "set-percentage is not allowed on QC steps"` |
 
 {/* api-check: skip 400 "An order cannot be reparented as-is. Pass demoteToComponent to file it under a parent as a component." -- only an order is filed under a parent as a component, and the node here is a qcstep */}
-{/* api-check: skip 400 "Only order can be filed under a parent as a component; this is a <type>." -- only a move with `demoteToComponent` meets it, and a qcstep is never demoted */}
+{/* api-check: skip 400 "Only order can be filed under a parent as a component; this is a <type>" -- only a move with `demoteToComponent` meets it, and a qcstep is never demoted */}
 {/* api-check: skip permission `deliverable` create -- only an extract to a root order needs it, and a qcstep is not extracted */}
-{/* api-check: skip 400 "Route \"<id>\" not found." -- a qcstep is refused as a target before the route is read */}
+{/* api-check: skip 400 "Route \"<id>\" not found" -- a qcstep is refused as a target before the route is read */}
 {/* api-check: skip 409 "This changed after the preview. Preview it again before applying." -- a qcstep is refused as a target before any preview is compared */}
-{/* api-check: skip 400 "This item has no route to apply." -- a qcstep is refused as a target before the item's route is read */}
-{/* api-check: skip 400 "A mode is required for the detail." -- a qcstep is refused as a target before the mode is read */}
+{/* api-check: skip 400 "This item has no route to apply" -- a qcstep is refused as a target before the item's route is read */}
+{/* api-check: skip 400 "A mode is required for the detail" -- a qcstep is refused as a target before the mode is read */}
 {/* api-check: skip 400 "Changing stageId on deliverable update is not supported" -- only a stage node's `data.stageId` meets it, and these calls edit a QC step */}
-{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- only a stage node meets it, and these calls edit a QC step */}
+{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it" -- only a stage node meets it, and these calls edit a QC step */}
 {/* api-check: code 403 "No project access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
-{/* api-check: skip 400 "Unknown concept type \"<type>\"." -- these calls send `type` `qcstep`, which is always known */}
-{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- only a component on a route that orders use is refused this way, and these calls edit a QC step */}
-{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record." -- only a `data` carrying a `fieldRequest` or `estimate` block is refused this way, and a QC step's calls send none */}
+{/* api-check: skip 400 "Unknown concept type \"<type>\"" -- these calls send `type` `qcstep`, which is always known */}
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow" -- only a component on a route that orders use is refused this way, and these calls edit a QC step */}
+{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record" -- only a `data` carrying a `fieldRequest` or `estimate` block is refused this way, and a QC step's calls send none */}
 {/* api-check: skip 400 "This route link would create a circular dependency" -- only a `data.linkedRouteId` is checked this way, and a QC step takes no route */}
-{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here." -- only a route change meets materials, and a QC step takes no route */}
-{/* api-check: skip 409 "A form is required for this change." -- only a change to `data.dueDate` meets a form trigger, and the calls here send none */}
-{/* api-check: skip 400 "Stage Master \"<id>\" not found." -- the concepts calls check a Stage Master only on a node of type stage */}
-{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here" -- only a route change meets materials, and a QC step takes no route */}
+{/* api-check: skip 409 "A form is required for this change" -- only a change to `data.dueDate` meets a form trigger, and the calls here send none */}
+{/* api-check: skip 400 "Stage Master \"<id>\" not found" -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)" -- the concepts calls check a Stage Master only on a node of type stage */}
 {/* api-check: skip 400 "A stage must link a Stage Master. Provide data.stageId, or set a department (data.shopId here or on an ancestor) so a Stage Master can be resolved/created." -- the concepts create resolves a Stage Master only for type stage */}
 {/* api-check: skip permission `stage` create -- only a stage create makes a Stage Master, and these calls create a QC step */}
-{/* api-check: skip 400 "Requests are created from their form." -- only a create with `type` `field_request` is refused this way, and this call sends `type` `qcstep` */}
-{/* api-check: skip 400 "Create estimates from the Estimates hub." -- only a create with `type` `estimate` is refused this way, and this call sends `type` `qcstep` */}
+{/* api-check: skip 400 "Requests are created from their form" -- only a create with `type` `field_request` is refused this way, and this call sends `type` `qcstep` */}
+{/* api-check: skip 400 "Create estimates from the Estimates hub" -- only a create with `type` `estimate` is refused this way, and this call sends `type` `qcstep` */}
 {/* api-check: skip permission `stage` read -- only a stage node's create, or an update of a stage node's `data.stageId`, reads a Stage Master, and these calls create and edit a QC step */}
-{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects." -- only an order root is checked for purchase orders when its `data.projectId` changes */}
+{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects" -- only an order root is checked for purchase orders when its `data.projectId` changes */}
 
 ## Related
 

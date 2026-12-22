@@ -46,9 +46,9 @@ A create and an update also take `leadIds`, a list of member ids. They are never
 A team can only be created in, moved to, or restored into a live department.
 
 ```text
-400 "Can't add a team to an archived department."
-400 "Can't move a team into an archived department."
-400 "Can't restore a team that belongs to an archived shop."
+400 "Can't add a team to an archived department"
+400 "Can't move a team into an archived department"
+400 "Can't restore a team that belongs to an archived shop"
 ```
 
 ### A team's name is unique across the organization
@@ -56,7 +56,7 @@ A team can only be created in, moved to, or restored into a live department.
 Team names are unique in the organization, without regard to capital letters, archived teams included, whichever department they belong to. Renaming a team to its own name is allowed.
 
 ```text
-409 "A team with name <name> already exists."
+409 "A team with name <name> already exists"
 ```
 
 ### An archived team is read-only
@@ -64,7 +64,7 @@ Team names are unique in the organization, without regard to capital letters, ar
 An archived team refuses every update except one that restores it. Archiving adds ` - (archived <time>)` to the name, with the time as milliseconds since 1970, and detaches every worker from the team. Restoring removes the suffix and uses that name when it is free, otherwise `<name> (1)`, `<name> (2)` and so on. Restoring does not bring the workers back.
 
 ```text
-400 "Can't update an archived team."
+400 "Can't update an archived team"
 ```
 
 ### A stage has at most one team
@@ -76,7 +76,7 @@ Giving a team a `stageId` takes the stage from any other team that holds it, and
 `leadIds` left out keeps the leads. An empty list clears them. A list becomes the leads exactly: those no longer named are removed, new ones added, and one that stays is untouched. A person named twice counts once. Every id must belong to a member of the organization, including pending and deactivated members.
 
 ```text
-400 "Can't set a lead who is not a member of this organization."
+400 "Can't set a lead who is not a member of this organization"
 ```
 
 ### Teams are written one at a time
@@ -84,9 +84,9 @@ Giving a team a `stageId` takes the stage from any other team that holds it, and
 `POST /team` takes one team. Bulk updates and upserts are refused, because they would skip the leads, and no call deletes many. Team leads have no write calls: you change them with `leadIds`.
 
 ```text
-405 "Teams are written one at a time."
-403 "Not allowed to delete many records."
-405 "Team leads are listed, not read by id."
+405 "Teams are written one at a time"
+403 "Not allowed to delete many records"
+405 "Team leads are listed, not read by id"
 ```
 
 ## Common tasks
@@ -198,15 +198,15 @@ Reading teams needs `team` read, which **Teams**, **Build** and **People** grant
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
-| List, count, query or group teams | `GET /team`, `POST /team/query`, `GET /team/count`, `POST /team/count`, `POST /team/group-and-count` | `team` read (**Teams**, **Build** or **People**) | `403 "Access denied to team"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
+| List, count, query or group teams | `GET /team`, `POST /team/query`, `GET /team/count`, `POST /team/count`, `POST /team/group-and-count` | `team` read (**Teams**, **Build** or **People**) | `403 "Access denied to team"`; `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` |
 | Read one team | `GET /team/<id>` | `team` read (**Teams**, **Build** or **People**) | `404 "No team with that id."`, also for an archived team; `403 "Access denied to team"`; `400 "Invalid uuid"` |
-| List, count, query or group team leads | `GET /team-lead`, `POST /team-lead/query`, `GET /team-lead/count`, `POST /team-lead/count`, `POST /team-lead/group-and-count` | `team_lead` read | `403 "Access denied to team_lead"`; `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` |
-| Read one team lead | `GET /team-lead/<id>` | Signed in | `405 "Team leads are listed, not read by id."` |
-| Add a team | `POST /team` | **Teams** (`team` create), and `team_lead` create when `leadIds` names anyone | `400 "Can't add a team to an archived department."`; `400 "Can't set a lead who is not a member of this organization."`; `409 "A team with name <name> already exists."`; `403 "Action 'create' not allowed on team"`; `403 "Action 'create' not allowed on team_lead"` when `leadIds` names anyone |
-| Change, archive or restore a team | `PATCH /team/<id>` | **Teams** (`team` update, and `team` delete as well when the body sets `isArchived` true), `team_lead` create to add a lead and `team_lead` delete to remove one | `400 "Can't update an archived team."`; `400 "Can't move a team into an archived department."`; `400 "Can't restore a team that belongs to an archived shop."`; `400 "Can't set a lead who is not a member of this organization."`; `409 "A team with name <name> already exists."`; `404 "Entity with id <id> not found"` when the body has `isArchived`, otherwise `404 "Team with id <id> not found"`; `403 "Action 'create' not allowed on team_lead"` when `leadIds` adds a lead; `403 "Action 'delete' not allowed on team_lead"` when `leadIds` removes one; `403 "Action 'update' not allowed on team"`; `403 "Action 'delete' not allowed on team"`; `403 "Access denied: 'update' not permitted on this team"` and `403 "Access denied: 'delete' not permitted on this team"` when your role reaches only some teams and this one is not among them |
-| Archive a team | `DELETE /team/<id>` | **Teams** (`team` update and `team` delete) | `400 "Can't update an archived team."` for a team already archived; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on team"`; `403 "Action 'delete' not allowed on team"`; `403 "Access denied: 'update' not permitted on this team"` and `403 "Access denied: 'delete' not permitted on this team"` for a team outside your role's teams |
-| Delete many teams | `DELETE /team/bulk` | Signed in | `403 "Not allowed to delete many records."` for every caller |
-| Update, upsert or write many | `PATCH /team/bulk`, `PUT /team/bulk`, `PUT /team/<id>` | Signed in | `405 "Teams are written one at a time."` |
+| List, count, query or group team leads | `GET /team-lead`, `POST /team-lead/query`, `GET /team-lead/count`, `POST /team-lead/count`, `POST /team-lead/group-and-count` | `team_lead` read | `403 "Access denied to team_lead"`; `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` |
+| Read one team lead | `GET /team-lead/<id>` | Signed in | `405 "Team leads are listed, not read by id"` |
+| Add a team | `POST /team` | **Teams** (`team` create), and `team_lead` create when `leadIds` names anyone | `400 "Can't add a team to an archived department"`; `400 "Can't set a lead who is not a member of this organization"`; `409 "A team with name <name> already exists"`; `403 "Action 'create' not allowed on team"`; `403 "Action 'create' not allowed on team_lead"` when `leadIds` names anyone |
+| Change, archive or restore a team | `PATCH /team/<id>` | **Teams** (`team` update, and `team` delete as well when the body sets `isArchived` true), `team_lead` create to add a lead and `team_lead` delete to remove one | `400 "Can't update an archived team"`; `400 "Can't move a team into an archived department"`; `400 "Can't restore a team that belongs to an archived shop"`; `400 "Can't set a lead who is not a member of this organization"`; `409 "A team with name <name> already exists"`; `404 "Entity with id <id> not found"` when the body has `isArchived`, otherwise `404 "Team with id <id> not found"`; `403 "Action 'create' not allowed on team_lead"` when `leadIds` adds a lead; `403 "Action 'delete' not allowed on team_lead"` when `leadIds` removes one; `403 "Action 'update' not allowed on team"`; `403 "Action 'delete' not allowed on team"`; `403 "Access denied: 'update' not permitted on this team"` and `403 "Access denied: 'delete' not permitted on this team"` when your role reaches only some teams and this one is not among them |
+| Archive a team | `DELETE /team/<id>` | **Teams** (`team` update and `team` delete) | `400 "Can't update an archived team"` for a team already archived; `404 "Entity with id <id> not found"`; `403 "Action 'update' not allowed on team"`; `403 "Action 'delete' not allowed on team"`; `403 "Access denied: 'update' not permitted on this team"` and `403 "Access denied: 'delete' not permitted on this team"` for a team outside your role's teams |
+| Delete many teams | `DELETE /team/bulk` | Signed in | `403 "Not allowed to delete many records"` for every caller |
+| Update, upsert or write many | `PATCH /team/bulk`, `PUT /team/bulk`, `PUT /team/<id>` | Signed in | `405 "Teams are written one at a time"` |
 
 ## Related
 
@@ -218,14 +218,14 @@ Reading teams needs `team` read, which **Teams**, **Build** and **People** grant
 - [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.
 
 {/* api-check: skip 403 "Access denied to <subject>" -- the page gives it with the subject filled in: 403 "Access denied to team" and 403 "Access denied to team_lead" */}
-{/* api-check: skip 404 "No <subject> with that id." -- the page gives it with the subject filled in: 404 "No team with that id." */}
-{/* api-check: skip 405 "Worker shifts are listed, not read by id." -- the call is GET /team-lead/<id>, which answers the team lead message; the worker shift message belongs to GET /worker-shift/<id> on the Shifts page */}
+{/* api-check: skip 404 "No <subject> with that id" -- the page gives it with the subject filled in: 404 "No team with that id." */}
+{/* api-check: skip 405 "Worker shifts are listed, not read by id" -- the call is GET /team-lead/<id>, which answers the team lead message; the worker shift message belongs to GET /worker-shift/<id> on the Shifts page */}
 {/* api-check: code 404 "No team with that id." -- packages/server/src/platform/api/factory/index.ts */}
 {/* api-check: code 403 "Access denied to team" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied to team_lead" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this team" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'delete' not permitted on this team" -- packages/server/src/core/model/index.ts */}
-{/* api-check: skip 404 "Item with id <id> not found for update." -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Team with id <id> not found", as the row says */}
+{/* api-check: skip 404 "Item with id <id> not found for update" -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Team with id <id> not found", as the row says */}
 {/* api-check: code 403 "Action 'update' not allowed on team" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Action 'create' not allowed on team_lead" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Action 'delete' not allowed on team_lead" -- packages/server/src/core/model/index.ts */}

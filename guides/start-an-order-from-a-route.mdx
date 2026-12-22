@@ -92,13 +92,9 @@ What the order gets:
 - A link back to the route in `originTemplateId`, which a later apply uses.
 
 The call answers `201` with the order's context, in the shape
-`GET /concepts/orders/<orderId>/context` answers. The 201 body is read the moment the
-order is made, usually before BuildingSwell has worked out the values that come from
-the order's computed fields. So in it `dueDate` can be `null` even when you sent one,
-the order can lack `project`, `departmentId` and `assignedWorkers`, `risk` can be
-`no-risk`, and the rollup's `late`, `atRisk`, `overdue`, `currentPhases` and
-`currentStages`, and `blocked`, can be empty. Read `GET /concepts/orders/<orderId>/context` a moment later for those
-values.
+`GET /concepts/orders/<orderId>/context` answers. The 201 body is worked out
+when the order is made, so its `dueDate`, `project`, `risk` and the rollup's counts
+are already set.
 This is what that read answers for an order started from the route "Electrical rack"
 on main, shortened:
 
@@ -140,13 +136,6 @@ Your new order has not started, so once the context is worked out its `status`,
 `progressPercent` and `risk` read as a fresh order's. That example is an older order with work on it, so `blocked` is left empty
 there. [Order](/concepts/order#read-where-an-order-stands) explains every field.
 
-<Warning>
-  The order is made before the context is read. If your key can create orders but can't
-  read them, the order exists and the call answers `404 "Deliverable not found"`. Don't
-  send the call again: that makes a second order. Find the new one with
-  `GET /deliverable` instead.
-</Warning>
-
 ## Step 4: apply the route again later
 
 The order remembers its route. When the route changes, preview what applying it again
@@ -180,16 +169,16 @@ shows the answers.
 | `GET /deliverable/routes/catalog` | `deliverable` read, any module | none of its own |
 | `GET /project` | `project_v2` read (**Projects** read) | none of its own |
 | `GET /concepts/routes/{id}` | `deliverable` read on the route (**Routes** read); **Projects** read | `404 "Deliverable not found"` |
-| `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read) and on the new order (**Orders** read); **Projects** read | `400 "Route \"<id>\" not found."`; `400 "Deliverable \"<id>\" is not a route."`; `400 "Due date \"<value>\" is not a valid date."`; `409 "A resource with these values already exists."` for a taken `identifier` |
+| `POST /concepts/orders/from-route` | `deliverable` create (**Orders** create); `deliverable` read on the route (**Routes** read); **Projects** read | `400 "Route \"<id>\" not found"`; `400 "Deliverable \"<id>\" is not a route"`; `400 "Due date \"<value>\" is not a valid date"`; `409 "A resource with these values already exists"` for a taken `identifier` |
 | `GET /concepts/orders/{id}/context` | `deliverable` read (**Orders** read) | `404 "Deliverable not found"` |
-| `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the order (**Orders** update) and read on it (**Orders** read) | `403 "Action 'update' not allowed on deliverable"`; `403 "Access denied: 'update' not permitted on this deliverable"` for a node outside the caller's update permission, and for an id that doesn't exist when that permission is limited to some rows; `400 "Deliverable \"<id>\" not found."`; `400 "Deliverable \"<id>\" has no route to apply."`; `400 "\"<routeId>\" is not a route."` and `404 "Deliverable not found"` for a `routeId` on a node that has a route |
-| `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the order (**Orders** update); `deliverable` read on the order (**Orders** read) and on the route (**Routes** read); **Projects** read | `400 "Deliverable \"<id>\" not found."`; `400 "A route can only be applied to an order, phase, or component (got <type>)."`; `400 "Route \"<id>\" not found."`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
+| `GET /concepts/deliverables/{id}/apply-route/plan?routeId=` | `deliverable` update on the order (**Orders** update) and read on it (**Orders** read) | `403 "Action 'update' not allowed on deliverable"`; `403 "Access denied: 'update' not permitted on this deliverable"` for a node outside the caller's update permission, and for an id that doesn't exist when that permission is limited to some rows; `400 "Deliverable \"<id>\" not found"`; `400 "Deliverable \"<id>\" has no route to apply"`; `400 "\"<routeId>\" is not a route"` and `404 "Deliverable not found"` for a `routeId` on a node that has a route |
+| `POST /concepts/deliverables/{id}/apply-route` | `deliverable` update on the order (**Orders** update); `deliverable` read on the order (**Orders** read) and on the route (**Routes** read); **Projects** read | `400 "Deliverable \"<id>\" not found"`; `400 "A route can only be applied to an order, phase, or component (got <type>)"`; `400 "Route \"<id>\" not found"`; `409 "This changed after the preview. Preview it again before applying."`; `400 "This route link would create a circular dependency"` |
 
 A body that fails its types, such as a `projectId` that isn't a uuid or a `quantity` of 0,
 is refused with `400`. Every `deliverable` read also needs **Projects** read and
 **Departments** read: without them the call answers `403 "No project access"` or
 `403 "No shop access"`. A route the caller can't read answers
-`400 "Route \"<id>\" not found."`. The plan checks update on the order first, so an
+`400 "Route \"<id>\" not found"`. The plan checks update on the order first, so an
 order outside the caller's scope answers
 `403 "Access denied: 'update' not permitted on this deliverable"` there.
 

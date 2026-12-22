@@ -56,7 +56,7 @@ stage (type stage)
 
 The live steps of a stage are one chain: one first step, each step followed by one other, one last. No write names a position. The server keeps the chain.
 
-- Creating a step puts it last.
+- Creating a step puts it last, and the `PATCH` answers the step with its new `nextStepId`.
 - Archiving a step takes it out and closes the gap. Restoring it, by `PATCH` with `isArchived` false, puts it last.
 - A step moves only through `POST /stage-step/<stepId>/move`.
 - Writes on one stage's chain run one at a time. When the chain still isn't one chain after a write, the write is refused.
@@ -70,7 +70,7 @@ The live steps of a stage are one chain: one first step, each step followed by o
 A `PATCH /stage-step/<stepId>` that carries `nextStepId` is refused. `POST /stage-step` takes `stageId`, `name`, `cycleTimeSec`, `workerCount`, `parameterId`, `parameterValue` and the base fields `id`, `createdAt` and `updatedAt`: `nextStepId`, `isArchived` and any unknown field are a `400`. Both calls leave the order alone.
 
 ```text
-400 "Step order must be updated separately."
+400 "Step order must be updated separately"
 ```
 
 The text above is the `PATCH` refusal only.
@@ -80,10 +80,10 @@ The text above is the `PATCH` refusal only.
 `POST /stage-step/<stepId>/move` with `{ "nextStepId": "<otherStepId>" }` puts the step right before that step, or last when `nextStepId` is `null`. The call answers the stage's live steps in their new order, those you can read.
 
 ```text
-400 "Step can't point to itself."
-400 "An archived step can't be moved."
-400 "A step can only move before a live step of the same stage."
-404 "Stage step does not exist."
+400 "Step can't point to itself"
+400 "An archived step can't be moved"
+400 "A step can only move before a live step of the same stage"
+404 "Stage step does not exist"
 ```
 
 ### A step stays in its stage
@@ -95,7 +95,7 @@ A step is created in one stage. The update body has no `stageId`, so a step neve
 `DELETE /stage-step/<stepId>` archives the step, as `PATCH` with `isArchived` true does. Steps are written one at a time: `PUT /stage-step/<stepId>` and the `/stage-step/bulk` calls answer `405`.
 
 ```text
-405 "Steps are written one at a time."
+405 "Steps are written one at a time"
 ```
 
 ### A step's name is unique in its stage
@@ -103,8 +103,8 @@ A step is created in one stage. The update body has no `stageId`, so a step neve
 No two steps of a stage share a name, compared without regard to capital letters. An archived step keeps its name, so a new step, or a rename, that uses it is refused too. A name of only spaces is refused; an empty string is refused by the schema before that.
 
 ```text
-409 "A step with that name already exists."
-400 "Please enter a Step Name."
+409 "A step with that name already exists"
+400 "Please enter a Step Name"
 ```
 
 ### A scalar comes with its value
@@ -112,7 +112,7 @@ No two steps of a stage share a name, compared without regard to capital letters
 `parameterId` and `parameterValue` come together: naming a scalar without a value is refused.
 
 ```text
-400 "Parameter value must be provided."
+400 "Parameter value must be provided"
 ```
 
 ### A step write needs write access to its stage
@@ -120,7 +120,7 @@ No two steps of a stage share a name, compared without regard to capital letters
 A step write needs the **Stages** permission for its action on `stage_step`, and also write access to the stage the step sits in. Without it the call is refused. A read returns only the steps of the stages you can read.
 
 ```text
-403 "Editing this stage's steps requires stage write access."
+403 "Editing this stage's steps requires stage write access"
 ```
 
 <Note>
@@ -298,19 +298,19 @@ It answers `200` with `{ "value": ... }`, the step, now last in the chain. The a
 
 **Stages** grants `stage_step` read and write. A step read also needs read on the step's stage: **Stages** grants it, and so do **Build**, **Planning**, **Timesheets**, **Form Entries**, **Manage estimates**, **View budgets**, **View requests**, **Routes** and **Dashboards**, which grant `stage` read. A read without `stage_step` read is refused with `403 "Access denied to stage_step"`. **Stages** includes read on **Departments**. No `/stage-step` call is behind a feature switch.
 
-A step write is checked in order. A caller who holds none of `stage` create, update or delete is refused with `403 "Forbidden"`. A caller who lacks the `stage_step` action the call needs is refused with `403 "Action '<action>' not allowed on stage_step"`. A caller whose `stage_step` permission covers only some steps is refused on any other step with `403 "Access denied: '<action>' not permitted on this stage_step"`, `'update'` for an edit or move and `'delete'` for an archive. A caller whose `stage` create, update or delete permission doesn't cover the step's stage is refused with `403 "Editing this stage's steps requires stage write access."`. A step id that doesn't exist answers `404 "Stage step does not exist."` on a move. On an edit or an archive it answers that `404` to a caller whose `stage_step` update covers every step, and `403 "Access denied: 'update' not permitted on this stage_step"` to a caller whose permission covers only some steps, because the permission check runs first.
+A step write is checked in order. A caller who holds none of `stage` create, update or delete is refused with `403 "Forbidden"`. A caller who lacks the `stage_step` action the call needs is refused with `403 "Action '<action>' not allowed on stage_step"`. A caller whose `stage_step` permission covers only some steps is refused on any other step with `403 "Access denied: '<action>' not permitted on this stage_step"`, `'update'` for an edit or move and `'delete'` for an archive. A caller whose `stage` create, update or delete permission doesn't cover the step's stage is refused with `403 "Editing this stage's steps requires stage write access"`. A step id that doesn't exist answers `404 "Stage step does not exist"` on a move. On an edit or an archive it answers that `404` to a caller whose `stage_step` update covers every step, and `403 "Access denied: 'update' not permitted on this stage_step"` to a caller whose permission covers only some steps, because the permission check runs first.
 
 | You want to | Call | Permission | Refused with |
 | --- | --- | --- | --- |
 | List, count, query or group steps | `GET /stage-step`, `POST /stage-step/query`, `GET /stage-step/count`, `POST /stage-step/count`, `POST /stage-step/group-and-count` | **Stages** (`stage_step` read), on a stage you can read | `403 "Access denied to stage_step"` |
-| Read one step | `GET /stage-step/<id>` | **Stages** (`stage_step` read), on a stage you can read | `403 "Access denied to stage_step"`; `404 "No stage_step with that id."` |
-| Add a step | `POST /stage-step` | **Stages** (`stage_step` create) and write access to the stage | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage_step"`; `403 "Cannot create: data does not satisfy create permissions for stage_step"` for a role whose `stage_step` create covers only some steps; `403 "Editing this stage's steps requires stage write access."`; `409 "A step with that name already exists."`; `400 "Please enter a Step Name."`; `400 "Parameter value must be provided."` |
-| Edit or restore a step | `PATCH /stage-step/<id>` | **Stages** (`stage_step` update) and write access to the stage | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage_step"`; `403 "Access denied: 'update' not permitted on this stage_step"`; `400 "Step order must be updated separately."`; `409 "A step with that name already exists."`; `400 "Please enter a Step Name."`; `400 "Parameter value must be provided."`; `403 "Editing this stage's steps requires stage write access."`; `404 "Stage step does not exist."` |
-| Archive a step | `DELETE /stage-step/<id>`, or `PATCH /stage-step/<id>` with `{ "isArchived": true }` | **Stages** (`stage_step` update and delete) and write access to the stage | `403 "Forbidden"`; `403 "Action 'delete' not allowed on stage_step"`; `403 "Action 'update' not allowed on stage_step"`; `403 "Access denied: 'delete' not permitted on this stage_step"`; `403 "Access denied: 'update' not permitted on this stage_step"`; `403 "Editing this stage's steps requires stage write access."`; `404 "Stage step does not exist."`; `400 "Step order must be updated separately."`; `409 "A step with that name already exists."`; `400 "Please enter a Step Name."`; `400 "Parameter value must be provided."` |
-| Move a step | `POST /stage-step/<id>/move` | Any **Stages** write on `stage`, **Stages** (`stage_step` update) and write access to the stage | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage_step"`; `400 "Step can't point to itself."`; `400 "An archived step can't be moved."`; `400 "A step can only move before a live step of the same stage."`; `404 "Stage step does not exist."`; `409 "The stage's steps changed while saving. Reload and try again."`; `403 "Editing this stage's steps requires stage write access."`; `403 "Access denied: 'update' not permitted on this stage_step"` |
-| Write many steps | `PATCH /stage-step/bulk`, `PUT /stage-step/bulk`, `DELETE /stage-step/bulk`, `PUT /stage-step/<id>` | None: the `405` comes before any permission is checked | `405 "Steps are written one at a time."` |
+| Read one step | `GET /stage-step/<id>` | **Stages** (`stage_step` read), on a stage you can read | `403 "Access denied to stage_step"`; `404 "No stage_step with that id"` |
+| Add a step | `POST /stage-step` | **Stages** (`stage_step` create) and write access to the stage | `403 "Forbidden"`; `403 "Action 'create' not allowed on stage_step"`; `403 "Cannot create: data does not satisfy create permissions for stage_step"` for a role whose `stage_step` create covers only some steps; `403 "Editing this stage's steps requires stage write access"`; `409 "A step with that name already exists"`; `400 "Please enter a Step Name"`; `400 "Parameter value must be provided"` |
+| Edit or restore a step | `PATCH /stage-step/<id>` | **Stages** (`stage_step` update) and write access to the stage | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage_step"`; `403 "Access denied: 'update' not permitted on this stage_step"`; `400 "Step order must be updated separately"`; `409 "A step with that name already exists"`; `400 "Please enter a Step Name"`; `400 "Parameter value must be provided"`; `403 "Editing this stage's steps requires stage write access"`; `404 "Stage step does not exist"` |
+| Archive a step | `DELETE /stage-step/<id>`, or `PATCH /stage-step/<id>` with `{ "isArchived": true }` | **Stages** (`stage_step` update and delete) and write access to the stage | `403 "Forbidden"`; `403 "Action 'delete' not allowed on stage_step"`; `403 "Action 'update' not allowed on stage_step"`; `403 "Access denied: 'delete' not permitted on this stage_step"`; `403 "Access denied: 'update' not permitted on this stage_step"`; `403 "Editing this stage's steps requires stage write access"`; `404 "Stage step does not exist"`; `400 "Step order must be updated separately"`; `409 "A step with that name already exists"`; `400 "Please enter a Step Name"`; `400 "Parameter value must be provided"` |
+| Move a step | `POST /stage-step/<id>/move` | Any **Stages** write on `stage`, **Stages** (`stage_step` update) and write access to the stage | `403 "Forbidden"`; `403 "Action 'update' not allowed on stage_step"`; `400 "Step can't point to itself"`; `400 "An archived step can't be moved"`; `400 "A step can only move before a live step of the same stage"`; `404 "Stage step does not exist"`; `409 "The stage's steps changed while saving. Reload and try again."`; `403 "Editing this stage's steps requires stage write access"`; `403 "Access denied: 'update' not permitted on this stage_step"` |
+| Write many steps | `PATCH /stage-step/bulk`, `PUT /stage-step/bulk`, `DELETE /stage-step/bulk`, `PUT /stage-step/<id>` | None: the `405` comes before any permission is checked | `405 "Steps are written one at a time"` |
 
-{/* api-check: skip 404 "No stage_step with that id." -- a list, count or query names no id, so no id can be missing */}
+{/* api-check: skip 404 "No stage_step with that id" -- a list, count or query names no id, so no id can be missing */}
 {/* api-check: skip permission `stage` write -- the 405 is raised before any permission check, so the call needs no permission */}
 {/* api-check: code 403 "Access denied to stage_step" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Cannot create: data does not satisfy create permissions for stage_step" -- packages/server/src/core/model/index.ts */}

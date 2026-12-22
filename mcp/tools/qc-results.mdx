@@ -237,13 +237,13 @@ Each tool calls `/api/v2` with the caller's own key, so it needs what those call
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
-| `bswl_list_qc_templates` | `GET /qc-template/by-template` | `qc_template_version` read (**Form Templates**, and every module that includes it, such as **Form Entries**) | `403 "Access denied to qc_template_version"`; `400 "by-template selects columns only."` does not apply: the tool sends no `select` |
+| `bswl_list_qc_templates` | `GET /qc-template/by-template` | `qc_template_version` read (**Form Templates**, and every module that includes it, such as **Form Entries**) | `403 "Access denied to qc_template_version"`; `400 "by-template selects columns only"` does not apply: the tool sends no `select` |
 | `bswl_query_qc_results` | `POST /qc-inspection-set/query` | `qc_inspection_set_v2` read (**Form Entries**) | `403 "Access denied to qc_inspection_set_v2"`; `400` for a filter value that does not fit its field |
 | `bswl_summarize_qc` | `POST /qc-inspection-set/count` once per status for `groupBy` `status`, otherwise `POST /qc-inspection-set/query` | `qc_inspection_set_v2` read (**Form Entries**) | `403 "Access denied to qc_inspection_set_v2"`; `400` for a filter value that does not fit its field |
 | `bswl_list_categories` | `POST /category/query` | `category` read (**Categories**, and every module that includes it, such as **Form Entries**) | `403 "Access denied to category"` |
 
 {/* api-check: code 403 "Access denied to qc_template_version" -- packages/server/src/core/model/index.ts (buildSubjectAuthFilter, through QcTemplateVersion.findLatestLive in packages/server/src/features/form_template/methods/find-latest-live.ts) */}
-{/* api-check: skip 400 "by-template selects columns only." -- bswl_list_qc_templates sends no select, so it can't reach it */}
+{/* api-check: skip 400 "by-template selects columns only" -- bswl_list_qc_templates sends no select, so it can't reach it */}
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 
