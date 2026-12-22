@@ -319,7 +319,7 @@ paths:
       - Projects
       summary: Upsert many projects
       description: |-
-        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`. A row without an `id` is refused with `400 "Exactly one of shopId or projectId is required."`.
+        Insert or update many projects in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`. A row without an `id` is refused with `400 "Exactly one of shopId or projectId is required"`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -647,7 +647,7 @@ paths:
 
         The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
 
-        A rename to a name another stage of the department has gives no `409` here: it fails with `500` and changes no stage. `PATCH /stage/{id}` answers `409 "Stage with that name already exists."` for the same clash.
+        A rename to a name another stage of the department has gives no `409` here: it fails with `500` and changes no stage. `PATCH /stage/{id}` answers `409 "Stage with that name already exists"` for the same clash.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -2091,7 +2091,7 @@ paths:
       - Deliverables
       summary: Apply a route to many nodes
       description: |-
-        Queue a run that applies a route to the picked nodes, order by order, in the background. Send each order's `stateToken` from `POST /deliverable/routes/{routeId}/apply-preview`; an order that changed since its token is recorded as failed. Needs a signed-in user: an integration (connector) key, or a call with no user, is refused `403 "Applying a route to orders needs a signed-in user."`. An ordinary API key works. Needs `deliverable` update on the route.
+        Queue a run that applies a route to the picked nodes, order by order, in the background. Send each order's `stateToken` from `POST /deliverable/routes/{routeId}/apply-preview`; an order that changed since its token is recorded as failed. Needs a signed-in user: an integration (connector) key, or a call with no user, is refused `403 "Applying a route to orders needs a signed-in user"`. An ordinary API key works. Needs `deliverable` update on the route.
       parameters:
       - name: routeId
         in: path
@@ -4245,7 +4245,7 @@ paths:
       - QC
       summary: List QC templates, latest published version of each
       description: |-
-        One row per template: its latest published version. A template with no published version is left out, and so is an archived one unless `includeArchived=true`. Supports pagination, `search` on `name`, and filters on the version's fields. `select` may name columns only, otherwise `400 "by-template selects columns only."`.
+        One row per template: its latest published version. A template with no published version is left out, and so is an archived one unless `includeArchived=true`. Supports pagination, `search` on `name`, and filters on the version's fields. `select` may name columns only, otherwise `400 "by-template selects columns only"`.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'
@@ -4625,7 +4625,7 @@ paths:
       description: |-
         Insert or update many people in one call. `update` is required: it lists the columns to overwrite on a row whose `id` already exists. Rows are matched by `id` only, so give each row its `id`.
 
-        The body takes no `skillIds` or `shiftIds`: a row that sends either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert."`. Set them with `POST /worker` or `PATCH /worker/{id}`.
+        The body takes no `skillIds` or `shiftIds`: a row that sends either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert"`. Set them with `POST /worker` or `PATCH /worker/{id}`.
       parameters:
       - $ref: '#/components/parameters/update'
       requestBody:
@@ -4721,7 +4721,7 @@ paths:
       description: |-
         Insert the person, or update the row with the path's `id` when it exists. `update` is required and lists which columns to overwrite then. The body is a create body even then: it must hold every field the record can't be stored without.
 
-        The body takes no `skillIds` or `shiftIds`: sending either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert."`. Set them with `POST /worker` or `PATCH /worker/{id}`.
+        The body takes no `skillIds` or `shiftIds`: sending either is refused with `400 "skillIds and shiftIds are written by create or update, not upsert"`. Set them with `POST /worker` or `PATCH /worker/{id}`.
       parameters:
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/update'
@@ -7951,7 +7951,7 @@ paths:
       description: |-
         Send the invitation email again. Useful when the first one was missed and `appUser.status` is still `pending`.
 
-        The email goes out from a background task, so the call answers `202` with the id of that task. An id that is not a member of your organization is refused with `404 "Member not found in organization."`, and a user with no invitation with `404 "User invitation not found."`. A deactivated user is refused with `400 "This user is deactivated. Reactivate them to resend the invitation."`.
+        The email goes out from a background task, so the call answers `202` with the id of that task. An id that is not a member of your organization is refused with `404 "Member not found in organization"`, and a user with no invitation with `404 "User invitation not found"`. A deactivated user is refused with `400 "This user is deactivated. Reactivate them to resend the invitation."`.
       parameters:
       - $ref: '#/components/parameters/id'
       responses:
@@ -12630,7 +12630,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: "Assigns part of one line to an order, a project or stock. Send one assignment: a list is refused with 400 \"Change a purchase order line's assignments one at a time.\""
+      description: "Assigns part of one line to an order, a project or stock. Send one assignment: a list is refused with 400 \"Change a purchase order line's assignments one at a time\""
       requestBody:
         required: true
         content:
@@ -19011,7 +19011,7 @@ paths:
       - Deliveries
       summary: Read delivery cargo-plan
       description: |-
-        Reads one delivery's cargo plan. Needs delivery read. An archived delivery, or one the caller can't reach, answers 404 "Delivery not found."
+        Reads one delivery's cargo plan. Needs delivery read. An archived delivery, or one the caller can't reach, answers 404 "Delivery not found"
       responses:
         '200':
           description: Successful response.
@@ -20344,7 +20344,7 @@ paths:
       - People (Workers)
       summary: Read presence
       description: |-
-        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read; without it the call answers `403 "Action 'read' not allowed on worker"`. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide."`. A body with any other key is refused with `400`.
+        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read; without it the call answers `403 "Action 'read' not allowed on worker"`. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide"`. A body with any other key is refused with `400`.
       requestBody:
         required: true
         content:
@@ -20590,7 +20590,7 @@ paths:
       - Crew link
       summary: Link yourself to a person
       description: |-
-        Links the caller's own login to the person `workerId`. Needs no People permission and names no other login. A relink keeps the login's auto-assign setting. Refused with `403 "Linking yourself to a crew member is turned off for this company."` while the company setting is off, `404 "User is not an active member of this organization."`, `404 "Crew member not found."`, `400 "Archived crew members cannot be linked."`, `400 "Terminated crew members cannot be linked."`, `409 "<Login> is already linked to <Person>."` when the caller holds a person, `409 "<Person> is already linked to <Login>."` and `409 "<Person> was just linked to someone else."`.
+        Links the caller's own login to the person `workerId`. Needs no People permission and names no other login. A relink keeps the login's auto-assign setting. Refused with `403 "Linking yourself to a crew member is turned off for this company"` while the company setting is off, `404 "User is not an active member of this organization"`, `404 "Crew member not found"`, `400 "Archived crew members cannot be linked"`, `400 "Terminated crew members cannot be linked"`, `409 "<Login> is already linked to <Person>."` when the caller holds a person, `409 "<Person> is already linked to <Login>."` and `409 "<Person> was just linked to someone else"`.
       requestBody:
         required: true
         content:
@@ -20632,7 +20632,7 @@ paths:
       - Crew link
       summary: Add yourself to People
       description: |-
-        Adds the caller as a person named for their login (empty `customerIdentifier`, `active`, not optional assignment, with the department's default shift, else its hours shift, none if neither or archived) and links them. Needs `worker` create. Refused with `400 "<name> is an email address, not a name, so it can't be added to People."`, `400 "A name is required to create a crew member."`, `409 "Someone named <name> is already in People. Link to them instead."`, `409 "Someone named <name> is already in People, maybe archived."`, `404 "Department not found."`, `403 "Forbidden"` without People create, and the company-setting and already-linked refusals of `PUT /crew-link/me`.
+        Adds the caller as a person named for their login (empty `customerIdentifier`, `active`, not optional assignment, with the department's default shift, else its hours shift, none if neither or archived) and links them. Needs `worker` create. Refused with `400 "<name> is an email address, not a name, so it can't be added to People"`, `400 "A name is required to create a crew member"`, `409 "Someone named <name> is already in People. Link to them instead."`, `409 "Someone named <name> is already in People, maybe archived"`, `404 "Department not found"`, `403 "Forbidden"` without People create, and the company-setting and already-linked refusals of `PUT /crew-link/me`.
       requestBody:
         required: true
         content:
@@ -20675,7 +20675,7 @@ paths:
       - Crew link
       summary: Link or add many logins
       description: |-
-        Applies 1 to 100 items in order, each in its own transaction, so a failing row doesn't stop the others. It only fills missing links: a login that has one is a `conflict`. Needs **Users** edit, and `worker` create when any item creates. Refused whole with `400 "A user appears more than once in the batch."`, `403 "Creating crew members needs People create."` and `404 "Shift not found."`.
+        Applies 1 to 100 items in order, each in its own transaction, so a failing row doesn't stop the others. It only fills missing links: a login that has one is a `conflict`. Needs **Users** edit, and `worker` create when any item creates. Refused whole with `400 "A user appears more than once in the batch"`, `403 "Creating crew members needs People create"` and `404 "Shift not found"`.
       requestBody:
         required: true
         content:
@@ -20712,7 +20712,7 @@ paths:
       - Crew link
       summary: Set a person's login
       description: |-
-        Links the login `appUserId` to the person, moving the login off any person it held and taking the person from any login that held them, with no "already linked" refusal. `null` unlinks every login holding the person and answers `200` with `value: null`. Needs `worker` update, as `PATCH /worker/{id}` does: the worker update row filters apply. Refused with `403 "Forbidden"` without that permission, `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them."`, `404 "User is not an active member of this organization."`, and the archived, terminated and unknown-person refusals of `PUT /crew-link/me`.
+        Links the login `appUserId` to the person, moving the login off any person it held and taking the person from any login that held them, with no "already linked" refusal. `null` unlinks every login holding the person and answers `200` with `value: null`. Needs `worker` update, as `PATCH /worker/{id}` does: the worker update row filters apply. Refused with `403 "Forbidden"` without that permission, `403 "<Login> is linked to a crew member you can't edit in People, so you can't move them"`, `404 "User is not an active member of this organization"`, and the archived, terminated and unknown-person refusals of `PUT /crew-link/me`.
       parameters:
       - name: workerId
         in: path
@@ -20762,7 +20762,7 @@ paths:
       - Crew link
       summary: Find people to link
       description: |-
-        At most 20 claimable people whose name contains `q`. Without `self` it lists only the people your `worker` read shows, and none without it. With `self=1` it is the sign-in prompt's search: every claimable person, only for a signed-in member with no link while the company setting is on, refused with `403 "Linking yourself to a crew member is turned off for this company."`, `404 "User is not an active member of this organization."` (an API key too) and `409 "<Login> is already linked to <Person>."`. A `q` over 200 characters answers `400 "String must contain at most 200 character(s)"`.
+        At most 20 claimable people whose name contains `q`. Without `self` it lists only the people your `worker` read shows, and none without it. With `self=1` it is the sign-in prompt's search: every claimable person, only for a signed-in member with no link while the company setting is on, refused with `403 "Linking yourself to a crew member is turned off for this company"`, `404 "User is not an active member of this organization"` (an API key too) and `409 "<Login> is already linked to <Person>."`. A `q` over 200 characters answers `400 "String must contain at most 200 character(s)"`.
       parameters:
       - name: q
         in: query
@@ -20847,7 +20847,7 @@ paths:
       - Crew link
       summary: Suggest a person for one login
       description: |-
-        The match for the login's name among the people your `worker` read shows. Needs **Users** read or `worker` read, else `403 "Forbidden"`. Refused with `404 "User is not an active member of this organization."` and `400 "Invalid uuid"`.
+        The match for the login's name among the people your `worker` read shows. Needs **Users** read or `worker` read, else `403 "Forbidden"`. Refused with `404 "User is not an active member of this organization"` and `400 "Invalid uuid"`.
       parameters:
       - name: appUserId
         in: path
@@ -24170,7 +24170,7 @@ components:
           items:
             type: string
             format: uuid
-          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found."`). Read them from `/worker-relations`.'
+          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found"`). Read them from `/worker-relations`.'
         shiftIds:
           type: array
           items:
@@ -24302,7 +24302,7 @@ components:
           items:
             type: string
             format: uuid
-          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found."`). Read them from `/worker-relations`.'
+          description: 'Write-only. The person''s skills as a whole list: a list you send replaces the stored one, `[]` clears it, an omitted list is left alone. Every id must be a skill of the organization (`400 "Skill not found"`). Read them from `/worker-relations`.'
         shiftIds:
           type: array
           items:
@@ -26457,7 +26457,7 @@ components:
           additionalProperties: true
       required:
       - itemId
-      description: Send `itemId` and exactly one owner, `routeDeliverableId` or `orderDeliverableId`. A route-owned output needs a positive `producedPerUnit`, or it is refused with `400 "A route production output needs a positive quantity produced per unit."`; `quantity` does not stand in for it. An order-owned output may leave `quantity` out when its plan is not known, but a value it sends must be positive. See the resource guide.
+      description: Send `itemId` and exactly one owner, `routeDeliverableId` or `orderDeliverableId`. A route-owned output needs a positive `producedPerUnit`, or it is refused with `400 "A route production output needs a positive quantity produced per unit"`; `quantity` does not stand in for it. An order-owned output may leave `quantity` out when its plan is not known, but a value it sends must be positive. See the resource guide.
     ProductionOutputUpdate:
       type: object
       properties:
@@ -29240,7 +29240,7 @@ components:
       - contactId
     ProjectContactUpdate:
       type: object
-      description: Only `role` can change. A link can't be moved to another project or contact; an update that sends `projectId` or `contactId` is refused with `409 "Project-contact links cannot be moved or archived; remove and re-add the link."`.
+      description: Only `role` can change. A link can't be moved to another project or contact; an update that sends `projectId` or `contactId` is refused with `409 "Project-contact links cannot be moved or archived; remove and re-add the link"`.
       properties:
         role:
           type: string

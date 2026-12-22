@@ -121,7 +121,7 @@ The tool reshapes that read: `variance` becomes `left`, `reserved` is not carrie
 
 ## In the API
 
-The tool calls `/api/v2` with the caller's own key, so it needs what those calls need. The unit lookup is also refused with `403 "Access denied to unit_measure"`, and with `400 "A value in the request has the wrong format."`; `400 "The request referenced an unknown field in its filter or sort."` for a filter it can't hold. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both. The **Routes** module includes **Departments** read but not **Projects** read, so a key that reads routes also needs **Projects** read.
+The tool calls `/api/v2` with the caller's own key, so it needs what those calls need. The unit lookup is also refused with `403 "Access denied to unit_measure"`, and with `400 "A value in the request has the wrong format"`; `400 "The request referenced an unknown field in its filter or sort"` for a filter it can't hold. Every read of a `deliverable` also needs **Projects** read and **Departments** read, or it answers `403 "No project access"` or `403 "No shop access"`. The **Orders** module includes both. The **Routes** module includes **Departments** read but not **Projects** read, so a key that reads routes also needs **Projects** read.
 
 | Tool | Calls | Permission | Refused with |
 | ---- | ----- | ---------- | ------------ |
