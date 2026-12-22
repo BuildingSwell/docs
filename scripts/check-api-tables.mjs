@@ -173,13 +173,19 @@ export function checkPage(page, text, specs, everySpec = specs.map((spec) => spe
   const known = unescape(everySpec);
   const fromCode = new Set(codeRefusals(text));
   const skipped = skips(text);
+  // A skip names one whole refusal, so its inner quotes may go unescaped, as the "missing" line prints
+  // them: skip 400 "QC template "<id>" not found". On 22 Dec 22 of a draft's skips were written so.
+  const skippedRefusals = skipped
+    .map((what) => /^([45]\d\d) (?:[A-Z][A-Z0-9_]+ )?"(.*)"$/.exec(what))
+    .filter(Boolean)
+    .map(([, status, message]) => `${status} "${unescape(message)}"`);
   const byCall = new Map();
   for (const spec of specs) for (const op of spec.ops) byCall.set(op.call, [...(byCall.get(op.call) ?? []), op]);
   for (const row of api.rows) {
     const raw = `${api.intro}\n${row.text}\n${skipped.join("\n")}`;
     const covered = unescape(raw);
     // Read from the escaped text, so a message with \" inside stays whole.
-    const coveredRefusals = new Set(refusals(raw));
+    const coveredRefusals = new Set([...refusals(raw), ...skippedRefusals]);
     const refusalOnly = /\bnot allowed\b/i.test(row.permission);
     for (const call of row.calls) {
       const ops = byCall.get(call);
