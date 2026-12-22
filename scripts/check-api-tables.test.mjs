@@ -90,6 +90,22 @@ test("a skip comment with a reason covers a refusal or a permission", () => {
   assert.deepEqual(errors(text), []);
 });
 
+test("a skip may write a refusal's inner quotes unescaped, as the missing line prints it", () => {
+  const text = page(
+    ['| Rename an order | `PATCH /deliverable/{id}` | `deliverable` update | `400 "Cannot change the type of a deliverable"` |'],
+    '{/* api-check: skip 400 "The form "<name>" isn\'t started." -- orders have no forms */}\n'
+  );
+  assert.deepEqual(errors(text), []);
+});
+
+test("a skip of another message still leaves the refusal missing", () => {
+  const text = page(
+    ['| Rename an order | `PATCH /deliverable/{id}` | `deliverable` update | `400 "Cannot change the type of a deliverable"` |'],
+    '{/* api-check: skip 400 "The form "<name>" isn\'t started" -- the period is missing */}\n'
+  );
+  assert.deepEqual(errors(text), ['missing 400 "The form "<name>" isn\'t started." (intake.md), or skip it with a reason']);
+});
+
 test("a 'not allowed' row is checked only for the refusal it quotes", () => {
   assert.deepEqual(errors(page(['| Rename directly | `PATCH /deliverable/{id}` | not allowed | `400 "Cannot change the type of a deliverable"` |'])), []);
 });
