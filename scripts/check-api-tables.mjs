@@ -255,7 +255,7 @@ function main() {
   for (const f of findings) console.log(`${f.level}: ${f.page}: ${f.call}: ${f.text}`);
   const errors = findings.filter((f) => f.level === "error").length;
   console.log(`${pages.length} page(s), ${errors} error(s), ${findings.length - errors} warning(s)`);
-  process.exit(errors ? 1 : 0);
+  process.exitCode = errors ? 1 : 0;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();
