@@ -72,8 +72,8 @@ updating an entire table by accident. In that one answer `error` is a string, no
 object with `message`.
 
 A `PATCH /bulk` that would give a record a value another record already holds in a
-unique field, such as a stage's name, fails with `500` and changes nothing. A
-single-record `PATCH /{id}` answers `409` for the same clash.
+unique field, such as a stage's name, answers `409` and changes nothing, as a
+single-record `PATCH /{id}` does for the same clash.
 
 ```http
 PATCH /project/bulk?isArchived=false

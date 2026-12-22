@@ -647,7 +647,7 @@ paths:
 
         The filter must be in the **query string**. A filter in the body is ignored, and a request with no filter is rejected with `400` and the body `{ "error": "No filter provided for updateMany" }`, so you cannot update the whole table by accident.
 
-        A rename to a name another stage of the department has gives no `409` here: it fails with `500` and changes no stage. `PATCH /stage/{id}` answers `409 "Stage with that name already exists"` for the same clash.
+        A rename to a name another stage of the department has answers `409 "Stage with that name already exists"` and changes no stage, as `PATCH /stage/{id}` does.
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
@@ -670,6 +670,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
     put:
