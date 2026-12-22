@@ -314,11 +314,11 @@ The department switcher calls, `GET /shop/selectable`, `GET /shop/selected` and 
 - [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.
 
 {/* api-check: skip 403 "Access denied to <subject>" -- the page gives it with the subject filled in: 403 "Access denied to shop" */}
-{/* api-check: skip 404 "No <subject> with that id." -- the page gives it with the subject filled in: 404 "No shop with that id." */}
+{/* api-check: skip 404 "No <subject> with that id" -- the page gives it with the subject filled in: 404 "No shop with that id." */}
 {/* api-check: code 404 "No shop with that id." -- packages/server/src/platform/api/factory/index.ts */}
 {/* api-check: code 403 "Access denied to shop" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this shop" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'delete' not permitted on this shop" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this shift" -- packages/server/src/core/model/index.ts */}
-{/* api-check: skip 404 "Item with id <id> not found for update." -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Department with id <id> not found", as the row says */}
+{/* api-check: skip 404 "Item with id <id> not found for update" -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Department with id <id> not found", as the row says */}
 {/* api-check: code 404 "Shop not found. <id>" -- packages/server/src/features/shop/methods/ensure-default-shift.ts */}

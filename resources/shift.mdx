@@ -258,8 +258,8 @@ Reading shifts needs `shift` read, which **Departments** and **Teams** both incl
 - [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.
 
 {/* api-check: skip 403 "Access denied to <subject>" -- the page gives it with the subject filled in: 403 "Access denied to shift" and 403 "Access denied to worker_shift" */}
-{/* api-check: skip 404 "No <subject> with that id." -- the page gives it with the subject filled in: 404 "No shift with that id." */}
-{/* api-check: skip 405 "Team leads are listed, not read by id." -- the call is GET /worker-shift/<id>, which answers the worker shift message; the team lead message belongs to GET /team-lead/<id> on the Teams page */}
+{/* api-check: skip 404 "No <subject> with that id" -- the page gives it with the subject filled in: 404 "No shift with that id." */}
+{/* api-check: skip 405 "Team leads are listed, not read by id" -- the call is GET /worker-shift/<id>, which answers the worker shift message; the team lead message belongs to GET /team-lead/<id> on the Teams page */}
 {/* api-check: code 404 "No shift with that id." -- packages/server/src/platform/api/factory/index.ts */}
 {/* api-check: code 403 "Access denied to shift" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied to worker_shift" -- packages/server/src/core/model/index.ts */}
@@ -267,4 +267,4 @@ Reading shifts needs `shift` read, which **Departments** and **Teams** both incl
 {/* api-check: code 403 "Action 'create' not allowed on worker_shift" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this shift" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'delete' not permitted on this shift" -- packages/server/src/core/model/index.ts */}
-{/* api-check: skip 404 "Item with id <id> not found for update." -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Shift with id <id> not found", as the row says */}
+{/* api-check: skip 404 "Item with id <id> not found for update" -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Shift with id <id> not found", as the row says */}

@@ -152,7 +152,7 @@ A PO may name an order, or a component of one, in `deliverableId`. Its `projectI
 
 `400 "That order is archived. Restore it or pick another order."`
 
-The second refusal applies when you newly name an archived order. When an order moves to another project, every PO naming the order or one of its components moves with it in the same write, unless such a PO already has lines on deliveries: the order's project change is then refused with `400 "Purchase order {number} is for this order and already has lines on deliveries, so the order can't change projects."`.
+The second refusal applies when you newly name an archived order. When an order moves to another project, every PO naming the order or one of its components moves with it in the same write, unless such a PO already has lines on deliveries: the order's project change is then refused with `400 "Purchase order {number} is for this order and already has lines on deliveries, so the order can't change projects"`.
 
 ### Assignments hold a PO's order and project in place
 
@@ -445,13 +445,13 @@ In `Only {n} of this line's {owner} quantity is unscheduled, ...` the owner read
 
 Permissions that are modules: `delivery` create and update come from **Logistics** or **Materials**. Prices need **View costs**, which is its own permission.
 
-{/* api-check: skip 400 "Choose where the delivery goes before scheduling it." -- the request schema requires `toLocationId` and refuses first */}
-{/* api-check: skip 400 "Pick at least one line to schedule." -- the request schema requires 1 to 500 lines and refuses first */}
-{/* api-check: skip 400 "Only {n} of {sku} on PO {number} is unscheduled for {owner}, so {n} can't be scheduled." -- materials.md words the same refusal as purchasing.md and the code do, with {line} for the line and {m} for the second number; the row quotes that text */}
-{/* api-check: skip 400 "{sku} on PO {number} isn't on order, so it can't be scheduled." -- materials.md words the same refusal as purchasing.md does, with {line} for the line; the row quotes purchasing.md's text and defines {line} below the table */}
-{/* api-check: skip 400 "Match {sku} on PO {number} to a material and confirm its unit conversion before scheduling it." -- materials.md words the same refusal as purchasing.md does, with {line} for the line; the row quotes purchasing.md's text and defines {line} below the table */}
-{/* api-check: skip 400 "Schedule a quantity above zero on each line." -- the request schema requires a positive `quantity` and refuses first */}
-{/* api-check: skip 400 "Enter a quantity greater than zero." -- the request schema requires a positive `quantity` and refuses first */}
+{/* api-check: skip 400 "Choose where the delivery goes before scheduling it" -- the request schema requires `toLocationId` and refuses first */}
+{/* api-check: skip 400 "Pick at least one line to schedule" -- the request schema requires 1 to 500 lines and refuses first */}
+{/* api-check: skip 400 "Only {n} of {sku} on PO {number} is unscheduled for {owner}, so {n} can't be scheduled" -- materials.md words the same refusal as purchasing.md and the code do, with {line} for the line and {m} for the second number; the row quotes that text */}
+{/* api-check: skip 400 "{sku} on PO {number} isn't on order, so it can't be scheduled" -- materials.md words the same refusal as purchasing.md does, with {line} for the line; the row quotes purchasing.md's text and defines {line} below the table */}
+{/* api-check: skip 400 "Match {sku} on PO {number} to a material and confirm its unit conversion before scheduling it" -- materials.md words the same refusal as purchasing.md does, with {line} for the line; the row quotes purchasing.md's text and defines {line} below the table */}
+{/* api-check: skip 400 "Schedule a quantity above zero on each line" -- the request schema requires a positive `quantity` and refuses first */}
+{/* api-check: skip 400 "Enter a quantity greater than zero" -- the request schema requires a positive `quantity` and refuses first */}
 {/* api-check: skip permission `purchase_order_line` read -- the purchase order row lists purchase orders only */}
 {/* api-check: skip permission `purchase_order_line_link` read -- the purchase order row lists purchase orders only */}
 {/* api-check: skip permission `purchase_order` read -- the line and assignment rows list their own subject only */}
