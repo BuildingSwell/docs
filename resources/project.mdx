@@ -110,7 +110,7 @@ Everything else in the table above is set by BuildingSwell.
 | `jobsiteAddress` | Optional | No, create only |
 | `jobsiteCoordinates` | Optional | No, create only |
 
-Everything else is not refused, though: a create stores a `createdAt` or `updatedAt` it is sent, and a `PATCH` that sends `id` or `updatedAt` fails with `500`. See [Fields BuildingSwell sets](/guides/standard-endpoints#fields-buildingswell-sets).
+Everything else is not refused, though: a create or `PATCH` drops a `createdAt`, `updatedAt` or `archivedAt` it is sent, and a `PATCH` that sends `id` is refused with a `400`. See [Fields BuildingSwell sets](/guides/standard-endpoints#fields-buildingswell-sets).
 
 `PUT /project/<id>` on a project that exists keeps its stored `identifier` when the body leaves it out. Every row of `PUT /project/bulk` needs its `id`: a bulk with a row without one is refused with `400 "Every project in a bulk upsert needs its id"` and writes nothing.
 

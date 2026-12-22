@@ -138,15 +138,14 @@ Whole numbers, such as counts and seconds, come back as numbers. Each resource p
 ## Fields BuildingSwell sets
 
 The resource pages mark some fields read only or server-managed. BuildingSwell sets
-them, so leave them out of a write. Most writes don't refuse them, though, and a
-value you send can be stored or can break the call:
+them, so leave them out of a write. A write that sends one doesn't store it:
 
-- A create that sends `createdAt` or `updatedAt` stores the value as sent, on most
-  resources.
-- A `PATCH` that sends `createdAt` or `archivedAt` stores the value as sent, on
-  most resources.
-- A `PATCH` that sends `id` or `updatedAt` fails with `500` on resources whose
-  `PATCH` takes them, such as projects and trucks.
+- A create, `PUT` or import drops `createdAt`, `updatedAt` and `archivedAt` from the
+  body. The comment create is the one exception: it keeps a `createdAt` you send.
+- A `PATCH` drops `createdAt`, `updatedAt` and `archivedAt`, and refuses an `id` with
+  a `400`.
+- A `PUT` that names `id`, `createdAt`, `updatedAt` or `archivedAt` in `update` is
+  refused with a `400`.
 - Work sessions refuse `createdAt` and `updatedAt`, on a create and on a `PATCH`,
   with `400 "Invalid input"`.
 
