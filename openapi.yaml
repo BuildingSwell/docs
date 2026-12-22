@@ -20593,7 +20593,7 @@ paths:
       - Crew link
       summary: Link yourself to a person
       description: |-
-        Links the caller's own login to the person `workerId`. Needs no People permission and names no other login. A relink keeps the login's auto-assign setting. Refused with `403 "Linking yourself to a crew member is turned off for this company"` while the company setting is off, `404 "User is not an active member of this organization"`, `404 "Crew member not found"`, `400 "Archived crew members cannot be linked"`, `400 "Terminated crew members cannot be linked"`, `409 "<Login> is already linked to <Person>."` when the caller holds a person, `409 "<Person> is already linked to <Login>."` and `409 "<Person> was just linked to someone else"`.
+        Links the caller's own login to the person `workerId`. Needs no People permission and names no other login. A relink keeps the login's auto-assign setting. Refused with `403 "Linking yourself to a crew member is turned off for this company"` while the company setting is off, `404 "User is not an active member of this organization"`, `404 "Crew member not found"`, `400 "Archived crew members cannot be linked"`, `400 "Terminated crew members cannot be linked"`, `409 "<Login> is already linked to <Person>"` when the caller holds a person, `409 "<Person> is already linked to <Login>."` and `409 "<Person> was just linked to someone else"`.
       requestBody:
         required: true
         content:
@@ -20765,7 +20765,7 @@ paths:
       - Crew link
       summary: Find people to link
       description: |-
-        At most 20 claimable people whose name contains `q`. Without `self` it lists only the people your `worker` read shows, and none without it. With `self=1` it is the sign-in prompt's search: every claimable person, only for a signed-in member with no link while the company setting is on, refused with `403 "Linking yourself to a crew member is turned off for this company"`, `404 "User is not an active member of this organization"` (an API key too) and `409 "<Login> is already linked to <Person>."`. A `q` over 200 characters answers `400 "String must contain at most 200 character(s)"`.
+        At most 20 claimable people whose name contains `q`. Without `self` it lists only the people your `worker` read shows, and none without it. With `self=1` it is the sign-in prompt's search: every claimable person, only for a signed-in member with no link while the company setting is on, refused with `403 "Linking yourself to a crew member is turned off for this company"`, `404 "User is not an active member of this organization"` (an API key too) and `409 "<Login> is already linked to <Person>"`. A `q` over 200 characters answers `400 "String must contain at most 200 character(s)"`.
       parameters:
       - name: q
         in: query
