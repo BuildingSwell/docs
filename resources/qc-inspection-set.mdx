@@ -245,9 +245,9 @@ The three `/links` calls need Linked forms and closure on as a whole: otherwise 
 409 "This inspection carries approval signatures, so it can't be deleted"
 ```
 
-{/* api-check: skip 409 "This entry was voided, so it can't take another inspection." -- POST /qc-inspection can't reach it: a voided set is hidden by default, so the call answers 404 "Form entry not found." first (inspections.ts) */}
-{/* api-check: skip 409 "This entry was voided, so it can't be changed." -- PATCH /qc-inspection-set never raises it: only PATCH /qc-inspection/<id> does (inspection-writes.ts), and the set's own update has no such check */}
-{/* api-check: skip 409 "A recorded Pass/Fail result can't be cleared." -- the body schema takes only true or false for `passed`, so a null answers 400 before the service can raise it */}
+{/* api-check: skip 409 "This entry was voided, so it can't take another inspection" -- POST /qc-inspection can't reach it: a voided set is hidden by default, so the call answers 404 "Form entry not found." first (inspections.ts) */}
+{/* api-check: skip 409 "This entry was voided, so it can't be changed" -- PATCH /qc-inspection-set never raises it: only PATCH /qc-inspection/<id> does (inspection-writes.ts), and the set's own update has no such check */}
+{/* api-check: skip 409 "A recorded Pass/Fail result can't be cleared" -- the body schema takes only true or false for `passed`, so a null answers 400 before the service can raise it */}
 
 ### An entry you can't see is not found
 

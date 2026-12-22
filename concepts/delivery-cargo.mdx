@@ -396,6 +396,6 @@ answers `404 "Deliverable not found"` for a pack the caller can't reach.
 {/* api-check: code 400 "Cargo is locked: delivery <identifier> is already <status>." -- packages/server/src/features/delivery/hooks/cargo-rules.ts */}
 {/* api-check: code 400 "That deliverable is not on this delivery" -- packages/server/src/features/delivery/cargo-plan.service.ts */}
 {/* api-check: skip 400 "Cargo is locked: delivery <identifier> is archived." -- the delivery calls answer 404 "Delivery not found." first; archiving a delivery archives its group with it, so PUT items answers 404 "Deliverable not found" and PUT groups answers 400 "Deliverable group <id> is archived" first; only PATCH /deliverable/{id} reaches the refusal, and the rule above names it */}
-{/* api-check: skip 400 "An archived delivery's cargo cannot be updated." -- findDeliveryOwner leaves out archived deliveries and answers 404 "Delivery not found." first */}
-{/* api-check: skip 409 "Choose how the route is applied to the <n> rows that already have one." -- only a route change meets it, and this row sends itemIds */}
+{/* api-check: skip 400 "An archived delivery's cargo cannot be updated" -- findDeliveryOwner leaves out archived deliveries and answers 404 "Delivery not found." first */}
+{/* api-check: skip 409 "Choose how the route is applied to the <n> rows that already have one" -- only a route change meets it, and this row sends itemIds */}
 {/* api-check: skip 409 "This changes the route on <n> rows that already have materials. Confirm that the new routes' materials replace them." -- only a route change meets it, and this row sends itemIds */}

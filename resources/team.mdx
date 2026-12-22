@@ -218,14 +218,14 @@ Reading teams needs `team` read, which **Teams**, **Build** and **People** grant
 - [Archiving and deleting](/guides/archiving-and-deleting) covers what a delete does on each resource.
 
 {/* api-check: skip 403 "Access denied to <subject>" -- the page gives it with the subject filled in: 403 "Access denied to team" and 403 "Access denied to team_lead" */}
-{/* api-check: skip 404 "No <subject> with that id." -- the page gives it with the subject filled in: 404 "No team with that id." */}
-{/* api-check: skip 405 "Worker shifts are listed, not read by id." -- the call is GET /team-lead/<id>, which answers the team lead message; the worker shift message belongs to GET /worker-shift/<id> on the Shifts page */}
+{/* api-check: skip 404 "No <subject> with that id" -- the page gives it with the subject filled in: 404 "No team with that id." */}
+{/* api-check: skip 405 "Worker shifts are listed, not read by id" -- the call is GET /team-lead/<id>, which answers the team lead message; the worker shift message belongs to GET /worker-shift/<id> on the Shifts page */}
 {/* api-check: code 404 "No team with that id" -- packages/server/src/platform/api/factory/index.ts */}
 {/* api-check: code 403 "Access denied to team" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied to team_lead" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this team" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Access denied: 'delete' not permitted on this team" -- packages/server/src/core/model/index.ts */}
-{/* api-check: skip 404 "Item with id <id> not found for update." -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Team with id <id> not found", as the row says */}
+{/* api-check: skip 404 "Item with id <id> not found for update" -- a PATCH reaches the model's own check first, so it answers 404 "Entity with id <id> not found" or 404 "Team with id <id> not found", as the row says */}
 {/* api-check: code 403 "Action 'update' not allowed on team" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Action 'create' not allowed on team_lead" -- packages/server/src/core/model/index.ts */}
 {/* api-check: code 403 "Action 'delete' not allowed on team_lead" -- packages/server/src/core/model/index.ts */}

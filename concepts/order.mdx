@@ -442,31 +442,31 @@ or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
 {/* api-check: skip permission `project_v2` update -- archive/batch archives deliverables only, and never edits a project record */}
 {/* api-check: skip permission `item` update -- archive/batch archives deliverables only, and never edits an item */}
-{/* api-check: skip 400 "Unknown concept type \"<type>\"." -- this call sends `type` `order`, which is always known */}
+{/* api-check: skip 400 "Unknown concept type \"<type>\"" -- this call sends `type` `order`, which is always known */}
 {/* api-check: skip 400 "<Type> cannot be a root; it must be placed under one of: <types>." -- an order is an instance root and is allowed without a parent */}
-{/* api-check: skip 400 "Stage Master \"<id>\" not found." -- only a stage links a Stage Master, and this page creates and edits orders */}
-{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)." -- only a stage links a Stage Master, and this page creates and edits orders */}
+{/* api-check: skip 400 "Stage Master \"<id>\" not found" -- only a stage links a Stage Master, and this page creates and edits orders */}
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)" -- only a stage links a Stage Master, and this page creates and edits orders */}
 {/* api-check: skip 400 "A stage must link a Stage Master. Provide data.stageId, or set a department (data.shopId here or on an ancestor) so a Stage Master can be resolved/created." -- only a stage links a Stage Master, and this call creates an order */}
 {/* api-check: skip permission `stage` create -- only a stage creates a Stage Master, and this call creates an order */}
 {/* api-check: skip 400 "Cannot change the type of a deliverable" -- an archive PATCH sends only isArchived, and the concepts PATCH takes no type */}
 {/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- an archive PATCH and the concepts PATCH send no quantity */}
-{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- an archive PATCH sends only isArchived */}
-{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- only a route component refuses a plain rename */}
+{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it" -- an archive PATCH sends only isArchived */}
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow" -- only a route component refuses a plain rename */}
 {/* api-check: skip 400 "Cannot apply a Route to a deliverable of type \"<type>\"" -- an order can take a route, and these edits send no route */}
 {/* api-check: skip 400 "This route link would create a circular dependency" -- these edits link no route */}
-{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record." -- an archive PATCH sends only isArchived */}
+{/* api-check: skip 400 "Requests and estimates change status through their own actions, not by editing the record" -- an archive PATCH sends only isArchived */}
 {/* api-check: skip 400 "Changing stageId on deliverable update is not supported" -- an archive PATCH sends only isArchived */}
-{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here." -- an archive PATCH changes no route */}
-{/* api-check: skip 409 "A form is required for this change." -- a form trigger watches a due date change, and an archive PATCH sends only isArchived */}
-{/* api-check: skip 400 "Requests are created from their form." -- only a create with `type` `field_request` is refused this way, and this call sends `type` `order` */}
-{/* api-check: skip 400 "Create estimates from the Estimates hub." -- only a create with `type` `estimate` is refused this way, and this call sends `type` `order` */}
+{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here" -- an archive PATCH changes no route */}
+{/* api-check: skip 409 "A form is required for this change" -- a form trigger watches a due date change, and an archive PATCH sends only isArchived */}
+{/* api-check: skip 400 "Requests are created from their form" -- only a create with `type` `field_request` is refused this way, and this call sends `type` `order` */}
+{/* api-check: skip 400 "Create estimates from the Estimates hub" -- only a create with `type` `estimate` is refused this way, and this call sends `type` `order` */}
 {/* api-check: skip permission `stage` read -- only a stage node's create, or an update of a stage node's `data.stageId`, reads a Stage Master, and these calls create and edit an order */}
-{/* api-check: skip 404 "Order \"<id>\" not found." -- the read loads the order's tree first, which answers `404 "Deliverable not found"` for an id it can't find, so this later check is never reached */}
-{/* api-check: skip 400 "Color must be one of the palette colors." -- an archive PATCH sends only isArchived */}
-{/* api-check: skip 400 "Assigned people must be worker ids." -- an archive PATCH sends only isArchived */}
+{/* api-check: skip 404 "Order \"<id>\" not found" -- the read loads the order's tree first, which answers `404 "Deliverable not found"` for an id it can't find, so this later check is never reached */}
+{/* api-check: skip 400 "Color must be one of the palette colors" -- an archive PATCH sends only isArchived */}
+{/* api-check: skip 400 "Assigned people must be worker ids" -- an archive PATCH sends only isArchived */}
 {/* api-check: code 400 "Purchase order <name> is for this order and already has lines on deliveries, so the order can't change projects" -- packages/server/src/features/purchase-order/model.ts */}
-{/* api-check: skip 400 "Purchase order {name} is for this order and already has lines on deliveries, so the order can't change projects." -- quoted in the rows as "Purchase order <name> …", the same message with the code's placeholder */}
-{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects." -- quoted in the rows as "Purchase order <name> …": the code fills in the purchase order's name; the deliverables spec writes <number> and the materials spec {name} */}
+{/* api-check: skip 400 "Purchase order {name} is for this order and already has lines on deliveries, so the order can't change projects" -- quoted in the rows as "Purchase order <name> …", the same message with the code's placeholder */}
+{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects" -- quoted in the rows as "Purchase order <name> …": the code fills in the purchase order's name; the deliverables spec writes <number> and the materials spec {name} */}
 
 ## Related
 

@@ -213,7 +213,7 @@ An id the caller can't reach is answered by each call in its own way: the order 
 
 {/* api-check: code 404 "Deliverable not found" -- packages/server/src/features/deliverable/methods/load-hierarchy.ts */}
 {/* api-check: code 400 "This route link would create a circular dependency" -- packages/server/src/features/deliverable/methods/validate-no-circular-linked-routes.ts */}
-{/* api-check: skip 404 "Order \"<id>\" not found." -- the read loads the order's tree first, which answers `404 "Deliverable not found"` for an id it can't find, so this later check is never reached */}
+{/* api-check: skip 404 "Order \"<id>\" not found" -- the read loads the order's tree first, which answers `404 "Deliverable not found"` for an id it can't find, so this later check is never reached */}
 
 A failed call is a tool result with `isError: true`, not an HTTP error. See [errors and limits](/mcp/errors-and-limits).
 

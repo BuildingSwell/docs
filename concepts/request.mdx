@@ -384,8 +384,8 @@ or it answers `403 "No project access"` or `403 "No shop access"`. **Orders**,
 | Revoke a link | `POST /field-request/links/{id}/revoke` | `intake_settings` update (**Intake settings**) | `404 "Share link not found"` |
 | Create a request directly | `POST /deliverable` with `type` `field_request` | not allowed | `400 "Requests are created from their form"` |
 
-{/* api-check: skip 400 "One of those details can't be changed here." -- a requester's write only: a reviewer's save sends properties to the deliverable model, which answers its own custom property refusals */}
-{/* api-check: skip 400 "Check the answer for \"<question>\"." -- a requester's write only: a reviewer's save never checks properties against the form's questions */}
+{/* api-check: skip 400 "One of those details can't be changed here" -- a requester's write only: a reviewer's save sends properties to the deliverable model, which answers its own custom property refusals */}
+{/* api-check: skip 400 "Check the answer for \"<question>\"" -- a requester's write only: a reviewer's save never checks properties against the form's questions */}
 {/* api-check: skip 400 "\"<question>\" is too long. Use 2000 characters or fewer." -- a requester's write only: a reviewer's save never checks properties against the form's questions */}
 {/* api-check: skip 400 "<key>"; 400 "<name>"; 400 "<property>" -- the spec writes the custom property refusals with the name in its own quotes, `400 "<key>" is not a custom property in this organization.`, so the check reads only the name; the row quotes the whole messages */}
 

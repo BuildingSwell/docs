@@ -258,26 +258,26 @@ which only **Timesheets** grants: a role with only **Build** is refused them. Ev
 {/* api-check: code 400 "A canceled or declined request can't be changed, so work can't be moved into or out of it" -- packages/server/src/features/deliverable/methods/intake-placement.ts */}
 {/* api-check: code 403 "Access denied: 'update' not permitted on this deliverable" -- packages/server/src/core/model/index.ts (assertCanUpdateEntity, which route-apply with dryRun and PATCH call) */}
 {/* api-check: code 403 "No shop access" -- packages/server/src/features/deliverable/authorization-filters.ts */}
-{/* api-check: skip 400 "Stage Master \"<id>\" not found." -- the concepts calls check a Stage Master only on a node of type stage */}
-{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)." -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "Stage Master \"<id>\" not found" -- the concepts calls check a Stage Master only on a node of type stage */}
+{/* api-check: skip 400 "Stage Master belongs to a different department (<id>) than the stage (<id>)" -- the concepts calls check a Stage Master only on a node of type stage */}
 {/* api-check: skip 400 "A stage must link a Stage Master. Provide data.stageId, or set a department (data.shopId here or on an ancestor) so a Stage Master can be resolved/created." -- the concepts create resolves a Stage Master only for type stage */}
 {/* api-check: skip permission `stage` create -- only a stage create makes a Stage Master, and these calls create an overhead */}
 {/* api-check: skip 400 "Quantity must be a multiple of the parent's quantity" -- an overhead has no parent, so no quantity to match */}
 {/* api-check: skip 400 "New quantity must be a multiple of the parent's quantity" -- an overhead has no parent, so no quantity to match */}
 {/* api-check: skip 400 "This route link would create a circular dependency" -- only a `data.linkedRouteId` is checked this way, and an overhead takes no route */}
-{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it." -- an overhead has no steps, so none can be on it */}
-{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow." -- only a component on a route that orders use is refused this way */}
-{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here." -- only a route change meets materials, and an overhead takes no route */}
-{/* api-check: skip 409 "A form is required for this change." -- only a change to `data.dueDate` meets a form trigger, and the calls here send none */}
-{/* api-check: skip 400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to." -- QC inspection sets belong to QC steps, never to an overhead */}
-{/* api-check: skip 400 "Route \"<id>\" not found." -- an overhead is refused as a target before the route is read */}
+{/* api-check: skip 400 "This stage already has steps, so a Stage Master can't be linked to it" -- an overhead has no steps, so none can be on it */}
+{/* api-check: skip 400 "Rename this component with Rename, so the orders using the route follow" -- only a component on a route that orders use is refused this way */}
+{/* api-check: skip 409 "Confirm that the new route's materials replace the ones already here" -- only a route change meets materials, and an overhead takes no route */}
+{/* api-check: skip 409 "A form is required for this change" -- only a change to `data.dueDate` meets a form trigger, and the calls here send none */}
+{/* api-check: skip 400 "Cannot delete a deliverable that has QC inspection sets and no parent deliverable to re-link them to" -- QC inspection sets belong to QC steps, never to an overhead */}
+{/* api-check: skip 400 "Route \"<id>\" not found" -- an overhead is refused as a target before the route is read */}
 {/* api-check: skip 409 "This changed after the preview. Preview it again before applying." -- an overhead is refused as a target before any preview is compared */}
-{/* api-check: skip 400 "This item has no route to apply." -- an overhead is refused as a target before the item's route is read */}
-{/* api-check: skip 400 "A mode is required for the detail." -- an overhead is refused as a target before the mode is read */}
-{/* api-check: skip 400 "Requests are created from their form." -- only a create with `type` `field_request` is refused this way, and this call sends `type` `overhead` */}
-{/* api-check: skip 400 "Create estimates from the Estimates hub." -- only a create with `type` `estimate` is refused this way, and this call sends `type` `overhead` */}
+{/* api-check: skip 400 "This item has no route to apply" -- an overhead is refused as a target before the item's route is read */}
+{/* api-check: skip 400 "A mode is required for the detail" -- an overhead is refused as a target before the mode is read */}
+{/* api-check: skip 400 "Requests are created from their form" -- only a create with `type` `field_request` is refused this way, and this call sends `type` `overhead` */}
+{/* api-check: skip 400 "Create estimates from the Estimates hub" -- only a create with `type` `estimate` is refused this way, and this call sends `type` `overhead` */}
 {/* api-check: skip permission `stage` read -- only a stage node's create, or an update of a stage node's `data.stageId`, reads a Stage Master, and these calls create and edit an overhead */}
-{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects." -- only an order root is checked for purchase orders when its `data.projectId` changes */}
+{/* api-check: skip 400 "Purchase order <number> is for this order and already has lines on deliveries, so the order can't change projects" -- only an order root is checked for purchase orders when its `data.projectId` changes */}
 {/* api-check: skip permission `project_v2` update -- archive/batch archives deliverables only, and never edits a project record */}
 {/* api-check: skip permission `item` update -- archive/batch archives deliverables only, and never edits an item */}
 
