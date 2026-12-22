@@ -208,7 +208,8 @@ POST /deliverable/crew-time
 ```
 
 Returns a map keyed by deliverable id. Set `breakdown` to split the totals out per
-person and station.
+person and station. Actual hours count every work session under the node, a running one
+up to now. A running session deducts no break until it ends.
 
 <Warning>
   `GET /deliverable/crew-time` is deprecated. Repeating `deliverableId` in the
