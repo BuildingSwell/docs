@@ -46,6 +46,9 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `signedAt` | date-time \| null | When it was signed for. Optional on create. |
 | `cancelReason` | string \| null | `cancelled` or `no_show`: why a canceled delivery ended. Written by the cancel call only. Read-only. |
 | `startedByMotion` | boolean | `true` when `POST /delivery/{id}/start` put the trip in transit, so clearing a stop mark does not revert it. Written by that call only. Read-only. |
+| `bookedViaLinkId` | uuid \| null | The delivery booking link a booker used to book this delivery. Written by site delivery booking only. Read-only. |
+| `bookingContact` | object \| null | Who booked the delivery through a booking link. Written by site delivery booking only. Read-only. |
+| `bookingInviteSequence` | integer | How many times the booker's calendar invite has been updated. Written by site delivery booking only. Read-only. |
 | `truckId` | uuid \| null | Optional on create; see constraints below. |
 | `truck` | string \| null | Optional on create; see constraints below. |
 | `truckName` | string \| null | Read-only. |
@@ -128,17 +131,23 @@ delivery delete permission, and only a received, delivered, or canceled trip
 can be archived. Generic PATCH rejects `isArchived` and `archivedAt`.
 `plannedStartAt` and `plannedEndAt` are paired-group schedule projections; edit
 them through `PATCH /delivery/{id}/outbound`, which also takes the inbound header fields `fromVendorId`, `poNumber`, `expectedDate`, `confirmedShipDate` and `confirmedArrivalDate`. `POST /delivery/outbound` takes `poNumber`. `publicToken`,
-`deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, cargo counts, and `isLate` are read-only: a create that sends a non-null `deliverableGroupId`, `cancelReason` or `publicToken`, or a truthy `startedByMotion`, is refused, and an edit is refused only when it changes one of those four to a different value:
+`deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, `bookedViaLinkId`, `bookingContact`, `bookingInviteSequence`, cargo counts, and `isLate` are read-only: a create that sends a non-null `deliverableGroupId`, `cancelReason`, `publicToken`, `bookedViaLinkId` or `bookingContact`, a truthy `startedByMotion`, or a nonzero `bookingInviteSequence`, is refused, and an edit is refused only when it changes one of those seven to a different value:
 
 ```text
 400 "deliverableGroupId is set by the outbound service; it can't be set on create"
 400 "cancelReason is set by the cancel action; it can't be set on create"
 400 "publicToken is server-minted; it can't be set on create"
 400 "startedByMotion is set by the start action; it can't be set on create"
+400 "bookedViaLinkId is set by site delivery booking; it can't be set on create"
+400 "bookingContact is set by site delivery booking; it can't be set on create"
+400 "bookingInviteSequence is set by site delivery booking; it can't be set on create"
 400 "deliverableGroupId is set by the outbound service at create; it can't be changed through the generic delivery write"
 400 "cancelReason is set by the cancel action; it can't be changed through the generic delivery write"
 400 "publicToken is server-minted; it can't be set through the generic delivery write"
 400 "startedByMotion is set by the start action; it can't be changed through the generic delivery write"
+400 "bookedViaLinkId is set by site delivery booking; it can't be changed through the generic delivery write."
+400 "bookingContact is set by site delivery booking; it can't be changed through the generic delivery write."
+400 "bookingInviteSequence is set by site delivery booking; it can't be changed through the generic delivery write."
 ```
 
 <Warning>
@@ -148,3 +157,5 @@ them through `PATCH /delivery/{id}/outbound`, which also takes the inbound heade
 </Warning>
 
 Read a trip's stops and legs with `GET /delivery/{id}/itinerary`, and cargo spans with `GET /delivery/{id}/cargo-plan`. Manifest lines are a separate [resource](/resources/delivery-line).
+
+A stop on a delivery booked through site delivery booking holds its time at the site. An itinerary edit that moves that time onto another booking at the same site is refused with `409 "Another booked delivery holds that time at this site. Pick another time."`.

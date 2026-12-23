@@ -45,7 +45,7 @@ The properties the API returns for a deliverable. A response can carry a few mor
 | ----- | ---- | ----- |
 | `id` | UUID | Unique id. Generated on create unless you supply one. Server-managed. |
 | `organizationId` | UUID | Your organization. Taken from the API key, never from the request body. Read-only. |
-| `identifier` | string | Human-readable id, unique within your organization. Generated for you when you leave it out. |
+| `identifier` | string | Human-readable id, unique within your organization. Generated for you when you leave it out, as [Generated IDs](#generated-ids) says. |
 | `name` | string | Display name. **Required on create.** |
 | `isArchived` | boolean | Archived records are hidden from list results unless you ask for them. Set this to archive or restore the record. Defaults to `false`. |
 | `archivedAt` | date-time \| null | When the record was archived. Set automatically when `isArchived` flips to `true`, and cleared on restore. Server-managed. |
@@ -90,6 +90,25 @@ Twelve concepts share this one model.
 ### Custom property values
 
 Orders store catalog-defined values at `data.properties.<key>`. Nonempty property maps merge by key; `{}` or `null` clears all values. Value types and query examples are covered in [custom properties](/resources/custom-property).
+
+### Generated IDs
+
+When you leave `identifier` out, or send it empty or only spaces, the server numbers the node. An `identifier` you send is kept as you sent it.
+
+By default an order is numbered `ORD-00001`, `ORD-00002` and so on, and every other node is numbered by its `type`. Record IDs is a switch BuildingSwell staff turn on per company. With it on:
+
+- A new order takes the company's order ID format, set in **Settings** > **Record ID format**. A format can hold a count, the year or fiscal year, the project's ID, a department code and custom property values: `{FY}-{4_ID}` with a July fiscal year gives `27-1374` for an order made in November 2026.
+- With **Include the parent's ID** on, a phase, component or stage takes its parent's full ID, a separator and a part of its own: order `27-1374`, phase `27-1374-j`, stage `27-1374-j.1`. A phase adds its phase template's code (below) or the next free letter, and a component or stage adds its position (`01`, `02`, or `1`, `2`). This applies under orders, requests and estimates alike: a request's phase reads `REQ-00012-a`. Steps, QC steps, routes, phase templates, overheads and groups keep their own numbers.
+- With **Include the parent's ID** on, children build on any parent ID, one you sent included: an order created as `W3-07` has stages `W3-07.1` and `W3-07.2`.
+- While **Include the parent's ID** is on, changing a parent's `identifier` changes the children whose IDs are the parent's old ID, a separator and their part, in the same write and on down the tree. A child whose ID has any other shape keeps it.
+- An ID another node already holds, archived nodes included, takes the first free of `<ID> (1)`, `<ID> (2)` and so on. An order whose count lands on a held ID takes the next free number instead, and when 10,000 numbers in a row are held the create is refused with `409 "Couldn't find a free order ID: the IDs this format gives are already taken. Set Next number above the IDs you use, or change the format."`.
+- Changing the format or the child settings changes the IDs of nodes made afterwards only. Existing IDs stay.
+
+Treat `identifier` as a string to show and to search by. Don't parse it: its shape depends on each company's settings.
+
+### Phase template code
+
+A `template-phase` stores its code in record IDs at `data.idCode`: one to four letters, or `null` (an empty string clears it). One live phase template holds a code at a time. Saving `data.idCode` needs record IDs switched on for your organization. On any other `type` the key is dropped. Refusals: `403 "Not available for this organization: data.idCode."` when record IDs are off, `400 "Use up to 4 letters."` for any other value, and `409 "<code> is already the code for <name>"` when another live phase template holds it.
 
 ### `schedule`
 
@@ -370,6 +389,8 @@ Send `dryRun: true` first. It writes nothing and answers `200` with `valid`, `st
 
 Send `extractToRootOrder: true` in place of `newParentId` to make a component its own order, or `demoteToComponent: true` with `newParentId` to file an order under a parent as a component. An order sent with `newParentId` and no `demoteToComponent` is refused. Send `confirmDependencyRemoval: true` on the commit when the move archives dependencies that cross the moved branch's boundary.
 
+Filing an order as a component clears every custom property value that doesn't apply to a component, and the move needs no confirmation for it. While custom properties apply to orders only, that is every value the order carried. The dry run lists each one in `clearedCustomProperties`, and a move that isn't a demotion clears nothing.
+
 Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract. Refusals:
 
 - `400 "Provide either newParentId or extractToRootOrder, not both"`
@@ -520,6 +541,7 @@ GET /deliverable?isArchived=true
   - The deleted node and everything beneath it leave every list, count and group at once.
   - Work sessions and QC entries on any deleted node are moved onto the nearest surviving ancestor.
 - Dependency links touching any deleted node are removed with it.
+- Nodes outside the deleted subtree that were made from a deleted phase template or route keep everything they were given: their `originTemplateId` is cleared, and they are not deleted with it.
 - When there is no surviving ancestor, which is the case when you delete a root order, the call is rejected with `400` if the subtree has work sessions or QC entries. Archive it instead.
 </Warning>
 

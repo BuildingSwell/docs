@@ -1672,7 +1672,7 @@ paths:
       - Deliverables
       summary: Move a deliverable under a new parent
       description: |-
-        Move a node and everything beneath it under a new parent, extract a component into its own root order, or file an order under a parent as a component. Send `dryRun: true` first: the answer lists what moves, which dependencies go, and what the hierarchy's rules forbid in `errors`, and carries a `stateToken`. To commit, send the same body with `dryRun: false` and that `stateToken`; a hierarchy that changed since is refused rather than applied. Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract.
+        Move a node and everything beneath it under a new parent, extract a component into its own root order, or file an order under a parent as a component. Send `dryRun: true` first: the answer lists what moves, which dependencies go, and what the hierarchy's rules forbid in `errors`, and carries a `stateToken`. Filing an order as a component clears each custom property value that doesn't apply to a component, and the dry run lists them in `clearedCustomProperties`. To commit, send the same body with `dryRun: false` and that `stateToken`; a hierarchy that changed since is refused rather than applied. Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract.
       requestBody:
         required: true
         content:
@@ -28237,6 +28237,21 @@ components:
           type: boolean
           readOnly: true
           description: True when `POST /delivery/{id}/start` put the trip in transit. Written by that call only.
+        bookedViaLinkId:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+          description: The delivery booking link a booker used to book this delivery. Written by site delivery booking only.
+        bookingContact:
+          type: object
+          nullable: true
+          readOnly: true
+          description: Who booked the delivery through a booking link. Written by site delivery booking only.
+        bookingInviteSequence:
+          type: integer
+          readOnly: true
+          description: How many times the booker's calendar invite has been updated. Written by site delivery booking only.
         cargoUnitCount:
           type: integer
           readOnly: true
@@ -29577,6 +29592,10 @@ components:
           type: boolean
         autoCheckOutEnabled:
           type: boolean
+        idCode:
+          type: string
+          nullable: true
+          description: The department's code in record IDs, one to four letters. An empty string clears it. Saving it needs record IDs switched on for your organization.
         autoCheckOutTime:
           type: string
           nullable: true
@@ -29654,6 +29673,10 @@ components:
           type: boolean
         autoCheckOutEnabled:
           type: boolean
+        idCode:
+          type: string
+          nullable: true
+          description: The department's code in record IDs, one to four letters. An empty string clears it. Saving it needs record IDs switched on for your organization.
         autoCheckOutTime:
           type: string
           nullable: true
@@ -29734,6 +29757,10 @@ components:
           type: boolean
         autoCheckOutEnabled:
           type: boolean
+        idCode:
+          type: string
+          nullable: true
+          description: The department's code in record IDs, one to four letters. An empty string clears it. Saving it needs record IDs switched on for your organization.
         autoCheckOutTime:
           type: string
           nullable: true
