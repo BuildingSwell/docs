@@ -1672,7 +1672,7 @@ paths:
       - Deliverables
       summary: Move a deliverable under a new parent
       description: |-
-        Move a node and everything beneath it under a new parent, extract a component into its own root order, or file an order under a parent as a component. Send `dryRun: true` first: the answer lists what moves, which dependencies go, and what the hierarchy's rules forbid in `errors`, and carries a `stateToken`. To commit, send the same body with `dryRun: false` and that `stateToken`; a hierarchy that changed since is refused rather than applied. Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract.
+        Move a node and everything beneath it under a new parent, extract a component into its own root order, or file an order under a parent as a component. Send `dryRun: true` first: the answer lists what moves, which dependencies go, and what the hierarchy's rules forbid in `errors`, and carries a `stateToken`. Filing an order as a component clears each custom property value that doesn't apply to a component, and the dry run lists them in `clearedCustomProperties`. To commit, send the same body with `dryRun: false` and that `stateToken`; a hierarchy that changed since is refused rather than applied. Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract.
       requestBody:
         required: true
         content:
