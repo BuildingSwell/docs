@@ -76,6 +76,7 @@ Unknown property keys, invalid values, and nonempty values on unsupported delive
 - Omit `data.properties` to leave all property values untouched.
 - Send `{ "data": { "properties": { "squareFeet": null } } }` to remove one value. An empty string or empty array also clears that key.
 - Send `{ "data": { "properties": {} } }` or `properties: null` to clear **all** values. An empty object is not a no-op.
+- Filing an order under a parent as a component with `POST /deliverable/move` clears every value whose property doesn't apply to a component, including a value under a key that is in none of the company's properties. While properties apply to orders only, that is every value the order carried. The dry run lists them in `clearedCustomProperties`, and a move that isn't a demotion clears nothing.
 
 ## Filter, select, and count
 
