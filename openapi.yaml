@@ -28237,6 +28237,21 @@ components:
           type: boolean
           readOnly: true
           description: True when `POST /delivery/{id}/start` put the trip in transit. Written by that call only.
+        bookedViaLinkId:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+          description: The delivery booking link a booker used to book this delivery. Written by site delivery booking only.
+        bookingContact:
+          type: object
+          nullable: true
+          readOnly: true
+          description: Who booked the delivery through a booking link. Written by site delivery booking only.
+        bookingInviteSequence:
+          type: integer
+          readOnly: true
+          description: How many times the booker's calendar invite has been updated. Written by site delivery booking only.
         cargoUnitCount:
           type: integer
           readOnly: true
@@ -29577,6 +29592,10 @@ components:
           type: boolean
         autoCheckOutEnabled:
           type: boolean
+        idCode:
+          type: string
+          nullable: true
+          description: The department's code in record IDs, one to four letters. An empty string clears it. Saving it needs record IDs switched on for your organization.
         autoCheckOutTime:
           type: string
           nullable: true
@@ -29654,6 +29673,10 @@ components:
           type: boolean
         autoCheckOutEnabled:
           type: boolean
+        idCode:
+          type: string
+          nullable: true
+          description: The department's code in record IDs, one to four letters. An empty string clears it. Saving it needs record IDs switched on for your organization.
         autoCheckOutTime:
           type: string
           nullable: true
@@ -29734,6 +29757,10 @@ components:
           type: boolean
         autoCheckOutEnabled:
           type: boolean
+        idCode:
+          type: string
+          nullable: true
+          description: The department's code in record IDs, one to four letters. An empty string clears it. Saving it needs record IDs switched on for your organization.
         autoCheckOutTime:
           type: string
           nullable: true
