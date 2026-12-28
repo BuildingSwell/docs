@@ -157,13 +157,21 @@ POST /deliverable/work-sessions/stop
 {
   "deliverableIds": ["<uuid>"],
   "workerIds": ["<uuid>"],
-  "endDate": "2026-03-01T17:00:00.000Z"
+  "endDate": "2026-03-01T17:00:00.000Z",
+  "startQueued": true
 }
 ```
 
 Send at least one of `deliverableIds` or `workerIds`. A request with neither is
 rejected with `400 "Workers to be removed, worker, session or deliverable must be provided"`: there is deliberately no way to stop every open session in one call.
 `endDate` defaults to now. The end is cut to a whole minute. Responds `204` with no body.
+
+`startQueued` defaults to `false`, and only works with `workerIds`. With `true`, a
+person whose last open task in a department this call stopped, and who is still
+checked in there, starts their planned work for that department, picked the way
+[check-in](/resources/attendance#check-in-starts-a-check-in-and-the-persons-plan)
+picks it when no tasks are named. It starts at `endDate`, or now when `endDate` is
+in the past. If the planned work can't start, the stop still stands.
 
 Two behaviors to know about when someone is on several deliverables at once:
 

@@ -1020,7 +1020,7 @@ paths:
       - Stage steps
       summary: Update a stage step
       description: |-
-        Change one step. Only the fields you send are touched. Send `isArchived: false` to restore an archived step, which puts it last in the chain. A body with `nextStepId` is refused: reorder with `POST /stage-step/{id}/move`. A step never moves to another stage.
+        Change one step. Only the fields you send are touched. Send `isArchived: false` to restore an archived step, which puts it last in the chain. If a live step now has its name and you send no `name`, it gets the next free one, `Name (1)` and so on. A body with `nextStepId` is refused: reorder with `POST /stage-step/{id}/move`. A step never moves to another stage.
 
         Needs **Stages** update (`stage_step`) and write access to the stage. Archiving with `isArchived: true` also needs **Stages** delete.
       parameters:
@@ -1055,7 +1055,7 @@ paths:
       - Stage steps
       summary: Archive a stage step
       description: |-
-        Archives the step; a step is never deleted. It leaves the stage's chain and the gap closes. The step keeps its name, so the name stays taken in its stage.
+        Archives the step; a step is never deleted. It leaves the stage's chain and the gap closes. Its name is free for a new step in the stage.
 
         Needs **Stages** update and delete (`stage_step`) and write access to the stage.
       parameters:
@@ -3164,6 +3164,10 @@ paths:
                   format: date-time
                   description: |-
                     When the sessions end. Defaults to now. A value earlier than a session's start collapses that session to zero duration rather than going negative.
+                startQueued:
+                  type: boolean
+                  description: |-
+                    Defaults to `false`, and only works with `workerIds`. With `true`, a person whose last open task in a department this call stopped, and who is still checked in there, starts their planned work for that department, at `endDate` or now when `endDate` is in the past.
       responses:
         '204':
           description: Stopped. The response has no body.
@@ -4958,7 +4962,7 @@ paths:
       - Timesheets
       summary: Check people in
       description: |-
-        Start a check-in for each person in a department. A person has at most one open check-in: one open in another department refuses the call, and one open in this department refuses it unless `override` is `true`. The start is cut to a whole minute and the person's shift hours for the day are stamped on the check-in. Check-in then starts the person's planned tasks.
+        Start a check-in for each person in a department. A person has at most one open check-in: one open in another department refuses the call, and one open in this department refuses it unless `override` is `true`. The start is cut to a whole minute and the person's shift hours for the day are stamped on the check-in. Check-in then starts the person's planned tasks. An `override` also does this when the person has no open work session in the department.
 
         Needs `attendance` create. A department that is archived refuses a new check-in. Answers the check-ins written, as attendance rows.
       requestBody:
@@ -4998,7 +5002,7 @@ paths:
                         items:
                           type: string
                           format: uuid
-                        description: Tasks to start. When none are named, the person's plan decides.
+                        description: Tasks to start. When none are named, or none of those named is still in the person's plan, the plan decides.
                 override:
                   type: boolean
                   description: Check in again in the same department, moving the start to the new time.
@@ -18568,6 +18572,7 @@ paths:
       tags:
       - Deliveries
       summary: Update outbound trip details
+      description: A header field your role can't change (read only or hidden) is dropped without a refusal, and the rest is saved.
       responses:
         '200':
           description: Successful response.
@@ -18831,6 +18836,7 @@ paths:
       tags:
       - Deliveries
       summary: Cancel delivery
+      description: Canceling an outbound or transfer trip also removes its stops' confirmation form entries that nobody has filled in. Submitted and partly filled entries stay.
       responses:
         '200':
           description: Successful response.
@@ -21654,7 +21660,7 @@ components:
           description: The stage the step is in. Fixed at creation.
         name:
           type: string
-          description: Step name. Unique in its stage without regard to capital letters, archived steps included.
+          description: Step name. Unique among the live steps of its stage, without regard to capital letters.
         cycleTimeSec:
           type: integer
           description: How long the step takes, in seconds.
@@ -21714,7 +21720,7 @@ components:
           description: Unique id. Generated on create unless you supply one.
         name:
           type: string
-          description: Step name, for example `Tack weld`. Tidied on write. Unique in its stage without regard to capital letters, archived steps included.
+          description: Step name, for example `Tack weld`. Tidied on write. Unique among the live steps of its stage, without regard to capital letters.
         cycleTimeSec:
           type: integer
           description: How long the step takes, in seconds. A fraction is rounded to a whole second.
@@ -21744,7 +21750,7 @@ components:
       properties:
         name:
           type: string
-          description: Step name, for example `Tack weld`. Tidied on write. Unique in its stage without regard to capital letters, archived steps included.
+          description: Step name, for example `Tack weld`. Tidied on write. Unique among the live steps of its stage, without regard to capital letters.
         cycleTimeSec:
           type: integer
           description: How long the step takes, in seconds. A fraction is rounded to a whole second.
@@ -29763,7 +29769,7 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: '`null` or one of the department''s own shifts.'
+          description: '`null` or one of the department''s own shifts. An archived shift is refused unless the department already has it as its default.'
         isArchived:
           type: boolean
           description: '`true` archives the department, `false` restores it.'
