@@ -20372,7 +20372,7 @@ paths:
       - People (Workers)
       summary: Read presence
       description: |-
-        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read; without it the call answers `403 "Action 'read' not allowed on worker"`. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide"`. A body with any other key is refused with `400`.
+        One row per person with the team, skills, attendance, open work sessions, daily plan and shifts you ask for in `include`, for a check-in screen. It is a read: it changes nothing. Needs `worker` read, checked before the body is read; without it the call answers `403 "Action 'read' not allowed on worker"`. Send exactly one of `shopId` or `orgWide`; otherwise it answers `400 "Pass exactly one of shopId or orgWide"`. A body with any other key is refused with `400`. With `plan`, `workerPlan.plan.deliverables` lists today's overhead first, then today's assigned tasks, queued tasks that are due, assigned tasks left over from an earlier day or with no day, and queued tasks for later days.
       requestBody:
         required: true
         content:
