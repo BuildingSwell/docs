@@ -31,7 +31,14 @@ Check-in refuses a person who has an open check-in in another department. In the
 
 ### Check-in starts a check-in and the person's plan
 
-A new check-in stamps the person's shift hours for that day and department onto it. The day is read on the department's clock, not UTC's. Check-in then starts the person's planned tasks: the tasks named in `deliverableIds`, or when none are named, the tasks the person's plan says. Tasks not started stay in the plan. An override on a person already checked in here moves the start to the new time; the stamped shift hours and the plan stay as they were. A call holds at most 1000 workers and runs in one transaction. Archived people can be named: they are read, not refused.
+A new check-in stamps the person's shift hours for that day and department onto it. The day is read on the department's clock, not UTC's. Check-in then starts the person's planned tasks: the tasks named in `deliverableIds`, or when none are named, what the person's plan says (below). Named tasks that are no longer in the plan fall back to the same pick. Tasks not started stay in the plan. An override on a person already checked in here moves the start to the new time; the stamped shift hours stay as they were. When the person has no open work session in this department, the override also starts their planned work, from the new time or now, whichever is later. Work already running stays as it was. A call holds at most 1000 workers and runs in one transaction. Archived people can be named: they are read, not refused.
+
+With no tasks named, the plan is read for the department's current day:
+
+- An overhead due today starts alone.
+- Otherwise the assigned (not queued) tasks start. Assigned work left over from an earlier day, or with no day, waits when queued work is due today: today's assigned tasks start, or with none, the first queued task that is due.
+- When everything is queued, the first task due today or earlier starts. Work planned for a later day waits.
+- Tasks saved as one batch start together.
 
 ```text
 400 "This department is archived. Refresh the page and check in to an active department."

@@ -83,13 +83,13 @@ Twelve concepts share this one model.
 | `template-phase` | root | Reusable phase header, mostly used inside routes. |
 | `phase` | container | Groups work under an order, route, phase, or component. May link a route. |
 | `component` | container | Quantity-bearing sub-assembly, nesting the same way a phase does. |
-| `stage` | work node | A department work station, linked to a [stage](/resources/stage) through `data.stageId`. `POST /concepts/deliverables` links one, from `data.stageId` or by name in the department, and refuses a stage it can't link; `POST /deliverable` doesn't require the link. |
+| `stage` | work node | A department work station, linked to a [stage](/resources/stage) through `data.stageId`. `POST /concepts/deliverables` links one, from `data.stageId` or by name in the department, and refuses a stage it can't link; `POST /deliverable` doesn't require the link. Only a stage can link one: setting `data.stageId` on a phase, component or order is refused with `400 "Only a stage can link a Stage Master"`. |
 | `step` | leaf | A unit of work, under a `stage`. `POST /concepts/deliverables` refuses any other parent; `POST /deliverable` doesn't check. |
 | `qcstep` | leaf | A QC gate, under a `stage`, with its QC form in `data.qcTemplateId`. `POST /concepts/deliverables` refuses any other parent and a missing form; `POST /deliverable` checks neither. |
 
 ### Custom property values
 
-Orders store catalog-defined values at `data.properties.<key>`. Nonempty property maps merge by key; `{}` or `null` clears all values. Value types and query examples are covered in [custom properties](/resources/custom-property).
+Orders store catalog-defined values at `data.properties.<key>`. Nonempty property maps merge by key; `{}` or `null` clears all values. A value equal to the one already stored is kept without being checked again, so a write that re-sends an order's values doesn't fail on one you didn't change. Value types and query examples are covered in [custom properties](/resources/custom-property).
 
 ### Generated IDs
 
@@ -313,6 +313,8 @@ Another action union, rather than a patch of the `progress` object:
 
 Add `?returnLeftovers=false` to keep the order's reservations when it turns `done` or `closed`. Left out, the query reads `true`.
 
+A node that turns `done` stops the work sessions on it, and each stopped worker's next planned task starts. `?startQueued=false` starts no one's. `?reassigning=<workerId>,<workerId>` starts none for the workers it names, because you give them their next task yourself, and still starts it for every other stopped worker. A value that isn't a list of uuids is refused with `400`. `startQueued` takes `true` or `false` and reads `true` when left out.
+
 `set-percentage` is not allowed on `qcstep` nodes.
 
 `set-actual-dates` corrects the actual dates and changes nothing else: send
@@ -419,7 +421,7 @@ Send `projectId: null` to take the order out of its project. `reservations` is `
 
 ### Change a node's route
 
-`PATCH /deliverable/<id>` takes `originTemplateId` to link a route. To apply the node's current route again, send `originTemplateId` (the node's current route) with `reapplyRoute: true`: `{ "reapplyRoute": true }` alone applies nothing and answers `200`. An `order`, `phase` or `component` on an order that has a route and gets a new `originTemplateId`, or the current one with `reapplyRoute: true`, without `routeApplyMode`, is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT` and `context.routeApply` (an Integration Hub key is never asked and goes straight to the default mode), which holds `byMode` (what each mode would do), `defaultMode` and a `stateToken`. Send the same `PATCH` again with `routeApplyMode` (`append`, `merge` or `replace`) and `routeApplyStateToken`. A `routeApplyStateToken` that no longer matches is answered `409 "Choose how the route is applied to what is already here"` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh token.
+`PATCH /deliverable/<id>` takes `originTemplateId` to link a route. To apply the node's current route again, send `originTemplateId` (the node's current route) with `reapplyRoute: true`: `{ "reapplyRoute": true }` alone applies nothing and answers `200`. An `order`, `phase` or `component` on an order that has a route and gets a new `originTemplateId`, or the current one with `reapplyRoute: true`, without `routeApplyMode`, is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT` and `context.routeApply` (an Integration Hub key is never asked and goes straight to the default mode), which holds `byMode` (what each mode would do), `defaultMode` and a `stateToken`. Send the same `PATCH` again with `routeApplyMode` (`append`, `merge` or `replace`) and `routeApplyStateToken`. A `routeApplyStateToken` that no longer matches is answered `409 "Choose how the route is applied to what is already here"` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh token. When a node takes its first route, or an order is created from one, each added node's duration is grown to fit its cycle time in its department's shift and never shrunk.
 
 A route change that meets materials is answered `409` with the code `ROUTE_MATERIALS_PROMPT` and `context.routeMaterials`. Send the `PATCH` again with `materialsOnRouteChange: "replace"` and its `materialsVersion`. The body has no `routeId`: a field the schema does not know is dropped and the call answers `200` having done nothing.
 

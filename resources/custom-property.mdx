@@ -71,6 +71,8 @@ Option matching is case-insensitive and preserves the catalog's spelling. Unknow
 
 Unknown property keys, invalid values, and nonempty values on unsupported deliverable types return `400`.
 
+A value equal to the one the order already stores is kept without these checks, so a write that re-sends an order's values doesn't fail on one you didn't change. This holds even after a property's `dataType` changes. A value that differs is checked, and `null`, `""` and `[]` still clear.
+
 ## Clear values
 
 - Omit `data.properties` to leave all property values untouched.

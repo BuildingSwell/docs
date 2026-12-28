@@ -106,6 +106,8 @@ Receiving records each counted line's `quantityCounted`, `quantityDamaged` and l
 
 `POST /delivery/<deliveryId>/cancel` takes an optional `{ "reason": "no_show" }` or `{ "reason": "cancelled" }` (the default) and stores it in `cancelReason`. It needs `delivery` update permission and answers `200 { value }` with the delivery; without the permission it answers `403 "Action 'update' not allowed on delivery"`. An id that is missing or outside your `delivery` update rows answers as the lifecycle calls below say. `no_show` is for an inbound delivery that has not arrived.
 
+Canceling an outbound or transfer trip also removes the confirmation form entries of its stops that nobody has filled in. They are archived when Form entry numbering is on, and deleted when it is off. Submitted and partly filled entries stay. The same happens to the old unfilled entries when `confirmationTemplateId` changes on a trip that isn't completed.
+
 ```text
 400 "This delivery is already {status}"
 400 "Only an inbound delivery can be marked as a no-show"
@@ -130,7 +132,7 @@ Use `POST /delivery/{id}/archive` and `/restore` for archival. Both require
 delivery delete permission, and only a received, delivered, or canceled trip
 can be archived. Generic PATCH rejects `isArchived` and `archivedAt`.
 `plannedStartAt` and `plannedEndAt` are paired-group schedule projections; edit
-them through `PATCH /delivery/{id}/outbound`, which also takes the inbound header fields `fromVendorId`, `poNumber`, `expectedDate`, `confirmedShipDate` and `confirmedArrivalDate`. `POST /delivery/outbound` takes `poNumber`. `publicToken`,
+them through `PATCH /delivery/{id}/outbound`, which also takes the inbound header fields `fromVendorId`, `poNumber`, `expectedDate`, `confirmedShipDate` and `confirmedArrivalDate`. A field your role can't change (read only or hidden) is dropped from that call without a refusal, and the rest is saved. `POST /delivery/outbound` takes `poNumber`. `publicToken`,
 `deliverableGroupId`, `truckName`, `cancelReason`, `startedByMotion`, `bookedViaLinkId`, `bookingContact`, `bookingInviteSequence`, cargo counts, and `isLate` are read-only: a create that sends a non-null `deliverableGroupId`, `cancelReason`, `publicToken`, `bookedViaLinkId` or `bookingContact`, a truthy `startedByMotion`, or a nonzero `bookingInviteSequence`, is refused, and an edit is refused only when it changes one of those seven to a different value:
 
 ```text

@@ -265,7 +265,7 @@ The body is `{ shopId | orgWide, include, workerIds?, includeWithoutShift?, isAr
 | `skills` | `workerSkills`, the person's skills. |
 | `attendance` | `latestOpenAttendance` and `latestClosedAttendance`, each `null` when there is none. |
 | `sessions` | `openWorkSessions`, the person's open work sessions, `[]` when none. |
-| `plan` | `workerPlan`, the person's daily plan, `null` when none. |
+| `plan` | `workerPlan`, the person's daily plan, `null` when none. `plan.deliverables` lists today's overhead first, then today's assigned tasks, queued tasks that are due, assigned tasks left over from an earlier day or with no day, and queued tasks for later days. |
 | `shifts` | `shifts`, the shifts named by `shiftIds`, archived ones included. |
 
 The person rows are read under your `worker` permission. The rows an include adds are read without your own permissions, so a role that reads people sees their team, attendance and sessions here. A `skillIds` or `shiftIds` your role can't read leaves `workerSkills` and `shifts` empty.
