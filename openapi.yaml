@@ -18836,7 +18836,6 @@ paths:
       tags:
       - Deliveries
       summary: Cancel delivery
-      description: Canceling an outbound or transfer trip also removes its stops' confirmation form entries that nobody has filled in. Submitted and partly filled entries stay.
       responses:
         '200':
           description: Successful response.
@@ -18865,7 +18864,7 @@ paths:
         schema:
           type: string
           format: uuid
-      description: Uses the delivery lifecycle command, including paired-group rules.
+      description: Uses the delivery lifecycle command, including paired-group rules. Canceling an outbound or transfer trip also removes its stops' confirmation form entries that nobody has filled in. Submitted and partly filled entries stay.
       requestBody:
         required: false
         content:
