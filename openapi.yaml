@@ -2601,6 +2601,21 @@ paths:
           enum:
           - 'true'
           - 'false'
+      - name: startQueued
+        in: query
+        required: false
+        description: Send `false` so the stop that follows a node turning done starts no worker's next planned task. Left out, it reads `true`.
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - name: reassigning
+        in: query
+        required: false
+        description: Worker ids joined by commas. No planned task is started for these workers, because you give them their next task yourself. It is started for every other stopped worker.
+        schema:
+          type: string
       requestBody:
         required: true
         content:
@@ -8483,7 +8498,7 @@ paths:
                   description: How to treat what is already there. Left out, the company default runs and nobody is asked.
                 stateToken:
                   type: string
-                  description: The `stateToken` from `GET /concepts/deliverables/{id}/apply-route/plan`. A node that changed since is refused with `409`.
+                  description: The `stateToken` from `GET /concepts/deliverables/{id}/apply-route/plan`, checked with or without `mode`. A node that changed since is refused with `409`.
       responses:
         '200':
           description: The updated node.
@@ -8507,7 +8522,7 @@ paths:
       - Concepts
       summary: Plan a route apply
       description: |-
-        Say what applying a route to a node would do in each mode, and give the `stateToken` that `POST /concepts/deliverables/{id}/apply-route` takes. `routeId` defaults to the node's own route. A node with no route answers `hasRoute: false`, `stateToken: null`, `byMode: null` and empty `archivedNames` lists when you send `routeId`, and `400 "Deliverable \"<id>\" has no route to apply"` when you don't. Needs `deliverable` update.
+        Say what applying a route to a node would do in each mode, and give the `stateToken` that `POST /concepts/deliverables/{id}/apply-route` takes. `routeId` defaults to the node's own route. A node with no route answers `hasRoute: false`, `byMode: null`, a `stateToken`, empty `replace` and `merge` lists and, in `firstApply`, what the apply would archive, when you send `routeId`, and `400 "Deliverable \"<id>\" has no route to apply"` when you don't. Needs `deliverable` update.
       parameters:
       - $ref: '#/components/parameters/id'
       - name: routeId
@@ -8551,7 +8566,7 @@ paths:
                     description: What each mode would do.
                   archivedNames:
                     type: object
-                    description: What Replace and Merge would archive, up to 50 names each.
+                    description: What Replace, Merge and a first apply would archive, up to 50 names each.
                     properties:
                       replace:
                         type: array
@@ -8559,6 +8574,11 @@ paths:
                           type: string
                       merge:
                         type: array
+                        items:
+                          type: string
+                      firstApply:
+                        type: array
+                        description: On a node with no route yet, what applying the route would archive, each as `Node › Path › Name`.
                         items:
                           type: string
                   archivedMore:
@@ -8568,6 +8588,8 @@ paths:
                       replace:
                         type: integer
                       merge:
+                        type: integer
+                      firstApply:
                         type: integer
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -25484,7 +25506,7 @@ components:
               stageMasterId:
                 type: string
                 format: uuid
-                description: The Stage Master the stage links.
+                description: The Stage Master the stage links. Only a stage can link one.
                 nullable: true
     IdBatch:
       type: object

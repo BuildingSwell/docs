@@ -89,7 +89,7 @@ Twelve concepts share this one model.
 
 ### Custom property values
 
-Orders store catalog-defined values at `data.properties.<key>`. Nonempty property maps merge by key; `{}` or `null` clears all values. Value types and query examples are covered in [custom properties](/resources/custom-property).
+Orders store catalog-defined values at `data.properties.<key>`. Nonempty property maps merge by key; `{}` or `null` clears all values. A value equal to the one already stored is kept without being checked again, so a write that re-sends an order's values doesn't fail on one you didn't change. Value types and query examples are covered in [custom properties](/resources/custom-property).
 
 ### Generated IDs
 
@@ -312,6 +312,8 @@ Another action union, rather than a patch of the `progress` object:
 `start-work` records the node as started with nothing completed. `close` sets the node and everything beneath it that is not `done` to `closed`; `done` work stays `done`. `reopen` makes closed work live again. A closed node accepts only `reopen`, `close` and `set-actual-dates`: `start-work` on it answers `400 "Reopen the work before starting it"`, and any other action `400 "Reopen the work before changing it"`. `start-work` on a `done` node answers `400 "This work is already complete, so it can't be started"`, and on an `on-hold` node `400 "Resume work before starting it"`.
 
 Add `?returnLeftovers=false` to keep the order's reservations when it turns `done` or `closed`. Left out, the query reads `true`.
+
+A node that turns `done` stops the work sessions on it, and each stopped worker's next planned task starts. `?startQueued=false` starts no one's. `?reassigning=<workerId>,<workerId>` starts none for the workers it names, because you give them their next task yourself, and still starts it for every other stopped worker. A value that isn't a list of uuids is refused with `400`. `startQueued` takes `true` or `false` and reads `true` when left out.
 
 `set-percentage` is not allowed on `qcstep` nodes.
 
