@@ -8490,6 +8490,8 @@ paths:
         Routes compose recursively and are cycle-protected. A route scoped to a department overrides the target's department.
 
         A node id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found"`, and a `routeId` that names no route with `400 "Route \"<id>\" not found"`. Neither is a `404`.
+
+        In a route, linking a route (`data.linkedRouteId`) to a `phase` or `component` that has live stages or steps directly under it is refused with `400 "This <type> has its own stages or steps. Remove them before linking a route."`.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
