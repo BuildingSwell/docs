@@ -8622,6 +8622,8 @@ paths:
       tags:
       - Items
       summary: List items
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -8686,8 +8688,10 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: Material and part definitions, purchasing units, and availability. See the resource guide
-        for ownership and lifecycle constraints.
+      description: |-
+        Material and part definitions, purchasing units, and availability. See the resource guide for ownership and lifecycle constraints.
+
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       requestBody:
         required: true
         content:
@@ -8703,6 +8707,8 @@ paths:
       tags:
       - Items
       summary: Get an item
+      description: |-
+        Without View costs, the answer has no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -8730,6 +8736,8 @@ paths:
       tags:
       - Items
       summary: Update an item
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -8764,6 +8772,8 @@ paths:
       tags:
       - Items
       summary: Upsert an item
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -8822,6 +8832,8 @@ paths:
       tags:
       - Items
       summary: Query items
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -8960,7 +8972,10 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
+      description: |-
+        A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.
+
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       requestBody:
         required: true
         content:
@@ -8971,6 +8986,8 @@ paths:
       tags:
       - Items
       summary: Upsert multiple items
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -9569,6 +9586,8 @@ paths:
       tags:
       - Inventory transactions
       summary: List inventory transactions
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -9622,8 +9641,10 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: One object only. Requires item update permission. Use receiving and production commands
-        for other ledger types.
+      description: |-
+        One object only. Requires item update permission. Use receiving and production commands for other ledger types.
+
+        Without View costs, the answer has no `unitCost`.
       requestBody:
         required: true
         content:
@@ -9703,6 +9724,8 @@ paths:
       tags:
       - Inventory transactions
       summary: Get an inventory transaction
+      description: |-
+        Without View costs, the answer has no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -9731,6 +9754,8 @@ paths:
       tags:
       - Inventory transactions
       summary: Query inventory transactions
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -13687,6 +13712,8 @@ paths:
       tags:
       - Delivery lines
       summary: List delivery lines
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -13751,8 +13778,10 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: Material and ad-hoc manifest lines. See the resource guide for ownership and lifecycle
-        constraints.
+      description: |-
+        Material and ad-hoc manifest lines. See the resource guide for ownership and lifecycle constraints.
+
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       requestBody:
         required: true
         content:
@@ -13768,6 +13797,8 @@ paths:
       tags:
       - Delivery lines
       summary: Get a delivery line
+      description: |-
+        Without View costs, the answer has no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -13795,6 +13826,8 @@ paths:
       tags:
       - Delivery lines
       summary: Update a delivery line
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -13829,6 +13862,8 @@ paths:
       tags:
       - Delivery lines
       summary: Upsert a delivery line
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -13887,6 +13922,8 @@ paths:
       tags:
       - Delivery lines
       summary: Query delivery lines
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -14025,7 +14062,10 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
+      description: |-
+        A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.
+
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       requestBody:
         required: true
         content:
@@ -14036,6 +14076,8 @@ paths:
       tags:
       - Delivery lines
       summary: Upsert multiple delivery lines
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -17000,6 +17042,8 @@ paths:
       tags:
       - BOM lines
       summary: Get the material rollup for a project
+      description: |-
+        Without View costs, `estimateCost` and `usedCost` are `null`.
       responses:
         '200':
           description: Successful response.
@@ -25654,6 +25698,7 @@ components:
           type: string
           format: decimal
           nullable: true
+          description: Read only with View costs; absent from answers without it.
         metadata:
           type: object
           additionalProperties: true
@@ -25764,6 +25809,7 @@ components:
         unitCost:
           type: number
           nullable: true
+          description: Writing it needs View costs.
         metadata:
           type: object
           additionalProperties: true
@@ -25848,6 +25894,7 @@ components:
         unitCost:
           type: number
           nullable: true
+          description: Writing it needs View costs.
         metadata:
           type: object
           additionalProperties: true
@@ -26011,6 +26058,7 @@ components:
           type: string
           format: decimal
           nullable: true
+          description: Absent from every answer without View costs.
         fromLocationId:
           type: string
           format: uuid
@@ -28613,6 +28661,7 @@ components:
           type: string
           format: decimal
           nullable: true
+          description: Read only with View costs; absent from answers without it.
         locationId:
           type: string
           format: uuid
@@ -28766,6 +28815,7 @@ components:
         unitCost:
           type: number
           nullable: true
+          description: Writing it needs View costs.
         quantityExpected:
           type: number
           minimum: 0
@@ -28843,6 +28893,7 @@ components:
         unitCost:
           type: number
           nullable: true
+          description: Writing it needs View costs.
         quantityExpected:
           type: number
           minimum: 0
