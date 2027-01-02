@@ -22,7 +22,7 @@ The standard list, single-record read, query, count, and group-and-count endpoin
 | `type` | string | `receipt`, `consume`, `transfer`, `adjust`, `produce`, `ship`, `return`. Immutable after posting. |
 | `quantity` | decimal string | Immutable after posting. |
 | `unitMeasureId` | uuid \| null | Immutable after posting. |
-| `unitCost` | decimal string \| null | Immutable after posting. |
+| `unitCost` | decimal string \| null | Immutable after posting. Absent from every answer without **View costs**. |
 | `fromLocationId` | uuid \| null | Immutable after posting. |
 | `toLocationId` | uuid \| null | Immutable after posting. |
 | `deliverableId` | uuid \| null | Immutable after posting. |
@@ -34,6 +34,8 @@ The standard list, single-record read, query, count, and group-and-count endpoin
 | `metadata` | object | Immutable after posting. |
 
 Quantities use the item’s base unit. `adjust` is a signed delta at the destination (or source when no destination is provided). `transfer` moves a nonnegative quantity between two locations in the same department. `return` removes a nonnegative quantity from `fromLocationId`. The posting location determines `shopId`; a supplied department cannot override it.
+
+A caller without **View costs** (an admin not testing as a role also has it) gets no `unitCost` from any `/inventory-transaction` answer, and a read that filters, sorts, groups, searches or selects it is refused: `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`
 
 ## Post a transaction
 

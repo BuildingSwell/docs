@@ -61,7 +61,7 @@ The properties the API returns for a deliverable. A response can carry a few mor
 | `data` | object | Per-concept fields. Which keys apply depends on `type`: a stage node needs `stageId`, an order needs `projectId`, and so on. See the domain concepts guide for the full table. |
 | `costCode` | string \| null | Cost code. Stored as sent, as a plain string: it isn't trimmed, an empty string is accepted, and it isn't validated against the [cost code list](/resources/codes). |
 | `schedule` | object \| null | Scheduled window for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. A `group` carries the window its delivery trip gives it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Set it through the schedule action endpoints; a `PATCH` that sends `schedule` also writes it and reschedules from it. |
-| `progress` | object \| null | Progress for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Write it through the progress action endpoint rather than by patching this object: a `PATCH` that sends `progress` writes it, without the action's checks. |
+| `progress` | object \| null | Progress for the node. Filled on every node of an order's tree: the `order` and the phases, components, stages, steps and QC steps under it. `null` on a route, a template phase, an overhead and the nodes under them, and under a request or an estimate. Write it through the progress action endpoint rather than by patching this object: a `PATCH` that sends `progress` writes it, without the action's checks, and the order is then worked out again from its leaves, so a node never stays `done` or at 100 over open work. |
 | `computed` | object | Values BuildingSwell recalculates from the tree just after each write to it. Don't write it: create and `PATCH` accept `computed`, and a value you send stays until the tree is next recalculated. |
 | `alertType` | enum | Highest-priority alert state for the node. One of `on-hold` \| `late` \| `at-risk` \| `no-risk`. Derived on every read, and returned at the top level rather than inside `computed`. Read-only. |
 | `alertTypeOrdinal` | integer | `alertType` as a sortable number: 0 no-risk, 1 at-risk, 2 late, 3 on-hold. Sort on this rather than on `alertType`, whose values are not alphabetical. Read-only. |
@@ -128,7 +128,7 @@ A `template-phase` stores its code in record IDs at `data.idCode`: one to four l
 | `status` | enum | Where the work stands right now. One of `waiting` \| `todo` \| `wip` \| `rework` \| `on-hold` \| `done` \| `closed`. `closed` is dead work, not paused work, and it drops out of its parent's percentage and status. |
 | `completed` | number | Quantity finished. Defaults to `0`. |
 | `wip` | number | Quantity in progress. Defaults to `0`. |
-| `percentage` | number | Percent complete, 0 to 100. Defaults to `0`. |
+| `percentage` | number | Percent complete, 0 to 100. Defaults to `0`. Unless the node is `done` or `closed`, one with less than its full quantity completed reads at most 99. |
 | `startedAt` | date-time \| null | When work first started. |
 | `completedAt` | date-time \| null | When the node reached `done`. |
 | `hasBeenReworked` | boolean | `true` once the node has ever been set to `rework`. Server-managed, and it stays `true` after the status changes again. Defaults to `false`. |
@@ -186,6 +186,13 @@ BuildingSwell recalculates these from the tree just after each write to it. Trea
   returned at the **top level** of the record, not inside `computed`. They are in the
   [field table](#fields) above.
 </Note>
+
+## Filtering with `inc`
+
+`inc` in `filter` matches a list field that includes one of the values you send. On a field that isn't a list, such as `name inc 'AWS'`, the call answers `400 "<field> isn't a list, so it can't be filtered with inc. Use eq for an exact match, or search to find part of a text"`. On a field stored as JSON it answers `400 "<field> is stored as JSON, so it can't be filtered with inc. If it holds a list of text, use jinco to match any of its values"`.
+
+{/* api-check: code 400 "<field> isn't a list, so it can't be filtered with inc. Use eq for an exact match, or search to find part of a text" -- packages/server/src/core/db/filter-column-types.ts */}
+{/* api-check: code 400 "<field> is stored as JSON, so it can't be filtered with inc. If it holds a list of text, use jinco to match any of its values" -- packages/server/src/core/db/filter-column-types.ts */}
 
 ## Extra endpoints
 
@@ -402,6 +409,7 @@ Needs `deliverable` update on the node and on the new parent, and `deliverable` 
 - `400 "An order cannot be reparented as-is. Pass demoteToComponent to file it under a parent as a component."`
 - `400` with the preview's `errors` messages joined by a space, on a commit (`dryRun: false`) whose preview has errors. The same texts come back in `errors` on the dry run. The intake rules among them: `"Work from a request or estimate can't be made into its own order. Approve the request or mark the estimate won first."`, `"An order can't be filed under a request or estimate"`, `"Work can't move between a request or estimate and an order. Approve the request or mark the estimate won first."` and `"A canceled or declined request can't be changed, so work can't be moved into or out of it"`
 - The commit judges the intake rules once more after it locks both orders, so a request approved, canceled or declined while the move waited answers `400` with those same intake texts, after the `409` and dependency checks.
+- `400 "This <type> follows a linked route. Edit that route, or remove the link first."`, for a stage or step moved under a route's phase or component that links a route. The dry run lists it in `errors`, and `<type>` is `phase` or `component`.
 - `409 "The hierarchy changed since this move was previewed. Refresh and try again."`
 - `400 "This move removes <n> dependenc(y|ies). Confirm removal to proceed."`, until you send `confirmDependencyRemoval: true`.
 - `403 "Action 'create' not allowed on deliverable"`, for `extractToRootOrder: true` from a role with no `deliverable` create.
@@ -424,6 +432,11 @@ Send `projectId: null` to take the order out of its project. `reservations` is `
 `PATCH /deliverable/<id>` takes `originTemplateId` to link a route. To apply the node's current route again, send `originTemplateId` (the node's current route) with `reapplyRoute: true`: `{ "reapplyRoute": true }` alone applies nothing and answers `200`. An `order`, `phase` or `component` on an order that has a route and gets a new `originTemplateId`, or the current one with `reapplyRoute: true`, without `routeApplyMode`, is answered `409` with the code `ROUTE_APPLY_MODE_PROMPT` and `context.routeApply` (an Integration Hub key is never asked and goes straight to the default mode), which holds `byMode` (what each mode would do), `defaultMode` and a `stateToken`. Send the same `PATCH` again with `routeApplyMode` (`append`, `merge` or `replace`) and `routeApplyStateToken`. A `routeApplyStateToken` that no longer matches is answered `409 "Choose how the route is applied to what is already here"` (`ROUTE_APPLY_MODE_PROMPT`) with a fresh token. When a node takes its first route, or an order is created from one, each added node's duration is grown to fit its cycle time in its department's shift and never shrunk.
 
 A route change that meets materials is answered `409` with the code `ROUTE_MATERIALS_PROMPT` and `context.routeMaterials`. Send the `PATCH` again with `materialsOnRouteChange: "replace"` and its `materialsVersion`. The body has no `routeId`: a field the schema does not know is dropped and the call answers `200` having done nothing.
+
+In a `route`, a `phase` or `component` that links a route (`data.linkedRouteId`) follows that route and holds no stages or steps of its own. Creating, duplicating or moving a `stage` or `step` directly under it answers `400 "This <type> follows a linked route. Edit that route, or remove the link first."`. Linking a route to a phase or component that has live stages or steps directly under it answers `400 "This <type> has its own stages or steps. Remove them before linking a route."`, and nothing changes. `<type>` is `phase` or `component`. Orders aren't affected: a phase on an order keeps the stages a route apply copied under it.
+
+{/* api-check: code 400 "This <type> follows a linked route. Edit that route, or remove the link first." -- packages/server/src/features/deliverable/hooks/linked-node-checks.ts */}
+{/* api-check: code 400 "This <type> has its own stages or steps. Remove them before linking a route." -- packages/server/src/features/deliverable/hooks/linked-node-checks.ts */}
 
 ### Preview or apply a route on a node
 

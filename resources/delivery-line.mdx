@@ -25,7 +25,7 @@ The [standard endpoints](/guides/standard-endpoints) provide reads and writes, s
 | `quantityExpected` | decimal string | Optional on create; see constraints below. |
 | `quantityActual` | decimal string \| null | Optional on create; see constraints below. |
 | `unitMeasureId` | uuid \| null | Optional on create; see constraints below. |
-| `unitCost` | decimal string \| null | Optional on create; see constraints below. |
+| `unitCost` | decimal string \| null | Optional on create; see constraints below. Read and written only with **View costs**. |
 | `locationId` | uuid \| null | Optional on create; see constraints below. |
 | `loadStopId` | uuid \| null | Optional on create; see constraints below. |
 | `unloadStopId` | uuid \| null | Optional on create; see constraints below. |
@@ -76,6 +76,15 @@ The standard create and edit also guard `quantityActual`. On an inbound line, a 
 ```
 
 The first applies when `quantityActual` is above zero. The second applies when `quantityHeld` is above zero or the line has open reconcile reasons.
+
+## Unit cost needs View costs
+
+A line's `unitCost` is read and written only by a caller with **View costs** (an admin not testing as a role also qualifies). Without it, every `/delivery-line` answer comes back with no `unitCost`, a create or edit that sends `unitCost` is refused, and a save that leaves it out works. The lines export has no Unit cost column, and an uploaded one is ignored. A read that filters, sorts, groups, searches or selects the unit cost is refused.
+
+```text
+403 "Costs need View costs. Save without a unit cost."
+403 "Costs need View costs. Remove the unit cost from the filter, sort or select."
+```
 
 ## Archive and restore
 

@@ -151,7 +151,7 @@ A count under what is reserved posts anyway. Items then show `overReserved` and 
 | `GET /bom-line/demand-rollup` | Organization material demand and source breakdown. |
 | `GET /bom-line/project/{projectId}/materials-rollup` | Project estimate, planned, on-order, used, and variance totals. |
 
-These return `{ "value": ... }`. Record actual usage through [production actions](/resources/production-output).
+These return `{ "value": ... }`. Without **View costs**, the project rollup answers `estimateCost` and `usedCost` as `null`. Record actual usage through [production actions](/resources/production-output).
 
 ## Archive and restore
 

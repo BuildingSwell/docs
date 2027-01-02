@@ -1186,6 +1186,8 @@ paths:
         List and filter deliverables. Supports pagination, sorting, field selection, search, filters, and joins.
 
         Full-text `search` covers `name`, `identifier`.
+
+        In `filter`, `inc` on a field that isn't a list, or on one stored as JSON, is refused with `400` and a message naming the field.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'
@@ -1216,6 +1218,8 @@ paths:
         Create one deliverable, or several at once by sending an array.
 
         These raw endpoints do not enforce the nesting rules. A `step` under an `order`, or a `stage` node with no station, is accepted here and leaves the tree in a state the app cannot show. Use the domain concepts endpoints for validated writes.
+
+        A route's `phase` or `component` that links a route (`data.linkedRouteId`) holds no stages or steps of its own: creating or duplicating a stage or step directly under it is refused with `400 "This <type> follows a linked route. Edit that route, or remove the link first."`.
       requestBody:
         required: true
         content:
@@ -1454,6 +1458,8 @@ paths:
         Change one deliverable. Only the fields you send are touched.
 
         This is also how you archive and restore: send `{ "isArchived": true }` or `{ "isArchived": false }`.
+
+        A route's `phase` or `component` that links a route (`data.linkedRouteId`) holds no stages or steps of its own: moving a stage or step under it with `parentId` is refused with `400 "This <type> follows a linked route. Edit that route, or remove the link first."`, and linking a node that has live stages or steps with `400 "This <type> has its own stages or steps. Remove them before linking a route."`. A `progress` you send is re-derived from the order's leaves after the write.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -1673,6 +1679,8 @@ paths:
       summary: Move a deliverable under a new parent
       description: |-
         Move a node and everything beneath it under a new parent, extract a component into its own root order, or file an order under a parent as a component. Send `dryRun: true` first: the answer lists what moves, which dependencies go, and what the hierarchy's rules forbid in `errors`, and carries a `stateToken`. Filing an order as a component clears each custom property value that doesn't apply to a component, and the dry run lists them in `clearedCustomProperties`. To commit, send the same body with `dryRun: false` and that `stateToken`; a hierarchy that changed since is refused rather than applied. Needs `deliverable` update on the node and on the new parent, and `deliverable` create to extract.
+
+        Moving a stage or step under a route's phase or component that links a route is forbidden: `This <type> follows a linked route. Edit that route, or remove the link first.`
       requestBody:
         required: true
         content:
@@ -8246,6 +8254,8 @@ paths:
         Create a node with the concept rules enforced: valid nesting, the fields that concept requires, station linkage, and department scoping.
 
         Anything outside the grammar is rejected, so a `step` under an `order` comes back as `400` rather than leaving a tree the app cannot show. Prefer this over `POST /deliverable`.
+
+        A route's `phase` or `component` that links a route (`data.linkedRouteId`) holds no stages or steps of its own: creating a stage or step directly under it is refused with `400 "This <type> follows a linked route. Edit that route, or remove the link first."`.
       requestBody:
         required: true
         content:
@@ -8354,6 +8364,8 @@ paths:
         Change a node's `name`, `costCode`, or `data` with the same per-concept validation the create endpoint applies.
 
         An id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found"`, not `404`.
+
+        A route's `phase` or `component` that links a route (`data.linkedRouteId`) holds no stages or steps of its own: linking a route to a node that has live stages or steps is refused with `400 "This <type> has its own stages or steps. Remove them before linking a route."`.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -8478,6 +8490,8 @@ paths:
         Routes compose recursively and are cycle-protected. A route scoped to a department overrides the target's department.
 
         A node id that doesn't exist, or that you can't read, is refused with `400 "Deliverable \"<id>\" not found"`, and a `routeId` that names no route with `400 "Route \"<id>\" not found"`. Neither is a `404`.
+
+        In a route, linking a route (`data.linkedRouteId`) to a `phase` or `component` that has live stages or steps directly under it is refused with `400 "This <type> has its own stages or steps. Remove them before linking a route."`.
       parameters:
       - $ref: '#/components/parameters/id'
       requestBody:
@@ -8608,6 +8622,8 @@ paths:
       tags:
       - Items
       summary: List items
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -8672,8 +8688,10 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: Material and part definitions, purchasing units, and availability. See the resource guide
-        for ownership and lifecycle constraints.
+      description: |-
+        Material and part definitions, purchasing units, and availability. See the resource guide for ownership and lifecycle constraints.
+
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       requestBody:
         required: true
         content:
@@ -8689,6 +8707,8 @@ paths:
       tags:
       - Items
       summary: Get an item
+      description: |-
+        Without View costs, the answer has no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -8716,6 +8736,8 @@ paths:
       tags:
       - Items
       summary: Update an item
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -8750,6 +8772,8 @@ paths:
       tags:
       - Items
       summary: Upsert an item
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -8808,6 +8832,8 @@ paths:
       tags:
       - Items
       summary: Query items
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -8946,7 +8972,10 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
+      description: |-
+        A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.
+
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       requestBody:
         required: true
         content:
@@ -8957,6 +8986,8 @@ paths:
       tags:
       - Items
       summary: Upsert multiple items
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -9555,6 +9586,8 @@ paths:
       tags:
       - Inventory transactions
       summary: List inventory transactions
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -9608,8 +9641,10 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: One object only. Requires item update permission. Use receiving and production commands
-        for other ledger types.
+      description: |-
+        One object only. Requires item update permission. Use receiving and production commands for other ledger types.
+
+        Without View costs, the answer has no `unitCost`.
       requestBody:
         required: true
         content:
@@ -9689,6 +9724,8 @@ paths:
       tags:
       - Inventory transactions
       summary: Get an inventory transaction
+      description: |-
+        Without View costs, the answer has no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -9717,6 +9754,8 @@ paths:
       tags:
       - Inventory transactions
       summary: Query inventory transactions
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -13673,6 +13712,8 @@ paths:
       tags:
       - Delivery lines
       summary: List delivery lines
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -13737,8 +13778,10 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '409':
           $ref: '#/components/responses/Conflict'
-      description: Material and ad-hoc manifest lines. See the resource guide for ownership and lifecycle
-        constraints.
+      description: |-
+        Material and ad-hoc manifest lines. See the resource guide for ownership and lifecycle constraints.
+
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       requestBody:
         required: true
         content:
@@ -13754,6 +13797,8 @@ paths:
       tags:
       - Delivery lines
       summary: Get a delivery line
+      description: |-
+        Without View costs, the answer has no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -13781,6 +13826,8 @@ paths:
       tags:
       - Delivery lines
       summary: Update a delivery line
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -13815,6 +13862,8 @@ paths:
       tags:
       - Delivery lines
       summary: Upsert a delivery line
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -13873,6 +13922,8 @@ paths:
       tags:
       - Delivery lines
       summary: Query delivery lines
+      description: |-
+        Without View costs, answers carry no `unitCost`, and a filter, sort, group, search or select on it is refused with `403 "Costs need View costs. Remove the unit cost from the filter, sort or select."`.
       responses:
         '200':
           description: Successful response.
@@ -14011,7 +14062,10 @@ paths:
       parameters:
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/filter'
-      description: 'A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.'
+      description: |-
+        A filter is required in the query string. Without one the call answers `400` with `{ "error": "No filter provided for updateMany" }`.
+
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       requestBody:
         required: true
         content:
@@ -14022,6 +14076,8 @@ paths:
       tags:
       - Delivery lines
       summary: Upsert multiple delivery lines
+      description: |-
+        Sending `unitCost` without View costs is refused with `403 "Costs need View costs. Save without a unit cost."`. Without it, answers carry no `unitCost`.
       responses:
         '200':
           description: Successful response.
@@ -16986,6 +17042,8 @@ paths:
       tags:
       - BOM lines
       summary: Get the material rollup for a project
+      description: |-
+        Without View costs, `estimateCost` and `usedCost` are `null`.
       responses:
         '200':
           description: Successful response.
@@ -21996,7 +22054,7 @@ components:
               minimum: 0
             percentage:
               type: number
-              description: Percent complete, 0 to 100.
+              description: Percent complete, 0 to 100. Unless the node is `done` or `closed`, one with less than its full quantity completed reads at most 99.
               default: 0
               minimum: 0
             startedAt:
@@ -25640,6 +25698,7 @@ components:
           type: string
           format: decimal
           nullable: true
+          description: Read only with View costs; absent from answers without it.
         metadata:
           type: object
           additionalProperties: true
@@ -25750,6 +25809,7 @@ components:
         unitCost:
           type: number
           nullable: true
+          description: Writing it needs View costs.
         metadata:
           type: object
           additionalProperties: true
@@ -25834,6 +25894,7 @@ components:
         unitCost:
           type: number
           nullable: true
+          description: Writing it needs View costs.
         metadata:
           type: object
           additionalProperties: true
@@ -25997,6 +26058,7 @@ components:
           type: string
           format: decimal
           nullable: true
+          description: Absent from every answer without View costs.
         fromLocationId:
           type: string
           format: uuid
@@ -28599,6 +28661,7 @@ components:
           type: string
           format: decimal
           nullable: true
+          description: Read only with View costs; absent from answers without it.
         locationId:
           type: string
           format: uuid
@@ -28752,6 +28815,7 @@ components:
         unitCost:
           type: number
           nullable: true
+          description: Writing it needs View costs.
         quantityExpected:
           type: number
           minimum: 0
@@ -28829,6 +28893,7 @@ components:
         unitCost:
           type: number
           nullable: true
+          description: Writing it needs View costs.
         quantityExpected:
           type: number
           minimum: 0
