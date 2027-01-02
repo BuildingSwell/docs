@@ -114,6 +114,28 @@ GET /deliverable?filter=(type eq 'stage' or type eq 'step') and progress.status 
 Nested paths work in both styles, so `computed.projectId` and `progress.status`
 filter the same way a top-level column does.
 
+Inside `filter`, the operators are `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `isn` and
+`isnn`, as above, and these for lists, which take a list of values in brackets:
+
+| Operator | Meaning |
+| -------- | ------- |
+| `inc` | A list field includes any of the values |
+| `jinco` | A JSON field that holds a list of text includes any of the values |
+| `jinca` | A JSON field that holds a list of text includes all of the values |
+| `jninco` | A JSON field that holds a list of text includes none of the values |
+| `jisnen` | A JSON field isn't empty |
+| `jiseon` | A JSON field is empty or null |
+
+```http
+GET /purchase-order?filter=orderIds inc ['<orderId>']
+```
+
+`inc` works only on a list field. On a field that isn't a list, such as
+`name inc ['AWS']`, the call answers
+`400 "<field> isn't a list, so it can't be filtered with inc. Use eq for an exact match, or search to find part of a text"`,
+and on a field stored as JSON
+`400 "<field> is stored as JSON, so it can't be filtered with inc. If it holds a list of text, use jinco to match any of its values"`.
+
 ## Joining related data
 
 Joins let you resolve names in one request instead of following ids around.
